@@ -96,7 +96,7 @@ export function resetGuildDataSqlite(db: DatabaseSync, guildId: string, scope: '
   db.exec('BEGIN');
   try {
     if (scope === 'economy' || scope === 'all') {
-      for (const tbl of ['user_economy', 'user_inventory', 'user_quest_progress', 'user_daily_earn', 'topgg_votes', 'fantasy_teams', 'prediction_entries', 'predictions', 'cooldown_reminders']) {
+      for (const tbl of ['user_economy', 'user_inventory', 'user_quest_progress', 'user_daily_earn', 'topgg_votes', 'fantasy_teams', 'prediction_entries', 'predictions', 'cooldown_reminders', 'rank_reward_claims']) {
         db.prepare(`DELETE FROM ${tbl} WHERE guild_id = ?`).run(guildId);
       }
     }
@@ -157,4 +157,42 @@ export function recordVisitedStadiumSqlite(db: DatabaseSync, guildId: string, us
 export function getVisitedStadiumsSqlite(db: DatabaseSync, guildId: string, userId: string): string[] {
   const rows = db.prepare('SELECT stadium_name FROM user_stadiums WHERE guild_id = ? AND user_id = ? ORDER BY stadium_name ASC').all(guildId, userId) as Array<{ stadium_name: string }>;
   return rows.map((r) => r.stadium_name);
+}
+
+export function getClaimedRankRewardsSqlite(db: DatabaseSync, guildId: string, userId: string): Array<{ track: string; tierId: string }> {
+  const rows = db.prepare('SELECT track, tier_id FROM rank_reward_claims WHERE guild_id = ? AND user_id = ?').all(guildId, userId) as Array<{ track: string; tier_id: string }>;
+  return rows.map((r) => ({ track: r.track, tierId: r.tier_id }));
+}
+
+export function claimRankRewardsSqlite(
+  db: DatabaseSync,
+  guildId: string,
+  userId: string,
+  grants: Array<{ track: string; tierId: string; rewardBsc: number }>,
+  now = Date.now(),
+): { claimed: Array<{ track: string; tierId: string; rewardBsc: number }>; totalBsc: number; cash: number } {
+  db.exec('BEGIN');
+  try {
+    db.prepare('INSERT OR IGNORE INTO user_economy (guild_id, user_id) VALUES (?, ?)').run(guildId, userId);
+    const ins = db.prepare('INSERT OR IGNORE INTO rank_reward_claims (guild_id, user_id, track, tier_id, claimed_at) VALUES (?, ?, ?, ?, ?)');
+    const claimed: Array<{ track: string; tierId: string; rewardBsc: number }> = [];
+    let totalBsc = 0;
+    for (const g of grants) {
+      if (g.rewardBsc <= 0) continue;
+      const info = ins.run(guildId, userId, g.track, g.tierId, now);
+      if (Number(info.changes ?? 0) > 0) {
+        claimed.push(g);
+        totalBsc += g.rewardBsc;
+      }
+    }
+    if (totalBsc > 0) {
+      db.prepare('UPDATE user_economy SET cash = cash + ? WHERE guild_id = ? AND user_id = ?').run(totalBsc, guildId, userId);
+    }
+    const bal = db.prepare('SELECT cash FROM user_economy WHERE guild_id = ? AND user_id = ?').get(guildId, userId) as { cash: number } | undefined;
+    db.exec('COMMIT');
+    return { claimed, totalBsc, cash: Number(bal?.cash ?? 5000) };
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
 }

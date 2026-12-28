@@ -4,6 +4,8 @@ import type { IEconomyStore } from './economyTypes.js';
 
 export type LeaderboardMetric =
   | 'impact'
+  | 'rank_points'
+  | 'tournament_rank_points'
   | 'goals'
   | 'assists'
   | 'saves'
@@ -36,6 +38,8 @@ export interface CareerStatsRow {
   foulsCommitted: number;
   foulsEarned: number;
   impactPoints: number;
+  rankPoints?: number;
+  tournamentRankPoints?: number;
   mvps: number;
   penaltiesWon: number;
   penaltiesLost: number;
@@ -130,6 +134,8 @@ export interface ProfilePreset {
 
 export const METRIC_COLUMNS: Record<LeaderboardMetric, string> = {
   impact: 'impact_points',
+  rank_points: 'rank_points',
+  tournament_rank_points: 'tournament_rank_points',
   goals: 'goals',
   assists: 'assists',
   saves: 'saves',

@@ -5,7 +5,7 @@ import type { CelebField, CelebrationUrls, IEconomyStore, PurchaseResult } from 
 import { SqliteCommunityStore } from './sqliteCommunityStore.js';
 import { claimTopggVoteRewardSqlite, getTopggSettingsSqlite, getTopggVoteSqlite, setTopggReminderSqlite, updateTopggSettingsSqlite } from './topggStore.js';
 import {
-  addBlacklistSqlite, addEconomyAdminSqlite, applyCappedDailyMatchBscSqlite, claimDueRemindersSqlite, getGuildSettingsSqlite,
+  addBlacklistSqlite, addEconomyAdminSqlite, applyCappedDailyMatchBscSqlite, claimDueRemindersSqlite, claimRankRewardsSqlite, getClaimedRankRewardsSqlite, getGuildSettingsSqlite,
   getReminderEnabledSqlite, getVisitedStadiumsSqlite, isBlacklistedSqlite, isEconomyAdminSqlite, listBlacklistSqlite, listEconomyAdminsSqlite,
   recordVisitedStadiumSqlite, removeBlacklistSqlite, removeEconomyAdminSqlite, resetGuildDataSqlite, scheduleReminderSqlite, setReminderEnabledSqlite, updateGuildSettingsSqlite,
 } from './governanceSqlite.js';
@@ -248,4 +248,8 @@ export class SqliteEconomyStore extends SqliteCommunityStore implements IEconomy
   async clearCustomShopItems(g: string, scope: 'avatar' | 'banner' | 'all') { return clearCustomShopItemsSqlite(this.sqliteDb, g, scope); }
   async recordVisitedStadium(g: string, u: string, s: string) { return recordVisitedStadiumSqlite(this.sqliteDb, g, u, s); }
   async getVisitedStadiums(g: string, u: string) { return getVisitedStadiumsSqlite(this.sqliteDb, g, u); }
+  async getClaimedRankRewards(g: string, u: string) { return getClaimedRankRewardsSqlite(this.sqliteDb, g, u); }
+  async claimRankRewards(g: string, u: string, grants: Array<{ track: string; tierId: string; rewardBsc: number }>, now = Date.now()) {
+    return claimRankRewardsSqlite(this.sqliteDb, g, u, grants, now);
+  }
 }

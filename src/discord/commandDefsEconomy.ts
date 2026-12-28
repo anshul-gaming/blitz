@@ -111,6 +111,11 @@ export const extraCommandBuilders = [
   questadminCommandBuilder,
 
   new SlashCommandBuilder()
+    .setName('rank')
+    .setDescription('View Season Ranks (Global Division & Champions Division) + Rewards')
+    .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(false)),
+
+  new SlashCommandBuilder()
     .setName('playercard')
     .setDescription('Generate a FUT-style Blitz Player Card with OVR & tier')
     .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(false)),

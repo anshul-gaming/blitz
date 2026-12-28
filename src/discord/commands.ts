@@ -205,6 +205,8 @@ export const commandBuilders = [
         .setDescription('Category')
         .setRequired(false)
         .addChoices(
+          { name: 'Global Rank Points', value: 'rank_points' },
+          { name: 'Champions Rank Points', value: 'tournament_rank_points' },
           { name: 'Total Impact', value: 'impact' },
           { name: 'Goals', value: 'goals' },
           { name: 'Assists', value: 'assists' },

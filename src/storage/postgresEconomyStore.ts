@@ -12,7 +12,7 @@ import {
 } from './postgresQuestHelper.js';
 import { claimTopggVoteRewardPg, getTopggSettingsPg, getTopggVotePg, setTopggReminderPg, updateTopggSettingsPg } from './topggStore.js';
 import {
-  addBlacklistPg, addEconomyAdminPg, applyCappedDailyMatchBscPg, claimDueRemindersPg, getGuildSettingsPg,
+  addBlacklistPg, addEconomyAdminPg, applyCappedDailyMatchBscPg, claimDueRemindersPg, claimRankRewardsPg, getClaimedRankRewardsPg, getGuildSettingsPg,
   getReminderEnabledPg, getVisitedStadiumsPg, isBlacklistedPg, isEconomyAdminPg, listBlacklistPg, listEconomyAdminsPg,
   recordVisitedStadiumPg, removeBlacklistPg, removeEconomyAdminPg, resetGuildDataPg, scheduleReminderPg, setReminderEnabledPg, updateGuildSettingsPg,
 } from './governancePg.js';
@@ -252,4 +252,8 @@ export class PostgresEconomyStore extends PostgresCommunityStore implements IEco
   clearCustomShopItems(g: string, scope: 'avatar' | 'banner' | 'all') { return clearCustomShopItemsPg(this.pgPool, g, scope); }
   recordVisitedStadium(g: string, u: string, s: string) { return recordVisitedStadiumPg(this.pgPool, g, u, s); }
   getVisitedStadiums(g: string, u: string) { return getVisitedStadiumsPg(this.pgPool, g, u); }
+  getClaimedRankRewards(g: string, u: string) { return getClaimedRankRewardsPg(this.pgPool, g, u); }
+  claimRankRewards(g: string, u: string, grants: Array<{ track: string; tierId: string; rewardBsc: number }>, now = Date.now()) {
+    return claimRankRewardsPg(this.pgPool, g, u, grants, now);
+  }
 }

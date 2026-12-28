@@ -9,7 +9,7 @@ export interface BotImageSpec {
   key: BotImageKey;
   label: string;
   description: string;
-  defaultFolder: 'modes' | 'match';
+  defaultFolder: 'modes' | 'match' | 'ranks';
   defaultFile: string;
 }
 
@@ -142,6 +142,13 @@ export const BOT_IMAGE_SPECS: readonly BotImageSpec[] = [
     description: 'Fallback profile banner when a player has not equipped a custom banner.',
     defaultFolder: 'match',
     defaultFile: 'profile_banner_default.png',
+  },
+  {
+    key: 'rank_ladder',
+    label: 'Season Rank Ladder Banner (/rank)',
+    description: 'Bottom slanted rank progression banner shown in /rank.',
+    defaultFolder: 'ranks',
+    defaultFile: 'rank_ladder_banner.png',
   },
   {
     key: 'forfeit',

@@ -225,7 +225,7 @@ describe('Visual Designs (/design), Legacy & Modern Renderers, and Room Snapshot
     expect(modernProfilePayload.files.some((f) => f.name === 'profile_card.webp')).toBe(true);
     expect(modernProfilePayload.embeds).toHaveLength(1);
     expect(modernProfilePayload.embeds[0]!.toJSON().color).toBe(0xfacc15);
-    expect(modernProfilePayload.embeds[0]!.toJSON().fields?.map((f) => f.name)).toEqual(['Season Rank', 'Badges', '🏆 Tournament Stats']);
+    expect(modernProfilePayload.embeds[0]!.toJSON().fields?.map((f) => f.name)).toEqual(['Global Division', 'Champions Division', 'Badges', '🏆 Tournament Stats']);
     expect(isWebp(await renderModernProfileCard({ username: 'u1', avatarSrc: null, bannerSrc: null, rankLabel: '**Rookie**', stats: emptyRow }))).toBe(true);
 
     const legacyProfilePayload = await buildProfileDisplayPayload({
