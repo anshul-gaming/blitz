@@ -91,7 +91,7 @@ export function buildActivePhasePayload(match, timeoutUnixSec) {
             const modeMenu = new StringSelectMenuBuilder()
                 .setCustomId(`blitz:${match.id}:fk_mode`)
                 .setPlaceholder(`${cap.displayName} — Direct or Indirect`)
-                .addOptions({ label: 'Direct Free Kick', description: '4-shot direct strike (+50% corner chance if saved)', value: 'DIRECT' }, { label: 'Indirect Free Kick', description: '5-option pass to teammate → unlocks a 6-header shot', value: 'INDIRECT' });
+                .addOptions({ label: 'Direct Free Kick', description: '4-shot direct strike (Try #3 save → Corner; Rain: Try #2+)', value: 'DIRECT' }, { label: 'Indirect Free Kick', description: '5-option pass to teammate → unlocks a 6-header shot', value: 'INDIRECT' });
             return {
                 content: `${clockHeader}${formatPlayerMention(match, cap.userId)}`,
                 embeds: [embed],
@@ -132,11 +132,10 @@ export function buildActivePhasePayload(match, timeoutUnixSec) {
     if (match.subPhase === 'SHOOTING' && match.shooting) {
         const sh = match.shooting;
         const shooter = resolveSlotByNumberOrPos(match, sh.shootingTeam, sh.shooterRole, sh.shooterSlot);
-        const rainNote = match.matchVenue?.weather === 'Rain' ? '🌧️ Rain • ' : '';
         const embed = new EmbedBuilder()
             .setColor(isLegacy ? 0x5865f2 : 0xf97316)
             .setTitle(`👟 Shot (${clockLabel})`)
-            .setDescription(`${formatPlayerMention(match, shooter.userId)} ${rainNote}pick placement (${sh.options.length}) • ${tag}`);
+            .setDescription(`${formatPlayerMention(match, shooter.userId)} pick placement (${sh.options.length}) • ${tag}`);
         const menu = new StringSelectMenuBuilder()
             .setCustomId(`blitz:${match.id}:shoot`)
             .setPlaceholder(`${shooter.displayName} — Shot`)
@@ -154,10 +153,11 @@ export function buildActivePhasePayload(match, timeoutUnixSec) {
         const saver = resolveSlotByNumberOrPos(match, defTeam, sv.saverRole, sv.saverSlot);
         const rem = sv.options.filter((o) => !sv.triedOptions.includes(o));
         const triedNote = !isTournamentMatch(match) && sv.triedOptions.length ? ` • Tried: ${sv.triedOptions.join(', ')}` : '';
+        const rainNote = match.matchVenue?.weather === 'Rain' && sv.context !== 'PENALTY' ? '🌧️ Rain (Try #2+→Corner) • ' : '';
         const embed = new EmbedBuilder()
             .setColor(isLegacy ? 0x5865f2 : 0xec4899)
             .setTitle(`🧤 Save Try ${sv.attempt}/${sv.maxAttempts} (${clockLabel})`)
-            .setDescription(`${formatPlayerMention(match, saver.userId)} guess shot${triedNote}\n${tag}`);
+            .setDescription(`${formatPlayerMention(match, saver.userId)} ${rainNote}guess shot${triedNote}\n${tag}`);
         const menu = new StringSelectMenuBuilder()
             .setCustomId(`blitz:${match.id}:save`)
             .setPlaceholder(`${saver.displayName} — Try ${sv.attempt}/${sv.maxAttempts}`)

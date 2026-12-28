@@ -1,6 +1,5 @@
 import { getTeamSlots5v5, is5v5Match } from './fiveVfiveEngine.js';
-import { enterShooting, finalizeTurnProgress, getSlot, getTeamCaptain, pushEvent, transitionToDuel, } from './matchUtils.js';
-import { formatCasualShotSummary, isTournamentMatch } from './matchVisibility.js';
+import { enterShooting, getSlot, getTeamCaptain, pushEvent } from './matchUtils.js';
 export function selectFreeKickMode(match, actorId, mode) {
     if (match.status !== 'IN_PROGRESS' || match.subPhase !== 'SET_PIECE_CAPTAIN_PICK' || match.captainPick?.kind !== 'FREE_KICK') {
         return { ok: false, error: 'No Free Kick mode selection is active.', events: [] };
@@ -70,32 +69,4 @@ export function resolveFreeKickCaptainChoice(match, team, mode, chosen, events) 
     enterShooting(match, 'FREE_KICK', team, chosen.position, chosen.slot);
     pushEvent(match, events, `🎯 **${chosen.displayName}** (${roleTag}) lines up the **Direct Free Kick**!`);
     return { ok: true, events, actorUserId: chosen.userId, phaseChanged: true };
-}
-export function resolveDirectFreeKickSave(match, saver, shooter, defendingTeam, events, now, rng = Math.random) {
-    const sv = match.saving;
-    const isTourney = isTournamentMatch(match);
-    match.lastPasserUserId = null;
-    match.lastPasserTeam = null;
-    if (rng() < 0.5) {
-        const atkTeam = sv.shootingTeam;
-        const tipMsg = isTourney
-            ? `🧤 **Tipped wide (#${sv.attempt})!** **${saver.displayName}** concedes a **Corner Kick**!`
-            : `🧤 **Tipped wide (#${sv.attempt})!** **${saver.displayName}** concedes a **Corner Kick**!\n\n${formatCasualShotSummary(sv.chosenShot, sv.triedOptions)}`;
-        match.saving = null;
-        match.subPhase = 'SET_PIECE_CAPTAIN_PICK';
-        match.captainPick = { kind: 'CORNER_KICK', team: atkTeam, reason: 'Free kick tipped behind for a corner' };
-        pushEvent(match, events, tipMsg);
-        return { ok: true, events, gifEvent: 'corner_save', actorUserId: saver.userId, phaseChanged: true };
-    }
-    match.stats[saver.userId].possessionWon += 1;
-    match.stats[shooter.userId].possessionLost += 1;
-    const saverRole = sv.saverRole;
-    const nextKind = saverRole === 'MID' ? 'MID_DEFENSE_RECOVERY' : 'DEF_VS_ATK';
-    const saveMsg = isTourney
-        ? `🧤 **Saved (#${sv.attempt})!** **${saver.displayName}** holds the **Free Kick**!`
-        : `🧤 **Saved (#${sv.attempt})!** **${saver.displayName}** holds the **Free Kick**!\n\n${formatCasualShotSummary(sv.chosenShot, sv.triedOptions)}`;
-    match.saving = null;
-    transitionToDuel(match, nextKind, defendingTeam, null, saver.slot);
-    pushEvent(match, events, saveMsg);
-    return { ...finalizeTurnProgress(match, events, now, null, null, 'free_kick_save'), actorUserId: saver.userId };
 }

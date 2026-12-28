@@ -1,13 +1,4 @@
 import { pushEvent } from './matchUtils.js';
-const RAIN_SHOT_CAPS = {
-    ATK_DRIBBLE: 8,
-    ATK_LONG_SHOT: 5,
-    ATK_TIMED_SHOT: 4,
-    MID_DRIBBLE: 5,
-    MID_LONG_SHOT: 4,
-    DEF_DRIBBLE: 5,
-    DEF_LONG_SHOT: 4,
-};
 export function isRainingMatch(match) {
     return match.matchVenue?.weather === 'Rain';
 }
@@ -32,12 +23,13 @@ export function createWeatherCycleForVenue(venue, teamSize = '3v3', randomFn = M
         rainOccurred: false,
     };
 }
-/** Adjusts shot placement menus while Rain is active: ATK 8/5/4, MID 5/4, DEF 5/4. */
-export function getWeatherAdjustedShotOptions(context, baseOptions, isRain) {
-    if (!isRain)
-        return baseOptions;
-    const cap = RAIN_SHOT_CAPS[context];
-    return cap !== undefined ? baseOptions.slice(0, Math.min(cap, baseOptions.length)) : baseOptions;
+/** Rain never reduces shot placement menus; kept as passthrough hook for compatibility. */
+export function getWeatherAdjustedShotOptions(_context, baseOptions, _isRain) {
+    return baseOptions;
+}
+/** True when Rain's Slippery Gloves causes Try #2+ saves to spill behind for a Corner Kick. */
+export function shouldRainSpillSaveToCorner(match, attempt, context) {
+    return isRainingMatch(match) && attempt >= 2 && context !== 'PENALTY';
 }
 /** Transitions match weather dynamically (Sunny -> Rain -> Sunny) as match turns progress. */
 export function applyDynamicWeatherTick(match, events) {
@@ -52,12 +44,12 @@ export function applyDynamicWeatherTick(match, events) {
         venue.weather = 'Rain';
         venue.tempC = Math.max(10, wc.initialTempC - 4);
         wc.rainOccurred = true;
-        pushEvent(match, events, '🌧️ **Weather Shift: Sunny → Rain!**\n*Wet pitch conditions — ATK: **8/5/4** • MID: **5/4** • DEF: **5/4** shot options.*');
+        pushEvent(match, events, '🌧️ **Weather Shift: Sunny → Rain!**\n*Slippery Gloves — shot options stay normal, but **Try #2 saves** also spill for a **Corner Kick**!*');
         return;
     }
     if (wc.rainEndTurn !== null && match.turn >= wc.rainEndTurn && venue.weather === 'Rain') {
         venue.weather = 'Sunny';
         venue.tempC = Math.max(24, wc.initialTempC);
-        pushEvent(match, events, '☀️ **Weather Shift: Rain → Sunny!**\n*Skies clear — all shot options return to normal.*');
+        pushEvent(match, events, '☀️ **Weather Shift: Rain → Sunny!**\n*Gloves dry out — back to normal (Corner Kick on final Try #3 save).*');
     }
 }

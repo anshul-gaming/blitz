@@ -1,7 +1,8 @@
 import { CORNER_PASS_BY_ROLE, oppositeTeam } from './constants.js';
 import { forceResolveDuelTimeout } from './duelEngine.js';
 import { build5v5CornerInterceptorQueue, build5v5CornerPassSetup, get212DualDefSavers, getTeamSlots5v5, is5v5Match, } from './fiveVfiveEngine.js';
-import { resolveDirectFreeKickSave, resolveFreeKickCaptainChoice, selectFreeKickMode, } from './freeKickHelper.js';
+import { resolveFreeKickCaptainChoice, selectFreeKickMode } from './freeKickHelper.js';
+import { shouldRainSpillSaveToCorner } from './weatherEngine.js';
 import { resolveGoalScored, resolveSequentialCornerGuess } from './goalHelper.js';
 import { submitKickoff } from './lobbyEngine.js';
 import { enterShooting, finalizeTurnProgress, getSlot, getTeamCaptain, pushEvent, resolveSlotByNumberOrPos, transitionToDuel, } from './matchUtils.js';
@@ -108,10 +109,9 @@ export function submitSaveAttempt(match, actorId, guess, now = Date.now(), rng =
             match.stats[saver.userId].penaltySaves += 1;
             match.stats[shooter.userId].penaltiesLost += 1;
         }
-        if (sv.context === 'FREE_KICK') {
-            return resolveDirectFreeKickSave(match, saver, shooter, defendingTeam, events, now, rng);
-        }
-        if (sv.attempt < sv.maxAttempts) {
+        const is5v5Corner = is5v5Match(match) && sv.context === 'CORNER_HEADER';
+        const rainSpill = !is5v5Corner && shouldRainSpillSaveToCorner(match, sv.attempt, sv.context);
+        if (sv.attempt < sv.maxAttempts && !rainSpill) {
             let skipDec = null;
             if (sv.context === 'DEF_LONG_SHOT' || sv.context === 'DEF_FIRST_TIME_SHOT') {
                 match.teams[sv.shootingTeam].defReturningTurns = 2;
@@ -126,18 +126,20 @@ export function submitSaveAttempt(match, actorId, guess, now = Date.now(), rng =
             transitionToDuel(match, nextKind, defendingTeam, null, saver.slot);
             const saveGif = sv.context === 'PENALTY'
                 ? 'penalty_save'
-                : sv.context === 'INDIRECT_FK_HEADER' || sv.context === 'CORNER_HEADER'
-                    ? 'corner_cleared'
-                    : sv.context === 'ATK_LONG_SHOT' || sv.context === 'MID_LONG_SHOT' || sv.context === 'DEF_LONG_SHOT' || sv.context === 'ATK_TIMED_SHOT' || sv.context === 'DEF_FIRST_TIME_SHOT'
-                        ? 'longshot_save'
-                        : 'save';
+                : sv.context === 'FREE_KICK'
+                    ? 'free_kick_save'
+                    : sv.context === 'INDIRECT_FK_HEADER' || sv.context === 'CORNER_HEADER'
+                        ? 'corner_cleared'
+                        : sv.context === 'ATK_LONG_SHOT' || sv.context === 'MID_LONG_SHOT' || sv.context === 'DEF_LONG_SHOT' || sv.context === 'ATK_TIMED_SHOT' || sv.context === 'DEF_FIRST_TIME_SHOT'
+                            ? 'longshot_save'
+                            : 'save';
             const saveMsg = isTourney
                 ? `🧤 **Saved (#${sv.attempt})!** **${saver.displayName}** makes the save!`
                 : `🧤 **Saved (#${sv.attempt})!** **${saver.displayName}** caught **${guess}**!\n\n${formatCasualShotSummary(sv.chosenShot, sv.triedOptions)}`;
             pushEvent(match, events, saveMsg);
             return { ...finalizeTurnProgress(match, events, now, null, skipDec, saveGif), actorUserId: saver.userId };
         }
-        if (is5v5Match(match) && sv.context === 'CORNER_HEADER') {
+        if (is5v5Corner) {
             match.saving = null;
             match.stats[saver.userId].possessionWon += 1;
             match.stats[shooter.userId].possessionLost += 1;
@@ -152,9 +154,10 @@ export function submitSaveAttempt(match, actorId, guess, now = Date.now(), rng =
         }
         const atkTeam = sv.shootingTeam;
         const isDribbleCorner = sv.context === 'ATK_DRIBBLE' || sv.context === 'MID_DRIBBLE' || sv.context === 'DEF_DRIBBLE';
-        const tipMsg = isTourney
-            ? `🧤 **Tipped wide (#${sv.attempt})!** **${saver.displayName}** concedes a **Corner Kick**!`
-            : `🧤 **Tipped wide (#${sv.attempt})!** **${saver.displayName}** concedes a **Corner Kick**!\n\n${formatCasualShotSummary(sv.chosenShot, sv.triedOptions)}`;
+        const cornerLine = rainSpill && sv.attempt < sv.maxAttempts
+            ? `🌧️🧤 **Slippery Gloves (#${sv.attempt})!** **${saver.displayName}** spills the wet ball for a **Corner Kick**!`
+            : `🧤 **Tipped wide (#${sv.attempt})!** **${saver.displayName}** concedes a **Corner Kick**!`;
+        const tipMsg = isTourney ? cornerLine : `${cornerLine}\n\n${formatCasualShotSummary(sv.chosenShot, sv.triedOptions)}`;
         match.saving = null;
         match.lastPasserUserId = null;
         match.lastPasserTeam = null;
