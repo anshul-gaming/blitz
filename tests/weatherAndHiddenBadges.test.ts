@@ -160,7 +160,7 @@ describe('Dynamic Weather & Hidden Secret Badges', () => {
     const vaultBuf = await renderBadgesVaultCard({ username: 'OwnerSecretTest', unlockedIds: new Set(saved) });
     expect(vaultBuf.byteLength).toBeGreaterThan(5000);
 
-    // Profile computeBadges still displays earned hidden badges on the player's own profile once unlocked
+    // Hidden badges stay secret: excluded from player profile/computeBadges and visible only via Owner secret command
     const dummyRow = {
       userId: 'u1', guildId: 'g1', username: 'u1', matchesPlayed: 1, wins: 1, draws: 0, losses: 0,
       goals: 3, assists: 3, shotsTaken: 3, successfulDribbles: 1, passesCompleted: 6, possessionWon: 2,
@@ -169,7 +169,25 @@ describe('Dynamic Weather & Hidden Secret Badges', () => {
       tournamentMatches: 0, tournamentGoals: 0, tournamentAssists: 0, tournamentSaves: 0,
     };
     const profileBadges = computeBadges(dummyRow, saved);
-    expect(profileBadges.some((b) => b.includes('World Tour'))).toBe(true);
+    expect(profileBadges).toEqual(['🌱 Debutant']);
+
+    // Canonical BADGE_DEFS priority order: Owner -> Co Owner -> Admin -> Beta Tester -> Season 1 Winner (no secrets)
+    const orderedBadges = computeBadges(dummyRow, [
+      'admin',
+      'beta_tester',
+      'brick_wall',
+      'co_owner',
+      'storm_chaser',
+      's1_winner',
+      'owner',
+    ]);
+    expect(orderedBadges.map((b) => b.replace(/^<[^>]+>\s*/, ''))).toEqual([
+      'Owner',
+      'Co Owner',
+      'Admin',
+      'Beta Tester',
+      'Season 1 Winner',
+    ]);
     await store.close();
   });
 });

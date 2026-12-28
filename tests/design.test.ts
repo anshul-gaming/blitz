@@ -105,19 +105,23 @@ describe('Visual Designs (/design), Legacy & Modern Renderers, and Room Snapshot
     const controller = makeFakeController(store);
 
     const defProf = await store.getProfile('g1', 'u1');
-    expect(defProf.matchDesign).toBe('modern');
-    expect(defProf.profileDesign).toBe('modern');
+    expect(defProf.matchDesign).toBe('legacy');
+    expect(defProf.profileDesign).toBe('legacy');
 
-    // Host switches /design profile:legacy -> updates profileDesign only; rooms stay unified modern
+    // Updating another field on a fresh user also preserves Legacy default
+    await store.setProfileField('g1', 'u2', 'bio', 'Striker');
+    expect((await store.getProfile('g1', 'u2')).profileDesign).toBe('legacy');
+
+    // Host switches /design profile:modern -> updates profileDesign only; rooms stay unified modern
     const d1 = makeCommand({
       channelId: 'ch-1',
       userId: 'u1',
       commandName: 'design',
-      strings: { profile: 'legacy' },
+      strings: { profile: 'modern' },
     });
     await controller.handleSlashCommand(d1.interaction);
     const updated = await store.getProfile('g1', 'u1');
-    expect(updated.profileDesign).toBe('legacy');
+    expect(updated.profileDesign).toBe('modern');
 
     const ng = makeCommand({ channelId: 'ch-1', userId: 'u1', commandName: 'create', strings: { mode: 'Classic' } });
     await controller.handleSlashCommand(ng.interaction);
@@ -129,10 +133,10 @@ describe('Visual Designs (/design), Legacy & Modern Renderers, and Room Snapshot
       channelId: 'ch-1',
       userId: 'u1',
       commandName: 'design',
-      strings: { profile: 'modern' },
+      strings: { profile: 'legacy' },
     });
     await controller.handleSlashCommand(d2.interaction);
-    expect((await store.getProfile('g1', 'u1')).profileDesign).toBe('modern');
+    expect((await store.getProfile('g1', 'u1')).profileDesign).toBe('legacy');
 
     await store.close();
   });

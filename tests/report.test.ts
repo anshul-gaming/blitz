@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildFulltimeSummaryPayload } from '../src/discord/lobbyEmbeds.js';
+import { buildRatingsBreakdownPayloads } from '../src/discord/matchPreGameEmbeds.js';
 import { buildFulltimeRawStatsText } from '../src/discord/matchReport.js';
 import { attachGifToPayload } from '../src/discord/gifHelper.js';
 import { buildRichProfileEmbed } from '../src/discord/profileEmbeds.js';
@@ -97,6 +98,10 @@ describe('LeagueMaster Impact, Ratings & End-Match Report', () => {
     expect(rawText).toContain('USERID G A ST SD P PW PL F FE S');
     expect(rawText).toContain('u1 1 0 1 1 0 0 0 0 0 0');
     expect(rawText).toContain('u2 0 1 0 0 1 0 0 0 0 0');
+
+    const ratingsPayload = buildRatingsBreakdownPayloads(match)!;
+    expect('content' in ratingsPayload).toBe(false);
+    expect(ratingsPayload.embeds.length).toBeGreaterThan(0);
 
     const store = new SqliteMatchStore(':memory:');
     await store.init();

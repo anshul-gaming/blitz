@@ -253,8 +253,8 @@ export const commandBuilders = [
         .setDescription('Theme used for your /profile and /stats card')
         .setRequired(false)
         .addChoices(
+          { name: 'Legacy — Classic Embed (Default)', value: 'legacy' },
           { name: 'Modern — Neon Blitz Card', value: 'modern' },
-          { name: 'Legacy — Classic Embed', value: 'legacy' },
         ),
     ),
 
