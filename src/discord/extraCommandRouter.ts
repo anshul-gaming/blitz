@@ -12,6 +12,7 @@ import { handleShopAndInventoryCommand, handleShopAutocomplete } from './shopCom
 import { handleVoteAdminCommand, handleVoteCommand } from './topggCommands.js';
 import { handleTournamentAutocomplete, handleTournamentCommand } from './tournamentCommands.js';
 import { handleRankCommand } from './rankCommands.js';
+import { handleTwoLegAutocomplete } from './twoLegCommands.js';
 
 export async function routeExtraSlashCommand(
   interaction: ChatInputCommandInteraction,
@@ -94,6 +95,7 @@ export async function routeAutocomplete(
     else if (interaction.commandName === 'buy') await handleShopAutocomplete(interaction, store);
     else if (interaction.commandName === 'badgeadmin') await handleBadgeAutocomplete(interaction, ownerIds);
     else if (interaction.commandName === 'tournament') await handleTournamentAutocomplete(interaction, store);
+    else if (interaction.commandName === 'twoleg') await handleTwoLegAutocomplete(interaction, store);
     else await handleProfileAutocomplete(interaction, store);
   } catch (err) {
     console.error('[autocomplete] failed:', interaction.commandName, err);

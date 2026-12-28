@@ -1,5 +1,7 @@
 import { computeMatchMvp } from '../engine/matchStats.js';
 import type { BotImageKey, DesignTheme, GifEventKey, MatchState, ViewMode } from '../types/match.js';
+import type { MatchHistoryRecord } from '../types/twoLeg.js';
+export type { MatchHistoryRecord };
 import type { IEconomyStore } from './economyTypes.js';
 
 export type LeaderboardMetric =
@@ -158,6 +160,8 @@ export interface IMatchStore {
   saveActiveMatch(match: MatchState): Promise<void>;
   deleteActiveMatch(channelId: string): Promise<void>;
   loadAllActiveMatches(): Promise<MatchState[]>;
+  getMatchHistoryById(guildId: string, matchId: string): Promise<MatchHistoryRecord | null>;
+  listRecentMatches(guildId: string, limit?: number): Promise<MatchHistoryRecord[]>;
   recordCompletedMatch(match: MatchState): Promise<void>;
   getPlayerStats(guildId: string, userId: string): Promise<CareerStatsRow | null>;
   getLeaderboard(guildId: string, metric?: LeaderboardMetric, limit?: number): Promise<CareerStatsRow[]>;

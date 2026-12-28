@@ -149,6 +149,27 @@ export class SqliteMatchStore implements IMatchStore {
     return rows.map((r) => JSON.parse(r.state_json) as MatchState);
   }
 
+  async getMatchHistoryById(guildId: string, matchId: string) {
+    const row = this.db
+      .prepare(
+        `SELECT id, guild_id as guildId, channel_id as channelId, team1_name as team1Name, team2_name as team2Name,
+                team1_score as team1Score, team2_score as team2Score, winner_team as winnerTeam, finished_at as finishedAt
+         FROM match_history WHERE guild_id = ? AND LOWER(id) = LOWER(?) LIMIT 1`,
+      )
+      .get(guildId, matchId.trim()) as import('../types/twoLeg.js').MatchHistoryRecord | undefined;
+    return row ?? null;
+  }
+
+  async listRecentMatches(guildId: string, limit = 25) {
+    return this.db
+      .prepare(
+        `SELECT id, guild_id as guildId, channel_id as channelId, team1_name as team1Name, team2_name as team2Name,
+                team1_score as team1Score, team2_score as team2Score, winner_team as winnerTeam, finished_at as finishedAt
+         FROM match_history WHERE guild_id = ? ORDER BY finished_at DESC LIMIT ?`,
+      )
+      .all(guildId, limit) as unknown as import('../types/twoLeg.js').MatchHistoryRecord[];
+  }
+
   async recordCompletedMatch(match: MatchState): Promise<void> {
     const s1 = match.teams[1].score;
     const s2 = match.teams[2].score;

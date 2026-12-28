@@ -19,14 +19,15 @@ export function isOfficialTournamentMatch(
 
 /** Format human-readable mode/tournament badge text for cards, footers, and lobbies. */
 export function formatMatchTypeBadge(
-  match: Pick<MatchState, 'mode' | 'matchType' | 'teamSize' | 'tournamentKind' | 'tournamentName'>,
+  match: Pick<MatchState, 'mode' | 'matchType' | 'teamSize' | 'tournamentKind' | 'tournamentName' | 'twoLeg'>,
 ): string {
   const size = match.teamSize === '5v5' ? ' 5v5' : '';
-  if (!isTournamentMatch(match)) return `${match.mode}${size} • Casual`;
-  if (match.tournamentKind === 'casual') return `${match.mode}${size} • Casual (Hidden)`;
-  if (match.tournamentName) return `${match.tournamentName} (${match.mode}${size})`;
-  if (match.mode === 'Tournament') return `Tournament${size}`;
-  return `${match.mode}${size} • Tournament`;
+  const legTag = match.twoLeg ? ' • Leg 2' : '';
+  if (!isTournamentMatch(match)) return `${match.mode}${size} • Casual${legTag}`;
+  if (match.tournamentKind === 'casual') return `${match.mode}${size} • Casual (Hidden)${legTag}`;
+  if (match.tournamentName) return `${match.tournamentName} (${match.mode}${size})${legTag}`;
+  if (match.mode === 'Tournament') return `Tournament${size}${legTag}`;
+  return `${match.mode}${size} • Tournament${legTag}`;
 }
 
 /** Select Casual Match or an Official Tournament Name for a `/create ... type:Tournament` lobby. */
