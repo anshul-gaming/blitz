@@ -145,10 +145,17 @@ export const BOT_IMAGE_SPECS: readonly BotImageSpec[] = [
   },
   {
     key: 'rank_ladder',
-    label: 'Season Rank Ladder Banner (/rank)',
-    description: 'Bottom slanted rank progression banner shown in /rank.',
+    label: 'Global Rank Ladder Banner (/rank All Matches)',
+    description: 'Slanted progression banner for Global Division / All Matches (0–1500 RP).',
     defaultFolder: 'ranks',
     defaultFile: 'rank_ladder_banner.png',
+  },
+  {
+    key: 'rank_ladder_tournament',
+    label: 'Tournament Rank Ladder Banner (/rank Champions)',
+    description: 'Slanted progression banner for Champions Division / Official Tournaments (0–550 RP).',
+    defaultFolder: 'ranks',
+    defaultFile: 'rank_ladder_tournament.png',
   },
   {
     key: 'forfeit',

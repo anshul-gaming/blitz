@@ -11,13 +11,16 @@ import {
   type ChatInputCommandInteraction,
 } from 'discord.js';
 import {
-  RANK_TIERS_ASC,
+  CHAMPIONS_RANK_TIERS_ASC,
+  GLOBAL_RANK_TIERS_ASC,
   RANK_TRACKS,
   computeUnlockableRankRewards,
   getChampionsRankPoints,
   getGlobalRankPoints,
   getHighestRankTier,
+  getTierById,
   resolveRankTier,
+  type RankTrackId,
 } from '../engine/rankSystem.js';
 import { BSC_EMOJI } from '../engine/shopCatalog.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
@@ -25,9 +28,10 @@ import { loadRankCrestBuffer, renderRankLadderCard } from '../renderers/rankLadd
 import type { CareerStatsRow, IMatchStore } from '../storage/types.js';
 import { getOptionalImage } from './imageHelper.js';
 
-const NANO_LADDER_PATH = path.resolve(process.cwd(), 'assets', 'ranks', 'rank_ladder_banner.png');
-const NANO_LADDER_NAME = 'rank_ladder_banner.png';
-const DYNAMIC_LADDER_NAME = 'season_ranks.webp';
+const BANNER_FILES: Record<RankTrackId, { diskName: string; imageKey: 'rank_ladder' | 'rank_ladder_tournament' }> = {
+  global: { diskName: 'rank_ladder_banner.png', imageKey: 'rank_ladder' },
+  champions: { diskName: 'rank_ladder_tournament.png', imageKey: 'rank_ladder_tournament' },
+};
 
 function emptyRankStats(guildId: string, userId: string, username: string): CareerStatsRow {
   return {
@@ -48,12 +52,14 @@ export async function buildRankDisplayPayload(params: {
   stats: CareerStatsRow | null;
   store?: IMatchStore;
   botIconUrl?: string;
+  ladderTab?: RankTrackId;
 }) {
+  const activeTab: RankTrackId = params.ladderTab ?? 'global';
   const s = params.stats ?? emptyRankStats(params.guildId, params.userId, params.username);
   const globalPts = getGlobalRankPoints(s);
   const championsPts = getChampionsRankPoints(s);
-  const globalTier = resolveRankTier(globalPts);
-  const championsTier = resolveRankTier(championsPts);
+  const globalTier = resolveRankTier(globalPts, 'global');
+  const championsTier = resolveRankTier(championsPts, 'champions');
   const bestTier = getHighestRankTier(globalPts, championsPts);
 
   const files: AttachmentBuilder[] = [];
@@ -61,25 +67,35 @@ export async function buildRankDisplayPayload(params: {
   const thumbName = `crest_${bestTier.id}.png`;
   if (crestBuf) files.push(new AttachmentBuilder(crestBuf, { name: thumbName }));
 
-  const customLadderUrl = params.store ? await getOptionalImage(params.store, params.guildId, 'rank_ladder') : null;
+  const bannerMeta = BANNER_FILES[activeTab];
+  const bannerPath = path.resolve(process.cwd(), 'assets', 'ranks', bannerMeta.diskName);
+  const customLadderUrl = params.store ? await getOptionalImage(params.store, params.guildId, bannerMeta.imageKey) : null;
+
   let bannerImageUrl: string;
   if (customLadderUrl) {
     bannerImageUrl = customLadderUrl;
-  } else if (fs.existsSync(NANO_LADDER_PATH)) {
-    files.push(new AttachmentBuilder(NANO_LADDER_PATH, { name: NANO_LADDER_NAME }));
-    bannerImageUrl = `attachment://${NANO_LADDER_NAME}`;
+  } else if (fs.existsSync(bannerPath)) {
+    files.push(new AttachmentBuilder(bannerPath, { name: bannerMeta.diskName }));
+    bannerImageUrl = `attachment://${bannerMeta.diskName}`;
   } else {
+    const dynName = `season_ranks_${activeTab}.webp`;
     const ladderBuf = await renderRankLadderCard({
       globalTierId: globalTier.id,
       championsTierId: championsTier.id,
+      track: activeTab,
       botIconUrl: params.botIconUrl ?? null,
     });
-    files.push(new AttachmentBuilder(ladderBuf, { name: DYNAMIC_LADDER_NAME }));
-    bannerImageUrl = `attachment://${DYNAMIC_LADDER_NAME}`;
+    files.push(new AttachmentBuilder(ladderBuf, { name: dynName }));
+    bannerImageUrl = `attachment://${dynName}`;
   }
 
+  const ladderLabel =
+    activeTab === 'champions'
+      ? '🏆 **Viewing:** Champions Division Ladder *(Official Tournaments • 0–550 RP)*'
+      : '🌐 **Viewing:** Global Division Ladder *(All Matches • 0–1500 RP)*';
+
   const embed = new EmbedBuilder()
-    .setColor(0x0ea5e9)
+    .setColor(activeTab === 'champions' ? 0xfacc15 : 0x0ea5e9)
     .setDescription(
       [
         `### ${params.username}'s Season Ranks!`,
@@ -89,19 +105,29 @@ export async function buildRankDisplayPayload(params: {
         '',
         `**${RANK_TRACKS.champions.icon} ${RANK_TRACKS.champions.name}** *(${RANK_TRACKS.champions.subtitle})* :`,
         `${championsTier.emoji} **${championsTier.name}** (${championsPts})`,
+        '',
+        ladderLabel,
       ].join('\n'),
     )
     .setImage(bannerImageUrl)
     .setFooter({
-      text: 'Blitz Soccer • Impact / 10 Rank System (Official Tournaments only for Champions)',
+      text: 'Blitz Soccer • Impact / 10 RP (Official Tournaments only for Champions)',
       iconURL: params.botIconUrl,
     });
 
   if (crestBuf) embed.setThumbnail(`attachment://${thumbName}`);
 
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`blitz_rank:tab:global:${params.userId}`)
+      .setLabel('🌐 All Matches Ladder')
+      .setStyle(activeTab === 'global' ? ButtonStyle.Primary : ButtonStyle.Secondary),
+    new ButtonBuilder()
+      .setCustomId(`blitz_rank:tab:champions:${params.userId}`)
+      .setLabel('🏆 Tournament Ladder')
+      .setStyle(activeTab === 'champions' ? ButtonStyle.Primary : ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`blitz_rank:rewards:${params.userId}`).setLabel('Rank Rewards').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(`blitz_rank:claim:${params.userId}`).setLabel('Claim Rewards').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`blitz_rank:claim:${params.userId}`).setLabel('Claim Rewards').setStyle(ButtonStyle.Success),
   );
 
   return { embeds: [embed], files, components: [row] };
@@ -122,6 +148,7 @@ export async function handleRankCommand(
     stats,
     store,
     botIconUrl: interaction.client.user?.displayAvatarURL({ size: 256 }),
+    ladderTab: 'global',
   });
   await interaction.editReply(payload);
 }
@@ -133,8 +160,33 @@ export async function handleRankButton(
   const parts = interaction.customId.split(':');
   const action = parts[1];
   const guildId = interaction.guildId;
-  if (!guildId || (action !== 'rewards' && action !== 'claim')) return;
+  if (!guildId) return;
 
+  if (action === 'tab') {
+    const tab = (parts[2] === 'champions' ? 'champions' : 'global') as RankTrackId;
+    const targetId = parts[3] ?? interaction.user.id;
+    await interaction.deferUpdate();
+    const [stats, targetUser] = await Promise.all([
+      store.getPlayerStats(guildId, targetId),
+      interaction.client.users.fetch(targetId).catch(() => null),
+    ]);
+    const username = targetUser
+      ? resolveSafeDisplayName(targetUser.displayName || targetUser.globalName, targetUser.username)
+      : stats?.username ?? 'Player';
+    const payload = await buildRankDisplayPayload({
+      guildId,
+      userId: targetId,
+      username,
+      stats,
+      store,
+      botIconUrl: interaction.client.user?.displayAvatarURL({ size: 256 }),
+      ladderTab: tab,
+    });
+    await interaction.editReply(payload);
+    return;
+  }
+
+  if (action !== 'rewards' && action !== 'claim') return;
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const [stats, claimed] = await Promise.all([
     store.getPlayerStats(guildId, interaction.user.id),
@@ -145,17 +197,18 @@ export async function handleRankButton(
 
   if (action === 'rewards') {
     const claimedSet = new Set(claimed.map((c) => `${c.track}:${c.tierId}`));
-    const lines = RANK_TIERS_ASC.filter((t) => t.rewardBsc > 0).map((t) => {
-      const gMark = claimedSet.has(`global:${t.id}`) ? '✅' : globalPts >= t.minPoints ? '🎁' : '🔒';
-      const cMark = claimedSet.has(`champions:${t.id}`) ? '✅' : championsPts >= t.minPoints ? '🎁' : '🔒';
-      return `${t.emoji} **${t.name}** (\`${t.minPoints}\` pts) — **${t.rewardBsc.toLocaleString()}** ${BSC_EMOJI}  |  Global ${gMark} • Champs ${cMark}`;
+    const lines = GLOBAL_RANK_TIERS_ASC.filter((g) => g.rewardBsc > 0).map((g) => {
+      const c = CHAMPIONS_RANK_TIERS_ASC.find((t) => t.id === g.id)!;
+      const gMark = claimedSet.has(`global:${g.id}`) ? '✅' : globalPts >= g.minPoints ? '🎁' : '🔒';
+      const cMark = claimedSet.has(`champions:${g.id}`) ? '✅' : championsPts >= c.minPoints ? '🎁' : '🔒';
+      return `${g.emoji} **${g.name}** — **${g.rewardBsc.toLocaleString()}** ${BSC_EMOJI}  |  All (${g.minPoints}) ${gMark} • Tourn (${c.minPoints}) ${cMark}`;
     });
     const embed = new EmbedBuilder()
       .setColor(0xfacc15)
       .setTitle('🏆 Season Rank Milestone Rewards')
       .setDescription(
         [
-          `Each division (**${RANK_TRACKS.global.name}** & **${RANK_TRACKS.champions.name}**) pays rewards independently as you climb!`,
+          `Both **${RANK_TRACKS.global.name}** (0–1500) & **${RANK_TRACKS.champions.name}** (0–550) pay rewards independently!`,
           `\`Impact / 10\` per match (e.g. \`68\` impact → \`+7\`, \`64\` → \`+6\`, \`-9.8\` → \`-1\`, \`-4.9\` → \`0\`).`,
           '',
           ...lines,
@@ -179,8 +232,9 @@ export async function handleRankButton(
   }
   const summary = res.claimed
     .map((c) => {
-      const tier = resolveRankTier(RANK_TIERS_ASC.find((t) => t.id === c.tierId)?.minPoints ?? 0);
-      const trackLabel = c.track === 'champions' ? 'Champions Division' : 'Global Division';
+      const track = c.track === 'champions' ? 'champions' : 'global';
+      const tier = getTierById(c.tierId, track);
+      const trackLabel = track === 'champions' ? 'Champions Division' : 'Global Division';
       return `• ${tier.emoji} **${tier.name}** (${trackLabel}) — +**${c.rewardBsc.toLocaleString()}** ${BSC_EMOJI}`;
     })
     .join('\n');

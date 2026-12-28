@@ -14,13 +14,13 @@ export type { SeasonRankId };
 
 export function computeSeasonRankTier(stats: CareerStatsRow): RankTierDef & { label: string; points: number } {
   const points = getGlobalRankPoints(stats);
-  const tier = resolveRankTier(points);
+  const tier = resolveRankTier(points, 'global');
   return { ...tier, label: `${tier.emoji} **${tier.name}** (${points})`, points };
 }
 
 export function computeTournamentRankTier(stats: CareerStatsRow): RankTierDef & { label: string; points: number } {
   const points = getChampionsRankPoints(stats);
-  const tier = resolveRankTier(points);
+  const tier = resolveRankTier(points, 'champions');
   return { ...tier, label: `${tier.emoji} **${tier.name}** (${points})`, points };
 }
 
