@@ -5,7 +5,7 @@ import { calculateAverageRating } from '../engine/matchStats.js';
 import { BADGE_DEFS, computeUnlockedMilestoneBadgeIds } from '../engine/shopCatalog.js';
 import { renderModernProfileCard } from '../renderers/profileCardCanvas.js';
 import type { CareerStatsRow, PlayerProfileData, ProfilePreset } from '../storage/types.js';
-import { computeBadges, computeSeasonRank, computeSeasonRankTier } from './profileRanks.js';
+import { computeBadges, computeSeasonRank, computeSeasonRankTier, computeTournamentRankTier } from './profileRanks.js';
 
 const DEFAULT_BIO = 'I love playing Blitz Soccer!';
 const PROFILE_ASSETS_DIR = path.resolve(process.cwd(), 'assets', 'profiles');
@@ -173,6 +173,7 @@ export async function buildProfileDisplayPayload(params: ProfileEmbedParams): Pr
   const s = params.stats ?? emptyStats(params.guildId, params.userId, params.username);
   const files: AttachmentBuilder[] = [];
   const rankTier = computeSeasonRankTier(s);
+  const tourneyTier = computeTournamentRankTier(s);
   const rankLabel = rankTier.label;
   const badgeLimit = params.profile.badgeLimit ?? 5;
   const unlockedSet = new Set([...(params.badgeIds ?? []), ...computeUnlockedMilestoneBadgeIds(s)]);
@@ -196,8 +197,9 @@ export async function buildProfileDisplayPayload(params: ProfileEmbedParams): Pr
     .setTitle(`⚡ ${params.username}'s Neon Blitz Profile`)
     .setDescription(params.profile.bio || DEFAULT_BIO)
     .addFields(
-      { name: 'Season Rank', value: rankLabel, inline: true },
-      { name: 'Badges', value: badges, inline: true },
+      { name: 'Global Division', value: rankLabel, inline: true },
+      { name: 'Champions Division', value: tourneyTier.label, inline: true },
+      { name: 'Badges', value: badges, inline: false },
       {
         name: '🏆 Tournament Stats',
         value: `Matches: **${s.tournamentMatches}** • Goals: **${s.tournamentGoals}** • Assists: **${s.tournamentAssists}** • Saves: **${s.tournamentSaves}**`,

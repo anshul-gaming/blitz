@@ -127,7 +127,7 @@ export async function applyCappedDailyMatchBscPg(
 export async function resetGuildDataPg(pool: Pool, guildId: string, scope: 'economy' | 'stats' | 'all'): Promise<void> {
   await withPgTransaction(pool, async (client) => {
     if (scope === 'economy' || scope === 'all') {
-      for (const tbl of ['user_economy', 'user_inventory', 'user_quest_progress', 'user_daily_earn', 'topgg_votes', 'fantasy_teams', 'prediction_entries', 'predictions', 'cooldown_reminders']) {
+      for (const tbl of ['user_economy', 'user_inventory', 'user_quest_progress', 'user_daily_earn', 'topgg_votes', 'fantasy_teams', 'prediction_entries', 'predictions', 'cooldown_reminders', 'rank_reward_claims']) {
         await client.query(`DELETE FROM ${tbl} WHERE guild_id = $1`, [guildId]);
       }
     }
@@ -193,4 +193,42 @@ export async function getVisitedStadiumsPg(pool: Pool, guildId: string, userId: 
     [guildId, userId],
   );
   return res.rows.map((r) => r.stadium_name);
+}
+
+export async function getClaimedRankRewardsPg(pool: Pool, guildId: string, userId: string): Promise<Array<{ track: string; tierId: string }>> {
+  const res = await pool.query<{ track: string; tier_id: string }>(
+    'SELECT track, tier_id FROM rank_reward_claims WHERE guild_id = $1 AND user_id = $2',
+    [guildId, userId],
+  );
+  return res.rows.map((r) => ({ track: r.track, tierId: r.tier_id }));
+}
+
+export async function claimRankRewardsPg(
+  pool: Pool,
+  guildId: string,
+  userId: string,
+  grants: Array<{ track: string; tierId: string; rewardBsc: number }>,
+  now = Date.now(),
+): Promise<{ claimed: Array<{ track: string; tierId: string; rewardBsc: number }>; totalBsc: number; cash: number }> {
+  return withPgTransaction(pool, async (client) => {
+    await client.query('INSERT INTO user_economy (guild_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [guildId, userId]);
+    const claimed: Array<{ track: string; tierId: string; rewardBsc: number }> = [];
+    let totalBsc = 0;
+    for (const g of grants) {
+      if (g.rewardBsc <= 0) continue;
+      const ins = await client.query(
+        'INSERT INTO rank_reward_claims (guild_id, user_id, track, tier_id, claimed_at) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING tier_id',
+        [guildId, userId, g.track, g.tierId, now],
+      );
+      if (ins.rows.length > 0) {
+        claimed.push(g);
+        totalBsc += g.rewardBsc;
+      }
+    }
+    if (totalBsc > 0) {
+      await client.query('UPDATE user_economy SET cash = cash + $1 WHERE guild_id = $2 AND user_id = $3', [totalBsc, guildId, userId]);
+    }
+    const bal = await client.query<{ cash: string }>('SELECT cash FROM user_economy WHERE guild_id = $1 AND user_id = $2', [guildId, userId]);
+    return { claimed, totalBsc, cash: Number(bal.rows[0]?.cash ?? 5000) };
+  });
 }

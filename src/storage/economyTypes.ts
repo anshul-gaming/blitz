@@ -118,4 +118,11 @@ export interface IEconomyStore {
   clearCustomShopItems(guildId: string, scope: 'avatar' | 'banner' | 'all'): Promise<number>;
   recordVisitedStadium(guildId: string, userId: string, stadiumName: string): Promise<string[]>;
   getVisitedStadiums(guildId: string, userId: string): Promise<string[]>;
+  getClaimedRankRewards(guildId: string, userId: string): Promise<Array<{ track: string; tierId: string }>>;
+  claimRankRewards(
+    guildId: string,
+    userId: string,
+    grants: Array<{ track: string; tierId: string; rewardBsc: number }>,
+    now?: number,
+  ): Promise<{ claimed: Array<{ track: string; tierId: string; rewardBsc: number }>; totalBsc: number; cash: number }>;
 }

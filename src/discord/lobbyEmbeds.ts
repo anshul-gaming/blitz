@@ -243,6 +243,10 @@ export function buildLeaderboardEmbed(metric: LeaderboardMetric, rows: CareerSta
     const val =
       metric === 'impact'
         ? r.impactPoints.toFixed(2)
+        : metric === 'rank_points'
+          ? (r.rankPoints ?? 0)
+          : metric === 'tournament_rank_points'
+            ? (r.tournamentRankPoints ?? 0)
         : metric === 'goals'
           ? r.goals
           : metric === 'assists'
@@ -277,7 +281,7 @@ export function buildHelpEmbed(): EmbedBuilder {
     .setDescription(
       '**Match:** `/create` (Classic / Knockout • 3v3 / 5v5 • Casual / Tournament) `/join` `/leave` `/kick` `/lineup` `/livescore` `/formation` `/tl` `/ratings`\n' +
         '**Tactics:** `/swap` `/cc` `/ch` `/ctn` `/sub` `/toss` `/start` `/yeet` `/design`\n' +
-        '**Profile & Card:** `/profile` `/stats` `/tprofile` `/playercard` `/badges` `/leaderboard`\n' +
+        '**Profile & Card:** `/profile` `/rank` `/stats` `/tprofile` `/playercard` `/badges` `/leaderboard`\n' +
         '**Economy & Shop:** `/bal` `/cd` `/daily` `/weekly` `/monthly` `/vote` `/reminders` `/shop` `/buy` `/inv` `/celebration` `/quests`\n' +
         '**Community & Admin:** `/predict` `/fantasy` `/tournament` `/gif` `/image` `/shopadmin` `/econadmin` `/voteadmin` `/profileadmin` `/questadmin` `/badgeadmin` `/predictadmin` `/botadmin`',
     );
