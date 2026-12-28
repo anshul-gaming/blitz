@@ -11,6 +11,7 @@ import {
 } from './fiveVfiveTables.js';
 import { getSlot, getTeamCaptain, pushEvent, resolveSlotByNumberOrPos } from './matchUtils.js';
 import { isTournamentMatch } from './matchVisibility.js';
+import { resolveTwoLegFulltimeOrShootout } from './twoLegEngine.js';
 import type {
   EngineResult,
   GifEventKey,
@@ -47,7 +48,7 @@ function startExtraTime(match: MatchState, events: string[]): EngineResult {
   return { ok: true, events, gifEvent: 'kickoff', triggeredExtraTime: true, phaseChanged: true };
 }
 
-function startPenaltyShootout(match: MatchState, events: string[]): EngineResult {
+function startPenaltyShootout(match: MatchState, events: string[], customHeadline?: string): EngineResult {
   const firstTeam: TeamId = match.toss.firstHalfKickoffTeam ?? 1;
   match.status = 'PENALTY_SHOOTOUT';
   match.subPhase = null;
@@ -72,11 +73,8 @@ function startPenaltyShootout(match: MatchState, events: string[]): EngineResult
     history: [],
     winnerTeam: null,
   };
-  pushEvent(
-    match,
-    events,
-    `🥅 **120' AET Tie (${match.teams[1].score}-${match.teams[2].score})!** Entering **3v3 Penalty Shootout** — **${match.teams[firstTeam].name}** shoots first!`,
-  );
+  const fallbackMsg = `🥅 **120' AET Tie (${match.teams[1].score}-${match.teams[2].score})!** Entering **3v3 Penalty Shootout** — **${match.teams[firstTeam].name}** shoots first!`;
+  pushEvent(match, events, customHeadline ?? fallbackMsg);
   return { ok: true, events, gifEvent: 'penalty', triggeredShootout: true, phaseChanged: true };
 }
 
@@ -86,6 +84,9 @@ export function handlePeriodCompletion(
   now: number,
   actionGifEvent?: GifEventKey,
 ): EngineResult {
+  if (match.twoLeg) {
+    return resolveTwoLegFulltimeOrShootout(match, events, now, actionGifEvent, startPenaltyShootout);
+  }
   const regTotal = match.teamSize === '5v5' ? FIVE_V_FIVE_TOTAL_TURNS : TOTAL_TURNS;
   const etTotal = match.teamSize === '5v5' ? FIVE_V_FIVE_TOTAL_ET_TURNS : TOTAL_EXTRA_TIME_TURNS;
   const tied = match.teams[1].score === match.teams[2].score;

@@ -2,7 +2,7 @@ import { MessageFlags, type ButtonInteraction, type StringSelectMenuInteraction,
 import type { AppConfig } from '../config.js';
 import { SHOOTOUT_WINDOW_SECONDS } from '../engine/constants.js';
 import {
-  agreeHalftimeResume, chooseTossOption, getBotTurnStepKey, pickSetPiecePlayer,
+  agreeHalftimeResume, chooseTossOption, getAggregateScores, getBotTurnStepKey, pickSetPiecePlayer,
   resumeSecondHalf, selectFreeKickMode, submitCornerInterceptChoice, submitCornerPass, submitDuelChoice,
   submitKickoff, submitSaveAttempt, submitShotChoice, yeetMatch,
 } from '../engine/stateMachine.js';
@@ -67,7 +67,11 @@ export async function dispatchPostTransitionEffects(
 
   if (res.triggeredShootout) {
     const gifUrl = await resolveGif(ctx, match.guildId, 'penalty');
-    await channel.send(attachGifToPayload(await buildLivescorePayloadAsync(match, "🥅 **120' AET Tie — 3v3 Penalty Shootout!**", await getScoreboardCoverUrl(ctx.store, match)), gifUrl));
+    const agg = getAggregateScores(match);
+    const soTitle = agg
+      ? `🥅 **90' Aggregate Tie (${agg[1]}-${agg[2]} Agg • Leg 2: ${match.teams[1].score}-${match.teams[2].score}) — Penalty Shootout!**`
+      : "🥅 **120' AET Tie — 3v3 Penalty Shootout!**";
+    await channel.send(attachGifToPayload(await buildLivescorePayloadAsync(match, soTitle, await getScoreboardCoverUrl(ctx.store, match)), gifUrl));
   }
 
   if (res.triggeredFulltime) {

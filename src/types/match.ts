@@ -1,7 +1,7 @@
 import type { BotImageKey, GifEventKey } from './gifKeys.js';
 import type { Formation5v5, MatchVenueInfo, MatchWeatherCycle, Role5v5, TeamSize } from './fiveVfive.js';
-
-export type { BotImageKey, GifEventKey };
+import type { TwoLegState } from './twoLeg.js';
+export type { BotImageKey, GifEventKey, TwoLegState };
 export type TeamId = 1 | 2;
 export type Position = 'ATK' | 'MID' | 'DEF';
 export type SlotNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
@@ -228,6 +228,7 @@ export interface MatchState {
   matchType?: MatchType;
   tournamentKind?: 'pending' | 'casual' | 'official';
   tournamentName?: string | null;
+  twoLeg?: TwoLegState | null;
   teamSize?: TeamSize;
   formations?: Record<TeamId, Formation5v5>;
   design?: DesignTheme;
@@ -240,10 +241,7 @@ export interface MatchState {
   toss: TossState;
   turn: number;
   maxTurns: number;
-  addedTime?: {
-    firstHalf: number;
-    secondHalf: number;
-  };
+  addedTime?: { firstHalf: number; secondHalf: number };
   halfTimeTriggered: boolean;
   halfTimeReady?: Partial<Record<TeamId, boolean>>;
   halfTimeEndsAt?: number | null;

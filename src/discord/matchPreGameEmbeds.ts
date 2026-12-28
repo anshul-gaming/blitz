@@ -2,7 +2,7 @@ import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedB
 import { formatMatchClock, formatMatchMinuteHeadline } from '../engine/clock.js';
 import { getRequiredPlayerCount, is5v5Match } from '../engine/fiveVfiveEngine.js';
 import { ASSIST_EMOJI, GOAL_EMOJI } from '../engine/shopCatalog.js';
-import { getTeamCaptain, isTournamentMatch } from '../engine/stateMachine.js';
+import { formatTwoLegBannerLine, getTeamCaptain, isTournamentMatch } from '../engine/stateMachine.js';
 import { computePossessionPercentages, formatMinutesSeconds, getLobbyRemainingMs } from '../engine/venueHelper.js';
 import { buildMatchPlayerReportEntries } from '../engine/matchStats.js';
 import { renderGoalLivescoreWebp } from '../renderers/goalScoreboardCanvas.js';
@@ -53,6 +53,7 @@ export function buildMatchCreatedPayload(
   }
   const color = isTourney ? 0x0ea5e9 : match.mode === 'Knockout' ? 0xffd700 : 0x2ecc71;
 
+  const twoLegLine = formatTwoLegBannerLine(match);
   const embed = new EmbedBuilder()
     .setColor(color)
     .setAuthor({ name: 'Blitz Soccer', iconURL: botIconUrl || undefined })
@@ -61,9 +62,12 @@ export function buildMatchCreatedPayload(
         `### ${header}`,
         '────────────────────────────',
         callToAction,
+        twoLegLine ? `${twoLegLine}\n*Aggregate tied after 90' goes straight to Penalty Shootout!*` : null,
         '',
         `👥 **Lobby:** ${count}/${req} *(Host auto-joined)*`,
-      ].join('\n'),
+      ]
+        .filter((line): line is string => line !== null)
+        .join('\n'),
     )
     .setFooter({ text: 'Blitz Soccer • Run /lineup to view slots' });
 
@@ -138,6 +142,7 @@ export async function buildGoalLivescorePayload(
   const extraLines = events.filter(
     (e) => !e.includes('GOAL!!') && !(clockLabel.includes('+') && e.includes('Added Time')),
   );
+  const aggLine = formatTwoLegBannerLine(match);
   const sections: string[] = [
     [
       `${GOAL_EMOJI} **Scorer:** ${scorerText} (**${goal.shotName}**) — **${match.teams[goal.scoringTeam].name}**`,
@@ -145,7 +150,7 @@ export async function buildGoalLivescorePayload(
     ]
       .filter(Boolean)
       .join('\n'),
-    [`⏱️ **Time:** ${clockLabel}`, buildPossessionLine(match)].join('\n'),
+    [`⏱️ **Time:** ${clockLabel}`, buildPossessionLine(match), aggLine].filter(Boolean).join('\n'),
   ];
   if (extraLines.length > 0) sections.push(extraLines.join('\n'));
   const desc = sections.join('\n\n');

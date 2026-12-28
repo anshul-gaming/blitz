@@ -3,6 +3,7 @@ import { GIF_EVENT_GROUPS } from '../engine/constants.js';
 import { botadminCommandBuilder } from './botAdminCommands.js';
 import { extraCommandBuilders } from './commandDefsEconomy.js';
 import { tournamentCommandBuilder } from './tournamentCommands.js';
+import { twolegCommandBuilder } from './twoLegCommands.js';
 
 const GIF_CATEGORY_CHOICES = GIF_EVENT_GROUPS.map((g) => ({ name: `${g.label} (${g.keys.length})`, value: g.id }));
 
@@ -245,6 +246,7 @@ export const commandBuilders = [
 
   botadminCommandBuilder,
   tournamentCommandBuilder,
+  twolegCommandBuilder,
 
   new SlashCommandBuilder()
     .setName('design')

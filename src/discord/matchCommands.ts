@@ -36,7 +36,7 @@ import {
 import { handleTeamMatchCommand } from './teamMatchCommands.js';
 import { buildPendingTournamentPromptPayload } from './tournamentCommands.js';
 
-function toUserIdentity(user: {
+export function toUserIdentity(user: {
   id: string;
   username: string;
   displayName?: string;
