@@ -10,6 +10,7 @@ import { handleShopAndInventoryCommand, handleShopAutocomplete } from './shopCom
 import { handleVoteAdminCommand, handleVoteCommand } from './topggCommands.js';
 import { handleTournamentAutocomplete, handleTournamentCommand } from './tournamentCommands.js';
 import { handleRankCommand } from './rankCommands.js';
+import { handleTwoLegAutocomplete } from './twoLegCommands.js';
 export async function routeExtraSlashCommand(interaction, store, ownerIds) {
     const cmd = interaction.commandName;
     if (cmd === 'bal' || cmd === 'cd' || cmd === 'daily' || cmd === 'weekly' || cmd === 'monthly') {
@@ -88,6 +89,8 @@ export async function routeAutocomplete(interaction, store, ownerIds) {
             await handleBadgeAutocomplete(interaction, ownerIds);
         else if (interaction.commandName === 'tournament')
             await handleTournamentAutocomplete(interaction, store);
+        else if (interaction.commandName === 'twoleg')
+            await handleTwoLegAutocomplete(interaction, store);
         else
             await handleProfileAutocomplete(interaction, store);
     }

@@ -4,7 +4,7 @@ import { getRequiredPlayerCount, is5v5Match } from '../engine/fiveVfiveEngine.js
 import { ROLE5V5_DISPLAY } from '../engine/fiveVfiveTables.js';
 import { ATK_EMOJI, DEF_EMOJI, MID_EMOJI } from '../engine/shopCatalog.js';
 import { calculateAverageRating } from '../engine/matchStats.js';
-import { canShowLivescore, formatMatchTypeBadge, getPrimaryCaptainSlotNumber, getSlot, getTeamCaptain, isTournamentMatch, } from '../engine/stateMachine.js';
+import { canShowLivescore, formatMatchTypeBadge, formatTwoLegBannerLine, getPrimaryCaptainSlotNumber, getSlot, getTeamCaptain, isTournamentMatch, } from '../engine/stateMachine.js';
 import { computePossessionPercentages } from '../engine/venueHelper.js';
 import { renderLegacyScoreboardWebp, renderLegacyScoreboardWebpAsync } from '../renderers/legacyScoreboardCanvas.js';
 import { buildFulltimeReportPayload } from './matchReport.js';
@@ -60,9 +60,11 @@ function buildVerticalLineupDescription(match, subtitle) {
     const timeText = match.status === 'LOBBY' || match.status === 'READY' ? '⏱️ Pre Match' : formatMatchClock(match);
     const pos = computePossessionPercentages(match);
     const topTitle = match.status === 'LOBBY' ? '### 🏟️ Match Lobby' : '### 🔥 Live Match Score!';
+    const aggLine = formatTwoLegBannerLine(match);
     return [
         topTitle,
         subtitle,
+        aggLine,
         '',
         `# ${match.teams[1].name} Lineup`,
         t1Lines,
@@ -80,7 +82,7 @@ function buildVerticalLineupDescription(match, subtitle) {
         '',
         `## ${match.teams[1].name} - ${match.teams[1].score}`,
         `## ${match.teams[2].name} - ${match.teams[2].score}`,
-    ].join('\n');
+    ].filter((line) => line !== null).join('\n');
 }
 export function buildRenameTeamsRow(match) {
     return new ActionRowBuilder().addComponents(new ButtonBuilder()
@@ -239,7 +241,7 @@ export function buildHelpEmbed() {
         .setColor(0x0ea5e9)
         .setTitle('⚡ Blitz Soccer Commands')
         .setDescription('**Match:** `/create` (Classic / Knockout • 3v3 / 5v5 • Casual / Tournament) `/join` `/leave` `/kick` `/lineup` `/livescore` `/formation` `/tl` `/ratings`\n' +
-        '**Tactics:** `/swap` `/cc` `/ch` `/ctn` `/sub` `/toss` `/start` `/yeet` `/design`\n' +
+        '**Tactics:** `/swap` `/cc` `/ch` `/ctn` `/sub` `/toss` `/start` `/yeet` `/twoleg` `/design`\n' +
         '**Profile & Card:** `/profile` `/rank` `/stats` `/tprofile` `/playercard` `/badges` `/leaderboard`\n' +
         '**Economy & Shop:** `/bal` `/cd` `/daily` `/weekly` `/monthly` `/vote` `/reminders` `/shop` `/buy` `/inv` `/celebration` `/quests`\n' +
         '**Community & Admin:** `/predict` `/fantasy` `/tournament` `/gif` `/image` `/shopadmin` `/econadmin` `/voteadmin` `/profileadmin` `/questadmin` `/badgeadmin` `/predictadmin` `/botadmin`');

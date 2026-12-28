@@ -2,7 +2,7 @@ import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedB
 import { formatMatchClock, formatMatchMinuteHeadline } from '../engine/clock.js';
 import { getRequiredPlayerCount, is5v5Match } from '../engine/fiveVfiveEngine.js';
 import { ASSIST_EMOJI, GOAL_EMOJI } from '../engine/shopCatalog.js';
-import { getTeamCaptain, isTournamentMatch } from '../engine/stateMachine.js';
+import { formatTwoLegBannerLine, getTeamCaptain, isTournamentMatch } from '../engine/stateMachine.js';
 import { computePossessionPercentages, formatMinutesSeconds, getLobbyRemainingMs } from '../engine/venueHelper.js';
 import { buildMatchPlayerReportEntries } from '../engine/matchStats.js';
 import { renderGoalLivescoreWebp } from '../renderers/goalScoreboardCanvas.js';
@@ -48,6 +48,7 @@ export function buildMatchCreatedPayload(match, botIconUrl, lobbyImageUrl, tourn
         callToAction = `A new **${sizeText} Classic (Casual)** game has been hosted by <@${match.hostId}>\nUse \`/join\` to join the fun!`;
     }
     const color = isTourney ? 0x0ea5e9 : match.mode === 'Knockout' ? 0xffd700 : 0x2ecc71;
+    const twoLegLine = formatTwoLegBannerLine(match);
     const embed = new EmbedBuilder()
         .setColor(color)
         .setAuthor({ name: 'Blitz Soccer', iconURL: botIconUrl || undefined })
@@ -55,9 +56,12 @@ export function buildMatchCreatedPayload(match, botIconUrl, lobbyImageUrl, tourn
         `### ${header}`,
         '────────────────────────────',
         callToAction,
+        twoLegLine ? `${twoLegLine}\n*Aggregate tied after 90' goes straight to Penalty Shootout!*` : null,
         '',
         `👥 **Lobby:** ${count}/${req} *(Host auto-joined)*`,
-    ].join('\n'))
+    ]
+        .filter((line) => line !== null)
+        .join('\n'))
         .setFooter({ text: 'Blitz Soccer • Run /lineup to view slots' });
     const files = attachLobbyModeImage(match, embed, lobbyImageUrl);
     const components = match.tournamentKind === 'pending' ? buildTournamentSetupRows(match.id, tournamentNames) : [];
@@ -114,6 +118,7 @@ export async function buildGoalLivescorePayload(match, goal, events, goalCoverUr
     const scorerText = formatPlayerMention(match, goal.scorerId);
     const assistText = goal.assistId ? formatPlayerMention(match, goal.assistId) : null;
     const extraLines = events.filter((e) => !e.includes('GOAL!!') && !(clockLabel.includes('+') && e.includes('Added Time')));
+    const aggLine = formatTwoLegBannerLine(match);
     const sections = [
         [
             `${GOAL_EMOJI} **Scorer:** ${scorerText} (**${goal.shotName}**) — **${match.teams[goal.scoringTeam].name}**`,
@@ -121,7 +126,7 @@ export async function buildGoalLivescorePayload(match, goal, events, goalCoverUr
         ]
             .filter(Boolean)
             .join('\n'),
-        [`⏱️ **Time:** ${clockLabel}`, buildPossessionLine(match)].join('\n'),
+        [`⏱️ **Time:** ${clockLabel}`, buildPossessionLine(match), aggLine].filter(Boolean).join('\n'),
     ];
     if (extraLines.length > 0)
         sections.push(extraLines.join('\n'));

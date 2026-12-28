@@ -4,6 +4,7 @@ import { buildMatchPlayerReportEntries, formatMatchReportStamp, formatRawBlitzSt
 import { renderLegacyScoreboardWebpAsync } from '../renderers/legacyScoreboardCanvas.js';
 import { renderLegacyRatingBox } from '../renderers/profileCardCanvas.js';
 import { formatMatchTypeBadge } from '../engine/matchVisibility.js';
+import { getAggregateScores, getTwoLegWinnerTeam } from '../engine/twoLegEngine.js';
 import { formatPlayerMention } from './turnCommentary.js';
 function formatPlayerLine(match, entry, mvpUserId) {
     const s = entry.stats;
@@ -62,13 +63,21 @@ export async function buildFulltimeReportPayload(match, coverUrl) {
     const s1 = match.teams[1].score;
     const s2 = match.teams[2].score;
     const so = match.shootout;
-    const winnerText = so?.winnerTeam
-        ? `🏆 **${match.teams[so.winnerTeam].name} Wins on Penalties (${so.scores[1]}-${so.scores[2]})!**`
-        : s1 > s2
-            ? `🏆 **${match.teams[1].name} Wins!**`
-            : s2 > s1
-                ? `🏆 **${match.teams[2].name} Wins!**`
-                : '🤝 **Draw!**';
+    const agg = getAggregateScores(match);
+    const aggWinner = getTwoLegWinnerTeam(match);
+    const winnerText = agg
+        ? so?.winnerTeam
+            ? `🏆 **${match.teams[so.winnerTeam].name} Wins on Penalties (${so.scores[1]}-${so.scores[2]}) after ${agg[1]}-${agg[2]} Aggregate!**`
+            : aggWinner
+                ? `🏆 **${match.teams[aggWinner].name} Wins the 2-Legged Tie (${agg[1]}-${agg[2]} Agg • Leg 2: ${s1}-${s2})!**`
+                : `🤝 **2-Legged Tie Level (${agg[1]}-${agg[2]} Agg)!**`
+        : so?.winnerTeam
+            ? `🏆 **${match.teams[so.winnerTeam].name} Wins on Penalties (${so.scores[1]}-${so.scores[2]})!**`
+            : s1 > s2
+                ? `🏆 **${match.teams[1].name} Wins!**`
+                : s2 > s1
+                    ? `🏆 **${match.teams[2].name} Wins!**`
+                    : '🤝 **Draw!**';
     const entries = buildMatchPlayerReportEntries(match);
     const mvp = entries[0] ?? null;
     const mvpUserId = mvp?.stats.userId ?? null;
@@ -98,7 +107,7 @@ export async function buildFulltimeReportPayload(match, coverUrl) {
             .setTitle(`🏁 Full Time Report • ${match.teams[1].name} ${s1} - ${s2} ${match.teams[2].name}`)
             .setDescription(headerLines.filter(Boolean).join('\n'))
             .addFields({ name: `🔵 ${match.teams[1].name}`, value: buildTeamSection(match, entries, 1, mvpUserId), inline: false }, { name: `🔴 ${match.teams[2].name}`, value: buildTeamSection(match, entries, 2, mvpUserId), inline: false })
-            .setFooter({ text: `Legacy Report | ID: ${stamp.id} • ${stamp.dateStr}` });
+            .setFooter({ text: `Legacy Report | ID: ${stamp.id} | Match ID: ${match.id} • ${stamp.dateStr}` });
         if (mvp) {
             files.push(new AttachmentBuilder(renderLegacyRatingBox(mvp.rating), { name: 'rating_box.png' }));
             reportEmbed.setThumbnail('attachment://rating_box.png');
@@ -123,7 +132,7 @@ export async function buildFulltimeReportPayload(match, coverUrl) {
         .setTitle(`📊 Full Time Report • ${match.teams[1].name} ${s1} - ${s2} ${match.teams[2].name}`)
         .setDescription(headerLines.filter(Boolean).join('\n'))
         .addFields({ name: `🔵 ${match.teams[1].name}`, value: buildTeamSection(match, entries, 1, mvpUserId), inline: false }, { name: `🔴 ${match.teams[2].name}`, value: buildTeamSection(match, entries, 2, mvpUserId), inline: false })
-        .setFooter({ text: `${formatMatchTypeBadge(match)} | ID: ${stamp.id} • ${stamp.dateStr}` });
+        .setFooter({ text: `${formatMatchTypeBadge(match)} | ID: ${stamp.id} | Match ID: ${match.id} • ${stamp.dateStr}` });
     if (mvpSlot?.avatarUrl)
         reportEmbed.setThumbnail(mvpSlot.avatarUrl);
     return { embeds: [heroEmbed, reportEmbed], files };

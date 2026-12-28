@@ -61,6 +61,19 @@ export class PostgresMatchStore {
         const res = await this.pool.query('SELECT state_json FROM active_matches');
         return res.rows.map((r) => (typeof r.state_json === 'string' ? JSON.parse(r.state_json) : r.state_json));
     }
+    async getMatchHistoryById(guildId, matchId) {
+        const res = await this.pool.query(`SELECT id, guild_id as "guildId", channel_id as "channelId", team1_name as "team1Name", team2_name as "team2Name",
+              team1_score as "team1Score", team2_score as "team2Score", winner_team as "winnerTeam", finished_at as "finishedAt"
+       FROM match_history WHERE guild_id = $1 AND LOWER(id) = LOWER($2) LIMIT 1`, [guildId, matchId.trim()]);
+        const r = res.rows[0];
+        return r ? { ...r, finishedAt: Number(r.finishedAt) } : null;
+    }
+    async listRecentMatches(guildId, limit = 25) {
+        const res = await this.pool.query(`SELECT id, guild_id as "guildId", channel_id as "channelId", team1_name as "team1Name", team2_name as "team2Name",
+              team1_score as "team1Score", team2_score as "team2Score", winner_team as "winnerTeam", finished_at as "finishedAt"
+       FROM match_history WHERE guild_id = $1 ORDER BY finished_at DESC LIMIT $2`, [guildId, limit]);
+        return res.rows.map((r) => ({ ...r, finishedAt: Number(r.finishedAt) }));
+    }
     async recordCompletedMatch(match) {
         const s1 = match.teams[1].score;
         const s2 = match.teams[2].score;

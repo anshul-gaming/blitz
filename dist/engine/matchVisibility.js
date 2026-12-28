@@ -15,15 +15,16 @@ export function isOfficialTournamentMatch(match) {
 /** Format human-readable mode/tournament badge text for cards, footers, and lobbies. */
 export function formatMatchTypeBadge(match) {
     const size = match.teamSize === '5v5' ? ' 5v5' : '';
+    const legTag = match.twoLeg ? ' • Leg 2' : '';
     if (!isTournamentMatch(match))
-        return `${match.mode}${size} • Casual`;
+        return `${match.mode}${size} • Casual${legTag}`;
     if (match.tournamentKind === 'casual')
-        return `${match.mode}${size} • Casual (Hidden)`;
+        return `${match.mode}${size} • Casual (Hidden)${legTag}`;
     if (match.tournamentName)
-        return `${match.tournamentName} (${match.mode}${size})`;
+        return `${match.tournamentName} (${match.mode}${size})${legTag}`;
     if (match.mode === 'Tournament')
-        return `Tournament${size}`;
-    return `${match.mode}${size} • Tournament`;
+        return `Tournament${size}${legTag}`;
+    return `${match.mode}${size} • Tournament${legTag}`;
 }
 /** Select Casual Match or an Official Tournament Name for a `/create ... type:Tournament` lobby. */
 export function selectTournamentSetup(match, actorId, selection) {

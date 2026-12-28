@@ -14,6 +14,7 @@ import { executeMatchCommand } from './matchCommands.js';
 import { handleFillBotsCommand, sendTurnOutcomeToChannel } from './matchPostEffects.js';
 import { MatchTimerManager, getPendingTurnUserIds } from './matchTimers.js';
 import { handleRankButton } from './rankCommands.js';
+import { handleTwoLegCommand } from './twoLegCommands.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
 import { handleProfileAdminCommand, handleProfileCommand, } from './profileCommands.js';
 import { buildProfileDisplayPayload, buildTournamentProfilePayload } from './profileEmbeds.js';
@@ -196,6 +197,8 @@ export class MatchController {
         }
         if (cmd === 'gif')
             return handleGifCommand(interaction, this.store, this.ownerIds);
+        if (cmd === 'twoleg')
+            return this.enqueue(interaction.channelId, () => handleTwoLegCommand(this, interaction));
         if (cmd === 'botadmin') {
             if (interaction.options.getSubcommand() === 'fillbots')
                 return handleFillBotsCommand(this, interaction);

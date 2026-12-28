@@ -1,5 +1,5 @@
 import { MessageFlags } from 'discord.js';
-import { agreeHalftimeResume, chooseTossOption, getBotTurnStepKey, pickSetPiecePlayer, resumeSecondHalf, selectFreeKickMode, submitCornerInterceptChoice, submitCornerPass, submitDuelChoice, submitKickoff, submitSaveAttempt, submitShotChoice, yeetMatch, } from '../engine/stateMachine.js';
+import { agreeHalftimeResume, chooseTossOption, getAggregateScores, getBotTurnStepKey, pickSetPiecePlayer, resumeSecondHalf, selectFreeKickMode, submitCornerInterceptChoice, submitCornerPass, submitDuelChoice, submitKickoff, submitSaveAttempt, submitShotChoice, yeetMatch, } from '../engine/stateMachine.js';
 import { buildActivePhasePromptAsync, buildFulltimeRawStatsText, buildFulltimeSummaryPayload, buildHalftimePayload, buildLivescorePayloadAsync, buildTurnOutcomePayload, handleShootoutAction, } from './embeds.js';
 import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
 import { buildForfeitNoticePayload, getOptionalImage, getScoreboardCoverUrl } from './imageHelper.js';
@@ -33,7 +33,11 @@ export async function dispatchPostTransitionEffects(ctx, channel, match, res, de
     }
     if (res.triggeredShootout) {
         const gifUrl = await resolveGif(ctx, match.guildId, 'penalty');
-        await channel.send(attachGifToPayload(await buildLivescorePayloadAsync(match, "🥅 **120' AET Tie — 3v3 Penalty Shootout!**", await getScoreboardCoverUrl(ctx.store, match)), gifUrl));
+        const agg = getAggregateScores(match);
+        const soTitle = agg
+            ? `🥅 **90' Aggregate Tie (${agg[1]}-${agg[2]} Agg • Leg 2: ${match.teams[1].score}-${match.teams[2].score}) — Penalty Shootout!**`
+            : "🥅 **120' AET Tie — 3v3 Penalty Shootout!**";
+        await channel.send(attachGifToPayload(await buildLivescorePayloadAsync(match, soTitle, await getScoreboardCoverUrl(ctx.store, match)), gifUrl));
     }
     if (res.triggeredFulltime) {
         const gifUrl = await resolveGif(ctx, match.guildId, 'fulltime');

@@ -10,7 +10,7 @@ import { hasMatchAdminPower, sendStartVenueAndKickoffGraphics } from './matchPos
 import { buildMatchCreatedPayload, buildRatingsBreakdownPayloads, buildTimeLeftPayload, } from './matchPreGameEmbeds.js';
 import { handleTeamMatchCommand } from './teamMatchCommands.js';
 import { buildPendingTournamentPromptPayload } from './tournamentCommands.js';
-function toUserIdentity(user) {
+export function toUserIdentity(user) {
     const cleanName = resolveSafeDisplayName(user.displayName || user.globalName, user.username);
     return {
         id: user.id,

@@ -3,6 +3,7 @@ import { GIF_EVENT_GROUPS } from '../engine/constants.js';
 import { botadminCommandBuilder } from './botAdminCommands.js';
 import { extraCommandBuilders } from './commandDefsEconomy.js';
 import { tournamentCommandBuilder } from './tournamentCommands.js';
+import { twolegCommandBuilder } from './twoLegCommands.js';
 const GIF_CATEGORY_CHOICES = GIF_EVENT_GROUPS.map((g) => ({ name: `${g.label} (${g.keys.length})`, value: g.id }));
 const SLOT_CHOICES = [
     { name: '1 - Team 1 Slot 1 (ATK / LW)', value: 1 },
@@ -166,6 +167,7 @@ export const commandBuilders = [
         .addSubcommand((sub) => sub.setName('defaults').setDescription('Fill any unset interaction GIF slots with curated pro-soccer defaults')),
     botadminCommandBuilder,
     tournamentCommandBuilder,
+    twolegCommandBuilder,
     new SlashCommandBuilder()
         .setName('design')
         .setDescription('Choose Modern or Legacy card theme for your /profile & /stats')
