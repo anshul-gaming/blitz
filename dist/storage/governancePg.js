@@ -71,14 +71,15 @@ export async function getGuildSettingsPg(pool, guildId) {
         giveLimitAmount: Number(r?.give_limit_amount ?? DEFAULT_GIVE_LIMIT_BSC),
         lfmRoleId: r?.lfm_role_id ? String(r.lfm_role_id) : null,
         lastLfmAt: Number(r?.last_lfm_at ?? 0),
+        hallOfFameChannelId: r?.hall_of_fame_channel_id ? String(r.hall_of_fame_channel_id) : null,
     };
     guildSettingsCache.set(guildId, s);
     return s;
 }
 export async function updateGuildSettingsPg(pool, guildId, patch) {
     const next = { ...(await getGuildSettingsPg(pool, guildId)), ...patch, guildId };
-    await pool.query(`INSERT INTO guild_feature_settings (guild_id, five_v_five_enabled, earn_limit_enabled, daily_earn_cap_bfc, give_limit_enabled, give_limit_amount, lfm_role_id, last_lfm_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    await pool.query(`INSERT INTO guild_feature_settings (guild_id, five_v_five_enabled, earn_limit_enabled, daily_earn_cap_bfc, give_limit_enabled, give_limit_amount, lfm_role_id, last_lfm_at, hall_of_fame_channel_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      ON CONFLICT (guild_id) DO UPDATE SET
        five_v_five_enabled = EXCLUDED.five_v_five_enabled,
        earn_limit_enabled = EXCLUDED.earn_limit_enabled,
@@ -86,7 +87,8 @@ export async function updateGuildSettingsPg(pool, guildId, patch) {
        give_limit_enabled = EXCLUDED.give_limit_enabled,
        give_limit_amount = EXCLUDED.give_limit_amount,
        lfm_role_id = EXCLUDED.lfm_role_id,
-       last_lfm_at = EXCLUDED.last_lfm_at`, [
+       last_lfm_at = EXCLUDED.last_lfm_at,
+       hall_of_fame_channel_id = EXCLUDED.hall_of_fame_channel_id`, [
         guildId,
         next.fiveVFiveEnabled ? 1 : 0,
         next.earnLimitEnabled ? 1 : 0,
@@ -95,6 +97,7 @@ export async function updateGuildSettingsPg(pool, guildId, patch) {
         next.giveLimitAmount ?? DEFAULT_GIVE_LIMIT_BSC,
         next.lfmRoleId ?? null,
         next.lastLfmAt ?? 0,
+        next.hallOfFameChannelId ?? null,
     ]);
     guildSettingsCache.set(guildId, next);
     return next;

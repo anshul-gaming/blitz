@@ -68,11 +68,12 @@ export async function handleTeamMatchCommand(ctx, interaction, existing, helpers
         return true;
     }
     if (cmd === 'swap' || cmd === 'cc' || cmd === 'ctn') {
+        const isOwner = Boolean(ctx.ownerIds?.has(interaction.user.id));
         const res = cmd === 'swap'
-            ? swapPlayers(existing, interaction.user.id, interaction.options.getInteger('player1', true), interaction.options.getInteger('player2', true))
+            ? swapPlayers(existing, interaction.user.id, interaction.options.getInteger('player1', true), interaction.options.getInteger('player2', true), isOwner)
             : cmd === 'cc'
-                ? changeCaptain(existing, interaction.user.id, interaction.options.getInteger('team', true), interaction.options.getString('pos', true))
-                : changeTeamName(existing, interaction.user.id, interaction.options.getInteger('team', true), interaction.options.getString('name', true));
+                ? changeCaptain(existing, interaction.user.id, interaction.options.getInteger('team', true), interaction.options.getString('pos', true), isOwner)
+                : changeTeamName(existing, interaction.user.id, interaction.options.getInteger('team', true), interaction.options.getString('name', true), isOwner);
         if (!res.ok) {
             await helpers.replyEphemeralError(interaction, `❌ ${res.error}`);
             return true;
@@ -96,7 +97,9 @@ export async function handleTeamMatchCommand(ctx, interaction, existing, helpers
         }
         const member = interaction.guild ? await interaction.guild.members.fetch(targetUser.id).catch(() => null) : null;
         const slotOpt = interaction.options.getInteger('slot');
-        const res = requestSubstitution(existing, interaction.user.id, interaction.options.getString('pos', true), helpers.toUserIdentity(member?.user ? { ...member.user, displayName: member.displayName } : targetUser), slotOpt ?? undefined);
+        const teamOpt = interaction.options.getInteger('team');
+        const isOwner = Boolean(ctx.ownerIds?.has(interaction.user.id));
+        const res = requestSubstitution(existing, interaction.user.id, interaction.options.getString('pos', true), helpers.toUserIdentity(member?.user ? { ...member.user, displayName: member.displayName } : targetUser), slotOpt ?? undefined, Date.now(), isOwner, teamOpt ?? undefined);
         if (!res.ok) {
             await helpers.replyEphemeralError(interaction, `❌ ${res.error}`);
             return true;

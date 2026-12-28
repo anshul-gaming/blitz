@@ -9,7 +9,7 @@ export async function handleRenameTeamButton(ctx, interaction, matchId, teamId) 
         await interaction.reply({ content: '⌛ This match lobby has expired.', flags: MessageFlags.Ephemeral });
         return;
     }
-    const isHost = interaction.user.id === match.hostId;
+    const isHost = interaction.user.id === match.hostId || Boolean(ctx.ownerIds?.has(interaction.user.id));
     const captainTeam = getActorCaptainTeam(match, interaction.user.id);
     if (!isHost && captainTeam !== teamId) {
         await interaction.reply({
@@ -49,7 +49,8 @@ export async function handleRenameTeamModal(ctx, interaction) {
             await interaction.editReply('⌛ Match no longer active.');
             return;
         }
-        const res = changeTeamName(match, interaction.user.id, teamId, rawName);
+        const isOwner = Boolean(ctx.ownerIds?.has(interaction.user.id));
+        const res = changeTeamName(match, interaction.user.id, teamId, rawName, isOwner);
         if (!res.ok) {
             await interaction.editReply(`❌ ${res.error}`);
             return;

@@ -74,7 +74,7 @@ export function syncActiveUserIdsAfterRosterChange(match) {
         match.shootout.shooterUserId = (soSl ?? getSlot(match, match.shootout.kickingTeam, match.shootout.shooterRole)).userId;
     }
 }
-export function swapPlayers(match, actorId, slotA, slotB) {
+export function swapPlayers(match, actorId, slotA, slotB, isOwner = false) {
     if (match.status === 'IN_PROGRESS') {
         return {
             ok: false,
@@ -104,7 +104,7 @@ export function swapPlayers(match, actorId, slotA, slotB) {
         : { ...SLOT_MAPPING[sn], role5v5: undefined };
     const mA = slotMeta(slotA);
     const mB = slotMeta(slotB);
-    const isHost = actorId === match.hostId;
+    const isHost = actorId === match.hostId || isOwner;
     const captainTeam = getActorCaptainTeam(match, actorId);
     const sameTeam = mA.team === mB.team;
     if (!isHost && (!captainTeam || !sameTeam || mA.team !== captainTeam)) {
@@ -149,8 +149,8 @@ export function swapPlayers(match, actorId, slotA, slotB) {
     pushEvent(match, events, label);
     return { ok: true, events };
 }
-export function changeCaptain(match, actorId, teamId, position) {
-    if (actorId !== match.hostId)
+export function changeCaptain(match, actorId, teamId, position, isOwner = false) {
+    if (actorId !== match.hostId && !isOwner)
         return { ok: false, error: 'Host only.', events: [] };
     const req = getRequiredPlayerCount(match);
     if (getPlayerCount(match) < req || match.status === 'LOBBY') {
@@ -178,12 +178,12 @@ export function changeHost(match, actorId, target, isServerAdmin = false) {
     pushEvent(match, events, `👑 **${target.displayName}** is now the match host!`);
     return { ok: true, events };
 }
-export function changeTeamName(match, actorId, teamId, rawName) {
+export function changeTeamName(match, actorId, teamId, rawName, isOwner = false) {
     const name = rawName.trim();
     if (!name || name.length > 32) {
         return { ok: false, error: 'Team name must be 1–32 characters.', events: [] };
     }
-    const isHost = actorId === match.hostId;
+    const isHost = actorId === match.hostId || isOwner;
     const captainTeam = getActorCaptainTeam(match, actorId);
     if (!isHost && captainTeam !== teamId) {
         return { ok: false, error: 'Only the host or that team’s captain can rename it.', events: [] };

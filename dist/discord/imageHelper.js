@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { AttachmentBuilder, EmbedBuilder } from 'discord.js';
+import { DEFAULT_GIF_URLS } from '../engine/defaultGifs.js';
+import { GLOBAL_ASSET_GUILD_ID, resolveGifFromStore } from './gifHelper.js';
 import { resolveHealthyMediaUrl } from './mediaHealth.js';
 const STADIUM_IMAGE_META = [
     { key: 'stadium_venue', label: 'Wembley Stadium (/start)', cityLabel: 'London', defaultFile: 'stadium_england.jpg', needles: ['wembley'] },
@@ -172,11 +174,17 @@ export async function getOptionalImage(store, guildId, key) {
     if (!store)
         return null;
     try {
-        const direct = await store.getImage(guildId, key);
-        if (!direct)
+        const guildImg = await store.getImage(guildId, key);
+        if (guildImg) {
+            return await resolveHealthyMediaUrl(guildImg, {
+                onPersist: store.setImage ? (next) => store.setImage(guildId, key, next, 'auto-refresh') : undefined,
+            });
+        }
+        const globalImg = guildId === GLOBAL_ASSET_GUILD_ID ? null : await store.getImage(GLOBAL_ASSET_GUILD_ID, key);
+        if (!globalImg)
             return null;
-        return await resolveHealthyMediaUrl(direct, {
-            onPersist: store.setImage ? (next) => store.setImage(guildId, key, next, 'auto-refresh') : undefined,
+        return await resolveHealthyMediaUrl(globalImg, {
+            onPersist: store.setImage ? (next) => store.setImage(GLOBAL_ASSET_GUILD_ID, key, next, 'auto-refresh') : undefined,
         });
     }
     catch {
@@ -218,7 +226,11 @@ export function attachImageOverrideOrLocal(embed, key, overrideUrl, asThumbnail 
 }
 export async function buildForfeitNoticePayload(store, guildId, headline) {
     const overrideUrl = await getOptionalImage(store, guildId, 'forfeit');
-    const cleanUrl = overrideUrl?.trim();
+    const yeetGifUrl = overrideUrl && /^https?:\/\//i.test(overrideUrl.trim())
+        ? overrideUrl.trim()
+        : ((store && 'getGif' in store ? await resolveGifFromStore(store, guildId, 'yeet') : null) ??
+            DEFAULT_GIF_URLS.yeet);
+    const cleanUrl = yeetGifUrl?.trim();
     if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl)) {
         return { content: headline, embeds: [], components: [], files: [] };
     }

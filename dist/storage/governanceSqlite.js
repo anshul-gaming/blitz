@@ -41,11 +41,12 @@ export function getGuildSettingsSqlite(db, guildId) {
         giveLimitAmount: Number(r?.give_limit_amount ?? DEFAULT_GIVE_LIMIT_BSC),
         lfmRoleId: r?.lfm_role_id ? String(r.lfm_role_id) : null,
         lastLfmAt: Number(r?.last_lfm_at ?? 0),
+        hallOfFameChannelId: r?.hall_of_fame_channel_id ? String(r.hall_of_fame_channel_id) : null,
     };
 }
 export function updateGuildSettingsSqlite(db, guildId, patch) {
     const next = { ...getGuildSettingsSqlite(db, guildId), ...patch, guildId };
-    db.prepare(`INSERT INTO guild_feature_settings (guild_id, five_v_five_enabled, earn_limit_enabled, daily_earn_cap_bfc, give_limit_enabled, give_limit_amount, lfm_role_id, last_lfm_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    db.prepare(`INSERT INTO guild_feature_settings (guild_id, five_v_five_enabled, earn_limit_enabled, daily_earn_cap_bfc, give_limit_enabled, give_limit_amount, lfm_role_id, last_lfm_at, hall_of_fame_channel_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(guild_id) DO UPDATE SET
        five_v_five_enabled = excluded.five_v_five_enabled,
        earn_limit_enabled = excluded.earn_limit_enabled,
@@ -53,7 +54,8 @@ export function updateGuildSettingsSqlite(db, guildId, patch) {
        give_limit_enabled = excluded.give_limit_enabled,
        give_limit_amount = excluded.give_limit_amount,
        lfm_role_id = excluded.lfm_role_id,
-       last_lfm_at = excluded.last_lfm_at`).run(guildId, next.fiveVFiveEnabled ? 1 : 0, next.earnLimitEnabled ? 1 : 0, next.dailyEarnCapBsc, next.giveLimitEnabled === false ? 0 : 1, next.giveLimitAmount ?? DEFAULT_GIVE_LIMIT_BSC, next.lfmRoleId ?? null, next.lastLfmAt ?? 0);
+       last_lfm_at = excluded.last_lfm_at,
+       hall_of_fame_channel_id = excluded.hall_of_fame_channel_id`).run(guildId, next.fiveVFiveEnabled ? 1 : 0, next.earnLimitEnabled ? 1 : 0, next.dailyEarnCapBsc, next.giveLimitEnabled === false ? 0 : 1, next.giveLimitAmount ?? DEFAULT_GIVE_LIMIT_BSC, next.lfmRoleId ?? null, next.lastLfmAt ?? 0, next.hallOfFameChannelId ?? null);
     return next;
 }
 export function applyCappedDailyMatchBscSqlite(db, guildId, userId, dateKey, amount, dailyCap) {

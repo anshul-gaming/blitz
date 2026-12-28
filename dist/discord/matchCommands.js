@@ -1,9 +1,10 @@
 import crypto from 'node:crypto';
 import { MessageFlags } from 'discord.js';
 import { canShowLivescore, createMatch, getRequiredPlayerCount, joinMatch, leaveMatch, maybeAutoPickBotToss, performToss, setFormation5v5, startMatch, } from '../engine/stateMachine.js';
+import { DEFAULT_GIF_URLS } from '../engine/defaultGifs.js';
 import { buildLineupOrLivescorePayloadAsync, buildLineupPayload, buildLivescorePayloadAsync, buildLobbyPayload, buildStartPingsText, buildTossChoicePayload, buildYeetConfirmPayload, } from './embeds.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
-import { attachGifToPayload } from './gifHelper.js';
+import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
 import { getOptionalImage, getScoreboardCoverUrl, resolveLobbyImageKey } from './imageHelper.js';
 import { dispatchPostTransitionEffects } from './interactionHandlers.js';
 import { hasMatchAdminPower, sendStartVenueAndKickoffGraphics } from './matchPostEffects.js';
@@ -152,7 +153,8 @@ export async function executeMatchCommand(ctx, interaction) {
     }
     if (cmd === 'formation') {
         const shape = interaction.options.getString('shape', true);
-        const res = setFormation5v5(existing, interaction.user.id, shape);
+        const isOwner = Boolean(ctx.ownerIds?.has(interaction.user.id));
+        const res = setFormation5v5(existing, interaction.user.id, shape, isOwner);
         if (!res.ok)
             return replyEphemeralError(interaction, `❌ ${res.error}`);
         await ctx.persistAndReschedule(existing);
@@ -185,7 +187,8 @@ export async function executeMatchCommand(ctx, interaction) {
         return;
     }
     if (cmd === 'toss') {
-        const gifUrl = await ctx.store.getGif(guildId, 'toss');
+        const isOwner = Boolean(ctx.ownerIds?.has(interaction.user.id));
+        const gifUrl = (await resolveGifFromStore(ctx.store, guildId, 'toss')) ?? DEFAULT_GIF_URLS.toss;
         const unstuckBotPick = maybeAutoPickBotToss(existing);
         if (unstuckBotPick) {
             await ctx.persistAndReschedule(existing);
@@ -193,7 +196,7 @@ export async function executeMatchCommand(ctx, interaction) {
             await replySuccess(interaction, attachGifToPayload({ content: `🤖 ${unstuckBotPick.events[0]}\n⚽ **${existing.teams[koTeam].name}** kicks off 1st Half — Host can run \`/start\`!` }, gifUrl));
             return;
         }
-        const res = performToss(existing, interaction.user.id);
+        const res = performToss(existing, interaction.user.id, Math.random, isOwner);
         if (!res.ok) {
             if (existing.tournamentKind === 'pending') {
                 await replySuccess(interaction, await buildPendingTournamentPromptPayload(ctx.store, guildId, existing, 'before `/toss`'));
@@ -213,7 +216,8 @@ export async function executeMatchCommand(ctx, interaction) {
         return;
     }
     if (cmd === 'start') {
-        const res = startMatch(existing, interaction.user.id);
+        const isOwner = Boolean(ctx.ownerIds?.has(interaction.user.id));
+        const res = startMatch(existing, interaction.user.id, Date.now(), isOwner);
         if (!res.ok) {
             if (existing.tournamentKind === 'pending') {
                 await replySuccess(interaction, await buildPendingTournamentPromptPayload(ctx.store, guildId, existing, 'before `/start`'));

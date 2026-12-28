@@ -1,4 +1,5 @@
 import { SlashCommandBuilder } from 'discord.js';
+import { hallOfFameCommandBuilder } from './hallOfFameCommands.js';
 import { lfmCommandBuilders } from './lfmCommands.js';
 import { questadminCommandBuilder, questsCommandBuilder } from './questCommands.js';
 import { shopadminCommandBuilder } from './shopAdminCommands.js';
@@ -181,5 +182,6 @@ export const extraCommandBuilders = [
         .addSubcommand((s) => s.setName('reset').setDescription('Revert an image slot back to the built-in local default')
         .addStringOption((o) => o.setName('slot').setDescription('Image slot (type to search, e.g. bernabeu, old_trafford)').setRequired(true).setAutocomplete(true))),
     shopadminCommandBuilder,
+    hallOfFameCommandBuilder,
     ...lfmCommandBuilders,
 ];

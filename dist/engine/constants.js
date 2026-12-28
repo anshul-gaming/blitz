@@ -184,6 +184,7 @@ export const GIF_EVENT_CHOICES = [
     { name: 'Full-Time', value: 'fulltime' },
     { name: 'Coin Toss', value: 'toss' },
     { name: 'Substitution', value: 'sub' },
+    { name: 'Match Yeeted / Cancelled', value: 'yeet' },
 ];
 export const GIF_EVENT_GROUPS = [
     { id: 'kickoff', label: '⚽ Kick-Off & Dribbles', keys: ['kickoff', 'kickoff_mid', 'kickoff_def', 'dribble', 'keep', 'keep_hold', 'steam_through'] },
@@ -209,5 +210,5 @@ export const GIF_EVENT_GROUPS = [
     },
     { id: 'shootout', label: '🎯 Shootout', keys: ['shootout_kick', 'shootout_goal', 'shootout_save', 'shootout_left_goal', 'shootout_left_miss', 'shootout_centre_goal', 'shootout_centre_miss', 'shootout_right_goal', 'shootout_right_miss'] },
     { id: 'shots_saves', label: '🧤 Shots & Saves', keys: ['kicking', 'save', 'longshot_save', 'corner_save', 'dribble_shot_corner'] },
-    { id: 'goals_flow', label: '🏆 Goals & Match Flow', keys: ['goal', 'long_shot_goal', 'timed_shot_goal', 'halftime', 'fulltime', 'toss', 'sub'] },
+    { id: 'goals_flow', label: '🏆 Goals & Match Flow', keys: ['goal', 'long_shot_goal', 'timed_shot_goal', 'halftime', 'fulltime', 'toss', 'sub', 'yeet'] },
 ];

@@ -1,5 +1,6 @@
 import { RANK_TIERS, RANK_TRACKS, getChampionsRankPoints, getGlobalRankPoints, resolveRankTier, } from '../engine/rankSystem.js';
-import { BADGE_DEFS, computeUnlockedMilestoneBadgeIds } from '../engine/shopCatalog.js';
+import { findAnyBadgeDef, getOrderedUnlockedBadgeIds } from '../engine/hiddenBadges.js';
+import { computeUnlockedMilestoneBadgeIds } from '../engine/shopCatalog.js';
 export function computeSeasonRankTier(stats) {
     const points = getGlobalRankPoints(stats);
     const tier = resolveRankTier(points, 'global');
@@ -18,7 +19,10 @@ export function computeSeasonRank(stats) {
 export { RANK_TIERS };
 export function computeBadges(stats, extraBadgeIds = []) {
     const unlockedSet = new Set([...extraBadgeIds, ...computeUnlockedMilestoneBadgeIds(stats)]);
-    const badges = BADGE_DEFS.filter((b) => unlockedSet.has(b.id)).map((b) => `${b.emoji} ${b.label}`);
+    const badges = getOrderedUnlockedBadgeIds(unlockedSet)
+        .map((id) => findAnyBadgeDef(id))
+        .filter((b) => Boolean(b))
+        .map((b) => `${b.emoji} ${b.label}`);
     if (badges.length === 0) {
         return ['🌱 Debutant'];
     }

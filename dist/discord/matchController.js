@@ -6,6 +6,7 @@ import { runBotAutoStep } from './botAutoPlay.js';
 import { handleDesignCommand } from './designCommands.js';
 import { buildHelpEmbed } from './embeds.js';
 import { routeAutocomplete, routeExtraSlashCommand } from './extraCommandRouter.js';
+import { capturePreMatchSnapshots } from './hallOfFameService.js';
 import { handleLeaderboardCommand, handleLeaderboardSelect } from './leaderboardCommands.js';
 import { handleLfmCommand } from './lfmCommands.js';
 import { handleRenameTeamModal } from './renameHandlers.js';
@@ -28,6 +29,7 @@ export class MatchController {
     logger;
     matches = new Map();
     channelQueues = new Map();
+    preFinishSnapshots = new Map();
     timerMgr;
     ownerIds = new Set();
     constructor(client, store, config, logger) {
@@ -163,9 +165,21 @@ export class MatchController {
         if (res.ok)
             await this.finishTimerTransition(channelId, match, res, false);
     }
+    consumePreMatchSnapshots(matchId) {
+        const snap = this.preFinishSnapshots.get(matchId);
+        if (snap)
+            this.preFinishSnapshots.delete(matchId);
+        return snap;
+    }
     async saveMatchState(match) {
         this.timerMgr.clearTimer(match.channelId);
         if (match.status === 'FINISHED') {
+            const snaps = await capturePreMatchSnapshots(this.store, match).catch(() => new Map());
+            if (snaps.size > 0) {
+                if (this.preFinishSnapshots.size > 100)
+                    this.preFinishSnapshots.clear();
+                this.preFinishSnapshots.set(match.id, snaps);
+            }
             await this.store.recordCompletedMatch(match);
             this.matches.delete(match.channelId);
         }

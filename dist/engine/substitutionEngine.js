@@ -68,26 +68,46 @@ function executeSubstitution(match, team, outgoing, incoming) {
     pushEvent(match, events, `🔁 **Sub (${outgoing.role5v5 ?? outgoing.position}):** ${outgoing.displayName} ➡️ **${incoming.displayName}**`);
     return { ok: true, events, gifEvent: 'sub', actorUserId: incoming.id, refreshActivePrompt: wasActiveInTurn || match.status === 'HALFTIME' };
 }
-export function substitutePlayer(match, actorId, position, incoming, explicitSlot) {
+function resolveSubTeam(match, actorId, explicitSlot, isOwner, explicitTeam) {
     const captainTeam = getActorCaptainTeam(match, actorId);
-    if (!captainTeam)
-        return { ok: false, error: 'Only a team captain can substitute.', events: [] };
-    const check = validateSubSlot(match, captainTeam, position, incoming, explicitSlot);
+    if (!isOwner) {
+        return captainTeam ? { ok: true, team: captainTeam } : { ok: false, error: 'Only a team captain can substitute.' };
+    }
+    if (explicitSlot) {
+        const explicit = match.slots[explicitSlot];
+        if (!explicit)
+            return { ok: false, error: `Slot #${explicitSlot} is empty.` };
+        if (explicitTeam && explicit.team !== explicitTeam) {
+            return { ok: false, error: `Slot #${explicitSlot} belongs to ${match.teams[explicit.team].name}, not ${match.teams[explicitTeam].name}.` };
+        }
+        return { ok: true, team: explicit.team };
+    }
+    if (explicitTeam)
+        return { ok: true, team: explicitTeam };
+    if (captainTeam)
+        return { ok: true, team: captainTeam };
+    return { ok: false, error: 'Pick `team` (Team 1 / Team 2) or `slot` to substitute a player as Bot Owner.' };
+}
+export function substitutePlayer(match, actorId, position, incoming, explicitSlot, isOwner = false, explicitTeam) {
+    const teamPick = resolveSubTeam(match, actorId, explicitSlot, isOwner, explicitTeam);
+    if (!teamPick.ok)
+        return { ok: false, error: teamPick.error, events: [] };
+    const check = validateSubSlot(match, teamPick.team, position, incoming, explicitSlot);
     if (!check.ok)
         return { ok: false, error: check.error, events: [] };
-    return executeSubstitution(match, captainTeam, check.outgoing, incoming);
+    return executeSubstitution(match, teamPick.team, check.outgoing, incoming);
 }
 /** Queue a pending substitution request requiring the incoming player to run `/subconfirm`. */
-export function requestSubstitution(match, actorId, position, incoming, explicitSlot, now = Date.now()) {
-    const captainTeam = getActorCaptainTeam(match, actorId);
-    if (!captainTeam)
-        return { ok: false, error: 'Only a team captain can substitute.', events: [] };
-    const check = validateSubSlot(match, captainTeam, position, incoming, explicitSlot);
+export function requestSubstitution(match, actorId, position, incoming, explicitSlot, now = Date.now(), isOwner = false, explicitTeam) {
+    const teamPick = resolveSubTeam(match, actorId, explicitSlot, isOwner, explicitTeam);
+    if (!teamPick.ok)
+        return { ok: false, error: teamPick.error, events: [] };
+    const check = validateSubSlot(match, teamPick.team, position, incoming, explicitSlot);
     if (!check.ok)
         return { ok: false, error: check.error, events: [] };
     match.pendingSubs ??= {};
-    match.pendingSubs[captainTeam] = {
-        team: captainTeam,
+    match.pendingSubs[teamPick.team] = {
+        team: teamPick.team,
         slot: check.slotNum,
         position: check.outgoing.position,
         outgoingUserId: check.outgoing.userId,
@@ -100,7 +120,7 @@ export function requestSubstitution(match, actorId, position, incoming, explicit
     return {
         ok: true,
         events: [
-            `🔁 **Sub Request (${match.teams[captainTeam].name} • ${roleLabel}):** ${check.outgoing.displayName} ➡️ <@${incoming.id}>\n<@${incoming.id}>, run \`/subconfirm\` to enter the match!`,
+            `🔁 **Sub Request (${match.teams[teamPick.team].name} • ${roleLabel}):** ${check.outgoing.displayName} ➡️ <@${incoming.id}>\n<@${incoming.id}>, run \`/subconfirm\` to enter the match!`,
         ],
     };
 }

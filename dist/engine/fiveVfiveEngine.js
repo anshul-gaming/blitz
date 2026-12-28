@@ -9,7 +9,7 @@ export function is5v5Match(match) {
 export function getRequiredPlayerCount(match) {
     return is5v5Match(match) ? 10 : 6;
 }
-export function setFormation5v5(match, actorId, formation) {
+export function setFormation5v5(match, actorId, formation, isOwner = false) {
     if (!is5v5Match(match)) {
         return { ok: false, error: 'Formations only apply in 5v5 matches (`2-1-2` or `2-2-1`).', events: [] };
     }
@@ -17,7 +17,7 @@ export function setFormation5v5(match, actorId, formation) {
         return { ok: false, error: 'Formation can only be changed before `/start`.', events: [] };
     }
     let targetTeam = getActorCaptainTeam(match, actorId);
-    if (!targetTeam && actorId === match.hostId) {
+    if (!targetTeam && (actorId === match.hostId || isOwner)) {
         targetTeam = 1;
     }
     if (!targetTeam) {

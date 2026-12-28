@@ -1,46 +1,58 @@
 import { oppositeTeam } from './constants.js';
+import { BADGE_DEFS } from './shopCatalog.js';
 import { ALL_STADIUMS } from './venueHelper.js';
 export const HIDDEN_BADGE_DEFS = [
     {
         id: 'world_tour',
         label: 'World Tour',
-        emoji: '🌍',
+        emoji: '<:bf_world_tour:1587201984652509244>',
         secretRule: `Play at least 1 finished match in all ${ALL_STADIUMS.length} stadiums`,
     },
     {
         id: 'storm_chaser',
         label: 'Storm Chaser',
-        emoji: '⛈️',
+        emoji: '<:bf_storm_chaser:1587201991074119855>',
         secretRule: 'Win a match in which dynamic Rain occurred',
     },
     {
         id: 'hattrick_hero',
         label: 'Hat-Trick Hero',
-        emoji: '🔥',
+        emoji: '<:bf_hattrick_hero:1587201997243814039>',
         secretRule: 'Score 3 or more goals in a single match',
     },
     {
         id: 'brick_wall',
         label: 'Brick Wall',
-        emoji: '🧱',
-        secretRule: 'Win with a clean sheet (0 conceded) and 2+ saves/interceptions/tackles',
+        emoji: '<:bf_brick_wall:1587202003879067668>',
+        secretRule: 'Win as GK with a clean sheet (0 conceded) and 2+ saves',
     },
     {
         id: 'ghost_playmaker',
         label: 'Phantom Conductor',
-        emoji: '👻',
+        emoji: '<:bf_ghost_playmaker:1587202010665590823>',
         secretRule: 'Record 3+ assists and 5+ completed passes in one match',
     },
     {
         id: 'comeback_king',
         label: 'Miracle Comeback',
-        emoji: '🦅',
+        emoji: '<:bf_comeback_king:1587202016642601190>',
         secretRule: 'Win a match after trailing on score at Half-Time',
     },
 ];
 export function findHiddenBadgeDef(badgeId) {
     const low = badgeId.trim().toLowerCase();
     return HIDDEN_BADGE_DEFS.find((b) => b.id === low);
+}
+/** Resolve badge display metadata from either public badges or secret badges. */
+export function findAnyBadgeDef(badgeId) {
+    const low = badgeId.trim().toLowerCase();
+    return BADGE_DEFS.find((b) => b.id === low) ?? findHiddenBadgeDef(low);
+}
+/** Return unlocked badge IDs ordered canonically: public badges first, then unlocked secret badges. */
+export function getOrderedUnlockedBadgeIds(unlockedSet) {
+    const pubIds = BADGE_DEFS.filter((b) => unlockedSet.has(b.id)).map((b) => b.id);
+    const secretIds = HIDDEN_BADGE_DEFS.filter((b) => unlockedSet.has(b.id)).map((b) => b.id);
+    return [...pubIds, ...secretIds];
 }
 /** Determine which hidden/secret badges a player unlocked from this finished match. */
 export function evaluateHiddenBadgeUnlocks(params) {
@@ -60,8 +72,7 @@ export function evaluateHiddenBadgeUnlocks(params) {
     if (stats) {
         if (stats.goals >= 3)
             unlocked.push('hattrick_hero');
-        const defActions = stats.saves + stats.interceptions + stats.tacklesWon;
-        if (won && match.teams[oppTeam].score === 0 && defActions >= 2)
+        if (won && match.teams[oppTeam].score === 0 && stats.saves >= 2)
             unlocked.push('brick_wall');
         if (stats.assists >= 3 && stats.passesCompleted >= 5)
             unlocked.push('ghost_playmaker');

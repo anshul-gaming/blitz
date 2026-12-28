@@ -40,8 +40,8 @@ export function formatMatchTypeBadge(match) {
     return `${match.mode}${size} • Tournament${legTag}`;
 }
 /** Select Casual Match or an Official Tournament Name for a `/create ... type:Tournament` lobby. */
-export function selectTournamentSetup(match, actorId, selection) {
-    if (actorId !== match.hostId) {
+export function selectTournamentSetup(match, actorId, selection, isOwner = false) {
+    if (actorId !== match.hostId && !isOwner) {
         return { ok: false, error: 'Only the match host can choose Casual Match or Tournament.', events: [] };
     }
     if (match.status !== 'LOBBY' && match.status !== 'READY') {

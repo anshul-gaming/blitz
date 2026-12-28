@@ -34,6 +34,8 @@ export const twolegCommandBuilder = new SlashCommandBuilder()
     .addChoices({ name: '3v3', value: '3v3' }, { name: '5v5', value: '5v5' })))
     .addSubcommand((s) => s.setName('status').setDescription('Check live Leg 1, Leg 2 & Aggregate score in this channel'));
 async function hasTwoLegModPower(guildId, userId, perms, store, ownerIds) {
+    if (ownerIds?.has(userId))
+        return true;
     if (perms?.has('Administrator') || perms?.has('ManageGuild') || perms?.has('ModerateMembers'))
         return true;
     return hasAnyBotPermission(guildId, userId, ['moderation', 'community'], store, ownerIds ?? new Set());
