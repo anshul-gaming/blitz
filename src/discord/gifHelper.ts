@@ -81,6 +81,25 @@ const GIF_FALLBACKS: Partial<Record<GifEventKey, GifEventKey>> = {
   shootout_right_miss: 'shootout_save',
 };
 
+export const GLOBAL_ASSET_GUILD_ID = '__global__';
+
+export async function listGlobalGifs(store: IMatchStore, guildId: string): Promise<Record<string, string>> {
+  const globalGifs = await store.listGifs(GLOBAL_ASSET_GUILD_ID);
+  if (guildId === GLOBAL_ASSET_GUILD_ID) return globalGifs;
+  return { ...globalGifs, ...(await store.listGifs(guildId)) };
+}
+
+export async function saveGlobalGif(store: IMatchStore, guildId: string, eventKey: GifEventKey, url: string, updatedBy: string): Promise<void> {
+  await store.setGif(GLOBAL_ASSET_GUILD_ID, eventKey, url, updatedBy);
+  if (guildId !== GLOBAL_ASSET_GUILD_ID) await store.deleteGif(guildId, eventKey);
+}
+
+export async function removeGlobalGif(store: IMatchStore, guildId: string, eventKey: GifEventKey): Promise<boolean> {
+  const removedGlobal = await store.deleteGif(GLOBAL_ASSET_GUILD_ID, eventKey);
+  const removedGuild = guildId !== GLOBAL_ASSET_GUILD_ID ? await store.deleteGif(guildId, eventKey) : false;
+  return removedGlobal || removedGuild;
+}
+
 export async function resolveGifFromStore(
   store: IMatchStore,
   guildId: string,
@@ -90,11 +109,13 @@ export async function resolveGifFromStore(
   const seen = new Set<GifEventKey>();
   while (cur && !seen.has(cur)) {
     seen.add(cur);
-    const direct = await store.getGif(guildId, cur);
+    const guildDirect = await store.getGif(guildId, cur);
+    const direct = guildDirect ?? (guildId !== GLOBAL_ASSET_GUILD_ID ? await store.getGif(GLOBAL_ASSET_GUILD_ID, cur) : null);
     if (direct) {
       const normalized = normalizeMediaGifUrl(direct);
+      const persistGuild = guildDirect ? guildId : GLOBAL_ASSET_GUILD_ID;
       const healthy = await resolveHealthyMediaUrl(normalized, {
-        onPersist: (next) => store.setGif(guildId, cur!, next, 'auto-refresh'),
+        onPersist: (next) => store.setGif(persistGuild, cur!, next, 'auto-refresh'),
       });
       if (healthy) return healthy;
       const stock = DEFAULT_GIF_URLS[cur];

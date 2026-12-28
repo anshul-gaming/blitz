@@ -11,7 +11,15 @@ import { GIF_EVENT_CHOICES, GIF_EVENT_GROUPS } from '../engine/constants.js';
 import { upgradeStockTenorGifs } from '../engine/defaultGifs.js';
 import type { IMatchStore } from '../storage/types.js';
 import type { GifEventKey } from '../types/match.js';
-import { formatGifGroup, isValidHttpUrl, resolveDirectGifUrl } from './gifHelper.js';
+import {
+  GLOBAL_ASSET_GUILD_ID,
+  formatGifGroup,
+  isValidHttpUrl,
+  listGlobalGifs,
+  removeGlobalGif,
+  resolveDirectGifUrl,
+  saveGlobalGif,
+} from './gifHelper.js';
 import { validateHorizontalGifUrl } from './gifValidation.js';
 import { getTemporaryMediaUrlReason, isDiscordEphemeralAttachmentUrl } from './mediaHealth.js';
 import { hasBotPermission } from './permissionHelper.js';
@@ -104,7 +112,7 @@ export async function handleGifCommand(
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   if (sub === 'list') {
-    const gifs = await store.listGifs(guildId);
+    const gifs = await listGlobalGifs(store, guildId);
     const embed = new EmbedBuilder()
       .setColor(0x0ea5e9)
       .setTitle('🎞️ Interaction GIFs')
@@ -120,8 +128,8 @@ export async function handleGifCommand(
   }
 
   if (sub === 'defaults') {
-    const added = await upgradeStockTenorGifs(store, guildId, interaction.user.id);
-    const total = Object.keys(await store.listGifs(guildId)).length;
+    const added = await upgradeStockTenorGifs(store, GLOBAL_ASSET_GUILD_ID, interaction.user.id);
+    const total = Object.keys(await listGlobalGifs(store, guildId)).length;
     await interaction.editReply(`🎞️ Populated/upgraded **${added}** GIF slot(s) to Spectra ImgChest defaults. Active library: **${total}/${GIF_EVENT_CHOICES.length}** configured.`);
     return;
   }
@@ -130,7 +138,7 @@ export async function handleGifCommand(
   const rawEvent = interaction.options.getString('event');
 
   if (sub === 'remove' && !rawEvent) {
-    const gifs = await store.listGifs(guildId);
+    const gifs = await listGlobalGifs(store, guildId);
     const row = rawCategory ? buildEventPickerRow(rawCategory, 'remove', gifs) : buildCategoryPickerRow('remove');
     await interaction.editReply({ content: rawCategory ? '🗑️ Pick the event GIF to remove:' : '🗑️ Choose a category first to remove any GIF slot:', components: [row] });
     return;
@@ -162,7 +170,7 @@ export async function handleGifCommand(
     const sizeNote = dimCheck.dims ? `${dimCheck.dims.width}×${dimCheck.dims.height} • Landscape` : undefined;
 
     if (!rawEvent) {
-      const gifs = await store.listGifs(guildId);
+      const gifs = await listGlobalGifs(store, guildId);
       const embed = new EmbedBuilder().setColor(combinedWarning ? 0xf59e0b : 0x0ea5e9).setTitle('🎞️ Pick GIF Event Slot').setDescription(finalUrl).setImage(finalUrl);
       if (sizeNote) embed.setFooter({ text: sizeNote });
       const row = rawCategory ? buildEventPickerRow(rawCategory, 'set', gifs) : buildCategoryPickerRow('set');
@@ -176,7 +184,7 @@ export async function handleGifCommand(
       await interaction.editReply(`❌ Unknown event \`${rawEvent}\`. Pick from \`category\` or autocomplete.`);
       return;
     }
-    await store.setGif(guildId, matchedChoice.value, finalUrl, interaction.user.id);
+    await saveGlobalGif(store, guildId, matchedChoice.value, finalUrl, interaction.user.id);
     const embed = new EmbedBuilder().setColor(combinedWarning ? 0xf59e0b : 0x22c55e).setTitle(`✅ Saved GIF for ${matchedChoice.name} (\`${matchedChoice.value}\`)`).setDescription(finalUrl).setImage(finalUrl);
     if (sizeNote) embed.setFooter({ text: sizeNote });
     await interaction.editReply({ content: combinedWarning ?? '', embeds: [embed] });
@@ -188,7 +196,7 @@ export async function handleGifCommand(
     await interaction.editReply(`❌ Unknown event \`${rawEvent}\`. Pick from \`category\` or autocomplete.`);
     return;
   }
-  const removed = await store.deleteGif(guildId, matchedChoice.value);
+  const removed = await removeGlobalGif(store, guildId, matchedChoice.value);
   await interaction.editReply(removed ? `🗑️ Removed GIF for \`${matchedChoice.value}\`.` : `No GIF was set for \`${matchedChoice.value}\`.`);
 }
 
@@ -207,7 +215,7 @@ export async function handleGifPickerSelect(
   }
   const pendingUrl = interaction.message.embeds[0]?.description?.trim();
   if (kind === 'cat') {
-    const gifs = await store.listGifs(interaction.guildId);
+    const gifs = await listGlobalGifs(store, interaction.guildId);
     const row = buildEventPickerRow(val, mode === 'remove' ? 'remove' : 'set', gifs);
     await interaction.editReply({ content: 'Now pick the event slot:', components: [row] }).catch(() => {});
     return;
@@ -215,7 +223,7 @@ export async function handleGifPickerSelect(
   const matched = resolveGifEventChoice(val);
   if (!matched) return;
   if (mode === 'remove') {
-    const removed = await store.deleteGif(interaction.guildId, matched.value);
+    const removed = await removeGlobalGif(store, interaction.guildId, matched.value);
     await interaction.editReply({ content: removed ? `🗑️ Removed GIF for \`${matched.value}\`.` : `No GIF set for \`${matched.value}\`.`, embeds: [], components: [] }).catch(() => {});
     return;
   }
@@ -223,7 +231,7 @@ export async function handleGifPickerSelect(
     await interaction.followUp({ content: '❌ Could not find pending URL — run `/gif set` again.', flags: MessageFlags.Ephemeral });
     return;
   }
-  await store.setGif(interaction.guildId, matched.value, pendingUrl, interaction.user.id);
+  await saveGlobalGif(store, interaction.guildId, matched.value, pendingUrl, interaction.user.id);
   const embed = new EmbedBuilder().setColor(0x22c55e).setTitle(`✅ Saved GIF for ${matched.name} (\`${matched.value}\`)`).setDescription(pendingUrl).setImage(pendingUrl);
   await interaction.editReply({ content: '', embeds: [embed], components: [] }).catch(() => {});
 }
