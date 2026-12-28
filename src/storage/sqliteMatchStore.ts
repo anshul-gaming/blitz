@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { calculateImpactPoints, getMatchWinnerTeam, getParticipatingPlayerStats } from '../engine/matchStats.js';
-import { isOfficialTournamentMatch } from '../engine/matchVisibility.js';
+import { isCasualBotLobbyMatch, isOfficialTournamentMatch } from '../engine/matchVisibility.js';
 import { computeMatchRankDelta } from '../engine/rankSystem.js';
 import type { BotImageKey, GifEventKey, MatchState } from '../types/match.js';
 import { ECONOMY_TABLES_DDL } from './economySchema.js';
@@ -181,38 +181,40 @@ export class SqliteMatchStore implements IMatchStore {
         .prepare(`INSERT OR REPLACE INTO match_history (id, guild_id, channel_id, team1_name, team2_name, team1_score, team2_score, winner_team, turns_played, started_at, finished_at, summary_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
         .run(match.id, match.guildId, match.channelId, match.teams[1].name, match.teams[2].name, s1, s2, winnerTeam, match.turn, match.startedAt, match.finishedAt ?? Date.now(), JSON.stringify(match.stats));
 
-      const ensure = this.db.prepare('INSERT OR IGNORE INTO player_career_stats (user_id, guild_id, username) VALUES (?,?,?)');
-      const update = this.db.prepare(`
-        UPDATE player_career_stats SET
-          username=?, matches_played=matches_played+1, wins=wins+?, draws=draws+?, losses=losses+?,
-          goals=goals+?, assists=assists+?, shots_taken=shots_taken+?,
-          successful_dribbles=successful_dribbles+?, passes_completed=passes_completed+?,
-          possession_won=possession_won+?, possession_lost=possession_lost+?,
-          saves=saves+?, interceptions=interceptions+?, tackles_won=tackles_won+?,
-          fouls_committed=fouls_committed+?, fouls_earned=fouls_earned+?, impact_points=impact_points+?, mvps=mvps+?,
-          penalties_won=penalties_won+?, penalties_lost=penalties_lost+?,
-          penalty_goals=penalty_goals+?, penalty_saves=penalty_saves+?,
-          tournament_matches=tournament_matches+?, tournament_goals=tournament_goals+?,
-          tournament_assists=tournament_assists+?, tournament_saves=tournament_saves+?,
-          rank_points=MAX(0, rank_points+?), tournament_rank_points=MAX(0, tournament_rank_points+?)
-        WHERE user_id=? AND guild_id=?
-      `);
-      const isTourney = isOfficialTournamentMatch(match);
-      for (const s of getParticipatingPlayerStats(match)) {
-        if (s.userId.startsWith('bot_')) continue;
-        const impact = calculateImpactPoints(s);
-        const delta = computeMatchRankDelta(impact);
-        ensure.run(s.userId, match.guildId, s.username);
-        update.run(
-          s.username, winnerTeam === s.team ? 1 : 0, winnerTeam === null ? 1 : 0, winnerTeam !== null && winnerTeam !== s.team ? 1 : 0,
-          s.goals, s.assists, s.shotsTaken, s.successfulDribbles, s.passesCompleted,
-          s.possessionWon, s.possessionLost, s.saves, s.interceptions, s.tacklesWon,
-          s.foulsCommitted, s.foulsEarned, impact, s.userId === mvpId ? 1 : 0,
-          s.penaltiesWon, s.penaltiesLost, s.penaltyGoals, s.penaltySaves,
-          isTourney ? 1 : 0, isTourney ? s.goals : 0, isTourney ? s.assists : 0, isTourney ? s.saves : 0,
-          delta, isTourney ? delta : 0,
-          s.userId, match.guildId,
-        );
+      if (!isCasualBotLobbyMatch(match)) {
+        const ensure = this.db.prepare('INSERT OR IGNORE INTO player_career_stats (user_id, guild_id, username) VALUES (?,?,?)');
+        const update = this.db.prepare(`
+          UPDATE player_career_stats SET
+            username=?, matches_played=matches_played+1, wins=wins+?, draws=draws+?, losses=losses+?,
+            goals=goals+?, assists=assists+?, shots_taken=shots_taken+?,
+            successful_dribbles=successful_dribbles+?, passes_completed=passes_completed+?,
+            possession_won=possession_won+?, possession_lost=possession_lost+?,
+            saves=saves+?, interceptions=interceptions+?, tackles_won=tackles_won+?,
+            fouls_committed=fouls_committed+?, fouls_earned=fouls_earned+?, impact_points=impact_points+?, mvps=mvps+?,
+            penalties_won=penalties_won+?, penalties_lost=penalties_lost+?,
+            penalty_goals=penalty_goals+?, penalty_saves=penalty_saves+?,
+            tournament_matches=tournament_matches+?, tournament_goals=tournament_goals+?,
+            tournament_assists=tournament_assists+?, tournament_saves=tournament_saves+?,
+            rank_points=MAX(0, rank_points+?), tournament_rank_points=MAX(0, tournament_rank_points+?)
+          WHERE user_id=? AND guild_id=?
+        `);
+        const isTourney = isOfficialTournamentMatch(match);
+        for (const s of getParticipatingPlayerStats(match)) {
+          if (s.userId.startsWith('bot_')) continue;
+          const impact = calculateImpactPoints(s);
+          const delta = computeMatchRankDelta(impact);
+          ensure.run(s.userId, match.guildId, s.username);
+          update.run(
+            s.username, winnerTeam === s.team ? 1 : 0, winnerTeam === null ? 1 : 0, winnerTeam !== null && winnerTeam !== s.team ? 1 : 0,
+            s.goals, s.assists, s.shotsTaken, s.successfulDribbles, s.passesCompleted,
+            s.possessionWon, s.possessionLost, s.saves, s.interceptions, s.tacklesWon,
+            s.foulsCommitted, s.foulsEarned, impact, s.userId === mvpId ? 1 : 0,
+            s.penaltiesWon, s.penaltiesLost, s.penaltyGoals, s.penaltySaves,
+            isTourney ? 1 : 0, isTourney ? s.goals : 0, isTourney ? s.assists : 0, isTourney ? s.saves : 0,
+            delta, isTourney ? delta : 0,
+            s.userId, match.guildId,
+          );
+        }
       }
       this.db.prepare('DELETE FROM active_matches WHERE channel_id = ?').run(match.channelId);
       this.db.exec('COMMIT');
