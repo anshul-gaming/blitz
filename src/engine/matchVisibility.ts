@@ -17,6 +17,27 @@ export function isOfficialTournamentMatch(
   return match.tournamentKind !== 'casual' && match.tournamentKind !== 'pending';
 }
 
+/** True if any practice bot occupies a slot or recorded stats in this match. */
+export function hasPracticeBotInMatch(
+  match: Pick<MatchState, 'slots' | 'stats' | 'subbedOutUserIds'>,
+): boolean {
+  return (
+    Object.values(match.slots).some((sl) => Boolean(sl?.userId.startsWith('bot_'))) ||
+    Object.keys(match.stats).some((uid) => uid.startsWith('bot_')) ||
+    (match.subbedOutUserIds ?? []).some((uid) => uid.startsWith('bot_'))
+  );
+}
+
+/**
+ * True when practice bots are in the lobby AND the match is Casual (not an Official Tournament).
+ * Casual bot matches must NOT credit career stats, rank points, quests, or payouts.
+ */
+export function isCasualBotLobbyMatch(
+  match: Pick<MatchState, 'mode' | 'matchType' | 'tournamentKind' | 'slots' | 'stats' | 'subbedOutUserIds'>,
+): boolean {
+  return hasPracticeBotInMatch(match) && !isOfficialTournamentMatch(match);
+}
+
 /** Format human-readable mode/tournament badge text for cards, footers, and lobbies. */
 export function formatMatchTypeBadge(
   match: Pick<MatchState, 'mode' | 'matchType' | 'teamSize' | 'tournamentKind' | 'tournamentName' | 'twoLeg'>,

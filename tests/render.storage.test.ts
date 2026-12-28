@@ -97,13 +97,16 @@ describe('Canvas Scoreboard, Slash Commands, GIFs, Storage & 300-Line Rule', () 
     expect((await store.getPlayerStats('g1', 'u1'))?.goals).toBe(1);
     expect((await store.getPlayerStats('g1', 'u2'))?.assists).toBe(1);
 
-    // Practice bots must not pollute player_career_stats
+    // Casual matches with practice bots do not credit career stats or pollute player_career_stats
     const botMatch = createFullMatch('u1');
     botMatch.id = 'bot_m2';
+    botMatch.slots[4] = { slot: 4, team: 2, position: 'ATK', userId: 'bot_99999_1', username: 'Bot_99999', displayName: 'Bot_99999', warningCard: false, wasSubbedIn: false };
     botMatch.stats.bot_99999_1 = { ...botMatch.stats.u2!, userId: 'bot_99999_1', username: 'Bot_99999', goals: 4 };
+    botMatch.stats.u1!.goals = 5;
     botMatch.status = 'FINISHED';
     await store.recordCompletedMatch(botMatch);
     expect(await store.getPlayerStats('g1', 'bot_99999_1')).toBeNull();
+    expect((await store.getPlayerStats('g1', 'u1'))?.goals).toBe(1);
 
     // GIF & BotAdmin storage
     await store.setGif('g1', 'goal', 'https://media.tenor.com/goal.gif', 'u1');

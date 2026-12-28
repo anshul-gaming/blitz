@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { runBotAutoStep } from '../src/discord/botAutoPlay.js';
 import type { ControllerContext } from '../src/discord/interactionHandlers.js';
 import { grantBotAccess } from '../src/discord/permissionHelper.js';
-import { fillLobbyWithPracticeBots, handleFillBotsCommand } from '../src/discord/matchPostEffects.js';
+import { applyPostMatchEconomyAndRewards, fillLobbyWithPracticeBots, handleFillBotsCommand } from '../src/discord/matchPostEffects.js';
+import { getIstDateKey, getIstWeekKey } from '../src/engine/matchRewards.js';
 import {
   createMatch,
   getBotTurnStepKey,
@@ -192,6 +193,25 @@ describe('Practice Bots Auto-Pick Flow', () => {
     expect(events).toEqual(['defer', 'persist', 'editReply']);
     expect(editedDesc).toContain('Added **5** practice bot(s)');
     expect(m.status).toBe('READY');
+
+    // Casual bot match adds NO career stats, NO rank points, and NO quest progress/completion
+    m.stats.u1!.goals = 10;
+    m.stats.u1!.assists = 10;
+    m.teams[1].score = 5;
+    m.status = 'FINISHED';
+    await store.recordCompletedMatch(m);
+    expect(await store.getPlayerStats('g1', 'u1')).toBeNull();
+
+    const sentNotes: string[] = [];
+    await applyPostMatchEconomyAndRewards(
+      store,
+      { send: async (p: { content?: string }) => { if (p.content) sentNotes.push(p.content); } } as never,
+      m,
+    );
+    expect(sentNotes.some((n) => n.includes('quests were not credited'))).toBe(true);
+    const dailyQuests = await store.economy.getUserQuests('g1', 'u1', getIstDateKey());
+    const weeklyQuests = await store.economy.getUserQuests('g1', 'u1', getIstWeekKey());
+    expect([...dailyQuests, ...weeklyQuests].every((q) => q.progress === 0 && !q.claimed)).toBe(true);
     store.close();
   });
 });
