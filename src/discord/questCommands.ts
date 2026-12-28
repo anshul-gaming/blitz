@@ -1,4 +1,13 @@
-import { EmbedBuilder, MessageFlags, SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js';
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  EmbedBuilder,
+  MessageFlags,
+  SlashCommandBuilder,
+  type ButtonInteraction,
+  type ChatInputCommandInteraction,
+} from 'discord.js';
 import {
   getIstDateKey,
   getIstWeekKey,
@@ -34,12 +43,11 @@ export const questsCommandBuilder = new SlashCommandBuilder()
   .addStringOption((o) =>
     o
       .setName('type')
-      .setDescription('View Daily, Weekly, or Both (default: Both)')
+      .setDescription('Starting tab (defaults to Daily)')
       .setRequired(false)
       .addChoices(
-        { name: 'Daily & Weekly (All 10)', value: 'all' },
-        { name: 'Daily Quests (5)', value: 'daily' },
-        { name: 'Weekly Quests (5)', value: 'weekly' },
+        { name: 'Daily Quests (Default)', value: 'daily' },
+        { name: 'Weekly Quests', value: 'weekly' },
       ),
   );
 
@@ -75,13 +83,65 @@ function formatQuestLines(quests: readonly UserQuestView[]): string {
   return quests
     .map(
       (q, idx) =>
-        `**${idx + 1}. ${q.title} — ${q.rewardBsc.toLocaleString()}** ${BSC_EMOJI} ${q.claimed ? '✅' : ''}\n` +
+        `**${idx + 1}. ${q.title}** — ${BSC_EMOJI} **${q.rewardBsc.toLocaleString()}**${q.claimed ? ' ✅' : ''}\n` +
         `${q.description}\n\`${q.progress} / ${q.targetValue}\` ${renderQuestBar(q.progress, q.targetValue)}`,
     )
     .join('\n\n');
 }
 
-/** Handle `/quests` (5 Daily + 5 Weekly IST quests) and `/questadmin`. */
+export async function buildQuestsTabPayload(
+  store: IMatchStore,
+  guildId: string,
+  userId: string,
+  tab: 'daily' | 'weekly',
+  now = Date.now(),
+) {
+  const isWeekly = tab === 'weekly';
+  const periodKey = isWeekly ? getIstWeekKey(now) : getIstDateKey(now);
+  const quests = await store.economy.getUserQuests(guildId, userId, periodKey);
+  const embed = isWeekly
+    ? new EmbedBuilder()
+        .setColor(0x0ea5e9)
+        .setTitle(`🗓️ Weekly Quests (Week of ${periodKey.slice(2)} • IST)`)
+        .setDescription(
+          `⏰ Runs **Sun 00:00 AM – Sat 23:59 PM IST** (Resets <t:${getNextIstWeeklyResetUnix(now)}:R>)\n\n${formatQuestLines(quests)}`,
+        )
+    : new EmbedBuilder()
+        .setColor(0x36ff00)
+        .setTitle(`☀️ Daily Quests (${periodKey.slice(2)} • IST)`)
+        .setDescription(`⏰ Resets at **00:00 AM IST** (<t:${getNextIstDailyResetUnix(now)}:R>)\n\n${formatQuestLines(quests)}`);
+
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`blitz_quest:${userId}:daily`)
+      .setLabel('☀️ Daily Quests')
+      .setStyle(isWeekly ? ButtonStyle.Secondary : ButtonStyle.Primary)
+      .setDisabled(!isWeekly),
+    new ButtonBuilder()
+      .setCustomId(`blitz_quest:${userId}:weekly`)
+      .setLabel('🗓️ Weekly Quests')
+      .setStyle(isWeekly ? ButtonStyle.Primary : ButtonStyle.Secondary)
+      .setDisabled(isWeekly),
+  );
+  return { embeds: [embed], components: [row] };
+}
+
+/** Handle Daily <-> Weekly swap buttons attached to `/quests`. */
+export async function handleQuestTabButton(interaction: ButtonInteraction, store: IMatchStore): Promise<void> {
+  const parts = interaction.customId.split(':');
+  if (parts[0] !== 'blitz_quest' || parts.length < 3) return;
+  const ownerUserId = parts[1]!;
+  const tab = parts[2] === 'weekly' ? 'weekly' : 'daily';
+  if (interaction.user.id !== ownerUserId) {
+    await interaction.reply({ content: 'Run `/quests` to view and switch between your own Daily & Weekly quests!', flags: MessageFlags.Ephemeral });
+    return;
+  }
+  await interaction.deferUpdate();
+  const payload = await buildQuestsTabPayload(store, interaction.guildId!, ownerUserId, tab);
+  await interaction.editReply(payload).catch(() => {});
+}
+
+/** Handle `/quests` (5 Daily default + Weekly swap button) and `/questadmin`. */
 export async function handleQuestsCommand(
   interaction: ChatInputCommandInteraction,
   store: IMatchStore,
@@ -93,32 +153,9 @@ export async function handleQuestsCommand(
   const weeklyKey = getIstWeekKey(now);
 
   if (interaction.commandName === 'quests') {
-    const viewType = interaction.options.getString('type') ?? 'all';
-    const [dailyQuests, weeklyQuests] = await Promise.all([
-      viewType === 'weekly' ? Promise.resolve([]) : store.economy.getUserQuests(guildId, interaction.user.id, dailyKey),
-      viewType === 'daily' ? Promise.resolve([]) : store.economy.getUserQuests(guildId, interaction.user.id, weeklyKey),
-    ]);
-
-    const embeds: EmbedBuilder[] = [];
-    if (dailyQuests.length > 0) {
-      const nextDailyUnix = getNextIstDailyResetUnix(now);
-      embeds.push(
-        new EmbedBuilder()
-          .setColor(0x36ff00)
-          .setTitle(`☀️ Daily Quests (${dailyKey.slice(2)} • IST)`)
-          .setDescription(`⏰ Resets at **00:00 AM IST** (<t:${nextDailyUnix}:R>)\n\n${formatQuestLines(dailyQuests)}`),
-      );
-    }
-    if (weeklyQuests.length > 0) {
-      const nextWeeklyUnix = getNextIstWeeklyResetUnix(now);
-      embeds.push(
-        new EmbedBuilder()
-          .setColor(0x0ea5e9)
-          .setTitle(`🗓️ Weekly Quests (Week of ${weeklyKey.slice(2)} • IST)`)
-          .setDescription(`⏰ Runs **Sun 00:00 AM – Sat 23:59 PM IST** (Resets <t:${nextWeeklyUnix}:R>)\n\n${formatQuestLines(weeklyQuests)}`),
-      );
-    }
-    await interaction.reply({ embeds });
+    const viewType = interaction.options.getString('type') === 'weekly' ? 'weekly' : 'daily';
+    const payload = await buildQuestsTabPayload(store, guildId, interaction.user.id, viewType, now);
+    await interaction.reply(payload);
     return;
   }
 
