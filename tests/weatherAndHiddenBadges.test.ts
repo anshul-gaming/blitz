@@ -31,6 +31,8 @@ describe('Dynamic Weather & Hidden Secret Badges', () => {
     expect(getWeatherAdjustedShotOptions('ATK_DRIBBLE', SHOT_CATALOG.ATK_DRIBBLE, true).length).toBe(10);
     expect(getWeatherAdjustedShotOptions('MID_DRIBBLE', SHOT_CATALOG.MID_DRIBBLE, true).length).toBe(6);
     expect(getWeatherAdjustedShotOptions('DEF_DRIBBLE', SHOT_CATALOG.DEF_DRIBBLE, true).length).toBe(6);
+    expect(SHOT_CATALOG.DEF_LONG_SHOT.length).toBe(4);
+    expect(getWeatherAdjustedShotOptions('DEF_LONG_SHOT', SHOT_CATALOG.DEF_LONG_SHOT, true).length).toBe(4);
     expect(getWeatherAdjustedShotOptions('ATK_LONG_SHOT', SHOT_CATALOG.ATK_LONG_SHOT, true).length).toBe(7);
     expect(getWeatherAdjustedShotOptions('ATK_TIMED_SHOT', SHOT_CATALOG.ATK_TIMED_SHOT, true).length).toBe(5);
 
