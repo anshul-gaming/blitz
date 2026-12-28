@@ -34,3 +34,14 @@ export interface MatchFiveVFiveMeta {
   gkSavesUsed?: Record<string, number>;
   roleMap?: Partial<Record<TeamId, Record<number, Position | Role5v5>>>;
 }
+
+export interface PendingSubstitution {
+  team: TeamId;
+  slot: Slot5v5Number;
+  position: Position;
+  outgoingUserId: string;
+  outgoingDisplayName: string;
+  incoming: { id: string; username: string; displayName: string; avatarUrl?: string };
+  requestedByUserId: string;
+  requestedAt: number;
+}

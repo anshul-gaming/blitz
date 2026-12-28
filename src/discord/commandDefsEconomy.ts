@@ -1,4 +1,5 @@
 import { SlashCommandBuilder } from 'discord.js';
+import { lfmCommandBuilders } from './lfmCommands.js';
 import { questadminCommandBuilder, questsCommandBuilder } from './questCommands.js';
 import { shopadminCommandBuilder } from './shopAdminCommands.js';
 
@@ -261,4 +262,5 @@ export const extraCommandBuilders = [
     ),
 
   shopadminCommandBuilder,
+  ...lfmCommandBuilders,
 ];

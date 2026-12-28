@@ -1,5 +1,4 @@
-import { formatShortClockMinute, turnToMinute } from './clock.js';
-import { SLOT_MAPPING, getSlotNumber, oppositeTeam } from './constants.js';
+import { SLOT_MAPPING, oppositeTeam } from './constants.js';
 import { getNextSlotMeta5v5, getRequiredPlayerCount, is5v5Match } from './fiveVfiveEngine.js';
 import {
   ensureStats,
@@ -14,13 +13,13 @@ import {
 } from './matchUtils.js';
 import type { EngineResult, MatchState, Position, SlotNumber, TeamId } from '../types/match.js';
 
-function resetTeamHalftimeReady(match: MatchState, teamId: TeamId): void {
+export function resetTeamHalftimeReady(match: MatchState, teamId: TeamId): void {
   if (match.status !== 'HALFTIME') return;
   match.halfTimeReady ??= {};
   match.halfTimeReady[teamId] = getTeamCaptain(match, teamId).userId.startsWith('bot_');
 }
 
-function isUserActiveInCurrentPhase(match: MatchState, userId: string): boolean {
+export function isUserActiveInCurrentPhase(match: MatchState, userId: string): boolean {
   if (match.status === 'IN_PROGRESS') {
     if (match.subPhase === 'KICKOFF' && match.kickoffTeam) return getSlot(match, match.kickoffTeam, 'ATK').userId === userId;
     if (match.subPhase === 'DUEL' && match.duel) {
@@ -51,7 +50,7 @@ function isUserActiveInCurrentPhase(match: MatchState, userId: string): boolean 
   return false;
 }
 
-function syncActiveUserIdsAfterRosterChange(match: MatchState): void {
+export function syncActiveUserIdsAfterRosterChange(match: MatchState): void {
   if (match.duel) {
     if (match.duel.possessionSlot) match.duel.possessionSlot = match.slots[match.duel.possessionSlot]?.slot;
     if (match.duel.facingSlot) match.duel.facingSlot = match.slots[match.duel.facingSlot]?.slot;
@@ -205,82 +204,4 @@ export function changeTeamName(match: MatchState, actorId: string, teamId: TeamI
   return { ok: true, events };
 }
 
-export function substitutePlayer(
-  match: MatchState,
-  actorId: string,
-  position: Position,
-  incoming: UserIdentity,
-  explicitSlot?: SlotNumber,
-): EngineResult {
-  if (
-    match.status !== 'READY' &&
-    match.status !== 'IN_PROGRESS' &&
-    match.status !== 'HALFTIME' &&
-    match.status !== 'PENALTY_SHOOTOUT'
-  ) {
-    return { ok: false, error: 'Substitutions are unavailable right now.', events: [] };
-  }
-  const captainTeam = getActorCaptainTeam(match, actorId);
-  if (!captainTeam) return { ok: false, error: 'Only a team captain can substitute.', events: [] };
-  if (findPlayerSlot(match, incoming.id)) {
-    return { ok: false, error: `**${incoming.displayName}** is already playing.`, events: [] };
-  }
-  if (match.subbedOutUserIds.includes(incoming.id)) {
-    return { ok: false, error: `**${incoming.displayName}** was already subbed out.`, events: [] };
-  }
-
-  let slotNum = match.teamSize === '5v5' ? getSlot(match, captainTeam, position).slot : getSlotNumber(captainTeam, position);
-  if (explicitSlot) {
-    const explicit = match.slots[explicitSlot];
-    if (!explicit || explicit.team !== captainTeam) {
-      return { ok: false, error: 'Selected slot does not belong to your team.', events: [] };
-    }
-    slotNum = explicitSlot;
-  }
-  const outgoing = match.slots[slotNum];
-  if (!outgoing) return { ok: false, error: 'Slot is empty.', events: [] };
-  if (outgoing.wasSubbedIn) {
-    return { ok: false, error: `**${outgoing.displayName}** cannot be substituted again.`, events: [] };
-  }
-
-  const wasActiveInTurn = isUserActiveInCurrentPhase(match, outgoing.userId);
-  const subbedPendingShooter = match.subPhase === 'SHOOTING' && match.shooting?.shooterUserId === outgoing.userId;
-
-  match.subbedOutUserIds.push(outgoing.userId);
-  match.slots[slotNum] = {
-    slot: slotNum,
-    team: captainTeam,
-    position: outgoing.position,
-    role5v5: outgoing.role5v5,
-    userId: incoming.id,
-    username: incoming.username,
-    displayName: incoming.displayName,
-    avatarUrl: incoming.avatarUrl,
-    warningCard: false,
-    wasSubbedIn: true,
-  };
-  const inStats = ensureStats(match, incoming, captainTeam);
-  if (subbedPendingShooter && match.stats[outgoing.userId] && match.stats[outgoing.userId]!.shotsTaken > 0) {
-    match.stats[outgoing.userId]!.shotsTaken -= 1;
-    inStats.shotsTaken += 1;
-  }
-  if (match.lastPasserUserId === outgoing.userId) match.lastPasserUserId = incoming.id;
-  syncActiveUserIdsAfterRosterChange(match);
-  if (outgoing.position === match.teams[captainTeam].captainPosition) {
-    resetTeamHalftimeReady(match, captainTeam);
-  }
-
-  (match.timeline ??= []).push({
-    minute: match.turn > 0 ? turnToMinute(match.turn, match.teamSize) : 0,
-    minuteLabel: match.turn > 0 ? formatShortClockMinute(match) : "0'",
-    kind: 'SUB',
-    team: captainTeam,
-    userId: incoming.id,
-    displayName: incoming.displayName,
-    secondaryName: outgoing.displayName,
-  });
-
-  const events: string[] = [];
-  pushEvent(match, events, `🔁 **Sub (${outgoing.role5v5 ?? position}):** ${outgoing.displayName} ➡️ **${incoming.displayName}**`);
-  return { ok: true, events, gifEvent: 'sub', actorUserId: incoming.id, refreshActivePrompt: wasActiveInTurn || match.status === 'HALFTIME' };
-}
+export { confirmSubstitution, requestSubstitution, substitutePlayer } from './substitutionEngine.js';

@@ -19,6 +19,7 @@ import {
 import {
   clearCustomShopItemsPg, deleteCustomShopItemPg, listCustomShopItemsPg, upsertCustomShopItemPg,
 } from './customShopStore.js';
+import { tryTriggerLfmPingPg } from './lfmStore.js';
 import type { DailyQuestDef, GuildFeatureSettings, InventoryItemRecord, QuestStatType, ReminderKind, ShopCatalogItem, ShopItemKind, TopggSettings, UserEconomy, UserQuestView } from '../types/economy.js';
 
 export class PostgresEconomyStore extends PostgresCommunityStore implements IEconomyStore {
@@ -234,6 +235,7 @@ export class PostgresEconomyStore extends PostgresCommunityStore implements IEco
   listBlacklist(g: string) { return listBlacklistPg(this.pgPool, g); }
   getGuildSettings(g: string) { return getGuildSettingsPg(this.pgPool, g); }
   updateGuildSettings(g: string, p: Partial<Omit<GuildFeatureSettings, 'guildId'>>) { return updateGuildSettingsPg(this.pgPool, g, p); }
+  tryTriggerLfmPing(g: string, now = Date.now()) { return tryTriggerLfmPingPg(this.pgPool, g, now); }
   applyCappedDailyMatchBsc(g: string, u: string, dk: string, amt: number, cap: number) { return applyCappedDailyMatchBscPg(this.pgPool, g, u, dk, amt, cap); }
   async setEconomyBalance(guildId: string, userId: string, p: { cash?: number; tokens?: number }): Promise<UserEconomy> {
     await this.getEconomy(guildId, userId);

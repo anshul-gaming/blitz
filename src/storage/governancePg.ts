@@ -71,6 +71,10 @@ export async function listBlacklistPg(pool: Pool, guildId: string): Promise<Blac
   }));
 }
 
+export function invalidateGuildSettingsCachePg(guildId: string): void {
+  guildSettingsCache.delete(guildId);
+}
+
 export async function getGuildSettingsPg(pool: Pool, guildId: string): Promise<GuildFeatureSettings> {
   const cached = guildSettingsCache.get(guildId);
   if (cached) return cached;
@@ -83,6 +87,8 @@ export async function getGuildSettingsPg(pool: Pool, guildId: string): Promise<G
     dailyEarnCapBsc: Number(r?.daily_earn_cap_bfc ?? 25000),
     giveLimitEnabled: r?.give_limit_enabled === undefined ? true : Boolean(r.give_limit_enabled),
     giveLimitAmount: Number(r?.give_limit_amount ?? DEFAULT_GIVE_LIMIT_BSC),
+    lfmRoleId: r?.lfm_role_id ? String(r.lfm_role_id) : null,
+    lastLfmAt: Number(r?.last_lfm_at ?? 0),
   };
   guildSettingsCache.set(guildId, s);
   return s;
@@ -95,14 +101,16 @@ export async function updateGuildSettingsPg(
 ): Promise<GuildFeatureSettings> {
   const next: GuildFeatureSettings = { ...(await getGuildSettingsPg(pool, guildId)), ...patch, guildId };
   await pool.query(
-    `INSERT INTO guild_feature_settings (guild_id, five_v_five_enabled, earn_limit_enabled, daily_earn_cap_bfc, give_limit_enabled, give_limit_amount)
-     VALUES ($1, $2, $3, $4, $5, $6)
+    `INSERT INTO guild_feature_settings (guild_id, five_v_five_enabled, earn_limit_enabled, daily_earn_cap_bfc, give_limit_enabled, give_limit_amount, lfm_role_id, last_lfm_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      ON CONFLICT (guild_id) DO UPDATE SET
        five_v_five_enabled = EXCLUDED.five_v_five_enabled,
        earn_limit_enabled = EXCLUDED.earn_limit_enabled,
        daily_earn_cap_bfc = EXCLUDED.daily_earn_cap_bfc,
        give_limit_enabled = EXCLUDED.give_limit_enabled,
-       give_limit_amount = EXCLUDED.give_limit_amount`,
+       give_limit_amount = EXCLUDED.give_limit_amount,
+       lfm_role_id = EXCLUDED.lfm_role_id,
+       last_lfm_at = EXCLUDED.last_lfm_at`,
     [
       guildId,
       next.fiveVFiveEnabled ? 1 : 0,
@@ -110,6 +118,8 @@ export async function updateGuildSettingsPg(
       next.dailyEarnCapBsc,
       next.giveLimitEnabled === false ? 0 : 1,
       next.giveLimitAmount ?? DEFAULT_GIVE_LIMIT_BSC,
+      next.lfmRoleId ?? null,
+      next.lastLfmAt ?? 0,
     ],
   );
   guildSettingsCache.set(guildId, next);

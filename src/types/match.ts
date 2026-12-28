@@ -1,5 +1,6 @@
 import type { BotImageKey, GifEventKey } from './gifKeys.js';
-import type { Formation5v5, MatchVenueInfo, MatchWeatherCycle, Role5v5, TeamSize } from './fiveVfive.js';
+import type { Formation5v5, MatchVenueInfo, MatchWeatherCycle, PendingSubstitution, Role5v5, TeamSize } from './fiveVfive.js';
+export type { PendingSubstitution } from './fiveVfive.js';
 import type { TwoLegState } from './twoLeg.js';
 export type { BotImageKey, GifEventKey, TwoLegState };
 export type TeamId = 1 | 2;
@@ -262,6 +263,7 @@ export interface MatchState {
   halftimeScore?: [number, number];
   lobbyWarnedAt?: number;
   subbedOutUserIds: string[];
+  pendingSubs?: Partial<Record<TeamId, PendingSubstitution>>;
   stats: Record<string, PlayerMatchStats>;
   eventLog: string[];
   timeline?: MatchTimelineEvent[];

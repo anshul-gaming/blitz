@@ -168,7 +168,7 @@ export function pushEvent(match: MatchState, events: string[], text: string): vo
   match.eventLog = [text];
 }
 
-const DUEL_ROLES: Record<DuelKind, { pos: Position; fac: Position }> = {
+export const DUEL_ROLES: Record<DuelKind, { pos: Position; fac: Position }> = {
   MID_VS_MID: { pos: 'MID', fac: 'MID' },
   MID_VS_DEF: { pos: 'MID', fac: 'DEF' },
   ATK_VS_DEF: { pos: 'ATK', fac: 'DEF' },

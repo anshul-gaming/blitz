@@ -6,6 +6,7 @@ import type {
   FantasyTeamRecord,
   GuildFeatureSettings,
   InventoryItemRecord,
+  LfmTriggerResult,
   PredictionLeaderboardRow,
   PredictionMatchRecord,
   PredictionQuestion,
@@ -103,6 +104,7 @@ export interface IEconomyStore {
   listBlacklist(guildId: string): Promise<BlacklistEntry[]>;
   getGuildSettings(guildId: string): Promise<GuildFeatureSettings>;
   updateGuildSettings(guildId: string, patch: Partial<Omit<GuildFeatureSettings, 'guildId'>>): Promise<GuildFeatureSettings>;
+  tryTriggerLfmPing(guildId: string, now?: number): Promise<LfmTriggerResult>;
   applyCappedDailyMatchBsc(guildId: string, userId: string, dateKey: string, amount: number, dailyCap: number): Promise<number>;
   setEconomyBalance(
     guildId: string,
