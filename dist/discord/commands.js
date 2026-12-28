@@ -173,7 +173,7 @@ export const commandBuilders = [
         .setName('profile')
         .setDescription('Theme used for your /profile and /stats card')
         .setRequired(false)
-        .addChoices({ name: 'Modern — Neon Blitz Card', value: 'modern' }, { name: 'Legacy — Classic Embed', value: 'legacy' })),
+        .addChoices({ name: 'Legacy — Classic Embed (Default)', value: 'legacy' }, { name: 'Modern — Neon Blitz Card', value: 'modern' })),
     new SlashCommandBuilder().setName('help').setDescription('Show Blitz Soccer commands'),
     ...extraCommandBuilders,
 ];

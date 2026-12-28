@@ -1,4 +1,3 @@
-import { findHiddenBadgeDef } from '../engine/hiddenBadges.js';
 import { BADGE_DEFS, computeUnlockedMilestoneBadgeIds } from '../engine/shopCatalog.js';
 const RANK_TIERS = [
     { id: 'legend', name: 'Legend', minScore: 600, label: '<:bs_rank_legend:1586836705481326692> **Legend**' },
@@ -18,10 +17,8 @@ export function computeSeasonRank(stats) {
     return computeSeasonRankTier(stats).label;
 }
 export function computeBadges(stats, extraBadgeIds = []) {
-    const ids = [...new Set([...extraBadgeIds, ...computeUnlockedMilestoneBadgeIds(stats)])];
-    const badges = ids
-        .map((id) => BADGE_DEFS.find((b) => b.id === id) ?? findHiddenBadgeDef(id))
-        .flatMap((b) => (b ? [`${b.emoji} ${b.label}`] : []));
+    const unlockedSet = new Set([...extraBadgeIds, ...computeUnlockedMilestoneBadgeIds(stats)]);
+    const badges = BADGE_DEFS.filter((b) => unlockedSet.has(b.id)).map((b) => `${b.emoji} ${b.label}`);
     if (badges.length === 0) {
         return ['🌱 Debutant'];
     }

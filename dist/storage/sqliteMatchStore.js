@@ -82,8 +82,8 @@ export class SqliteMatchStore {
       );
       CREATE TABLE IF NOT EXISTS player_profiles (
         user_id TEXT NOT NULL, guild_id TEXT NOT NULL, bio TEXT, avatar_url TEXT,
-        banner_url TEXT, profile_design TEXT NOT NULL DEFAULT 'modern',
-        match_design TEXT NOT NULL DEFAULT 'modern',
+        banner_url TEXT, profile_design TEXT NOT NULL DEFAULT 'legacy',
+        match_design TEXT NOT NULL DEFAULT 'legacy',
         view_mode TEXT NOT NULL DEFAULT 'pc',
         badge_limit INTEGER NOT NULL DEFAULT 5,
         updated_at INTEGER NOT NULL,
@@ -107,9 +107,9 @@ export class SqliteMatchStore {
             this.db.exec('ALTER TABLE player_career_stats ADD COLUMN impact_points REAL NOT NULL DEFAULT 0');
         const pCols = new Set(this.db.prepare('PRAGMA table_info(player_profiles)').all().map((c) => c.name));
         if (!pCols.has('profile_design'))
-            this.db.exec("ALTER TABLE player_profiles ADD COLUMN profile_design TEXT NOT NULL DEFAULT 'modern'");
+            this.db.exec("ALTER TABLE player_profiles ADD COLUMN profile_design TEXT NOT NULL DEFAULT 'legacy'");
         if (!pCols.has('match_design'))
-            this.db.exec("ALTER TABLE player_profiles ADD COLUMN match_design TEXT NOT NULL DEFAULT 'modern'");
+            this.db.exec("ALTER TABLE player_profiles ADD COLUMN match_design TEXT NOT NULL DEFAULT 'legacy'");
         if (!pCols.has('view_mode'))
             this.db.exec("ALTER TABLE player_profiles ADD COLUMN view_mode TEXT NOT NULL DEFAULT 'pc'");
         if (!pCols.has('badge_limit'))

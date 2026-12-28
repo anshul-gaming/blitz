@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { AttachmentBuilder, EmbedBuilder } from 'discord.js';
 import { calculateAverageRating } from '../engine/matchStats.js';
-import { computeUnlockedMilestoneBadgeIds } from '../engine/shopCatalog.js';
+import { BADGE_DEFS, computeUnlockedMilestoneBadgeIds } from '../engine/shopCatalog.js';
 import { renderModernProfileCard } from '../renderers/profileCardCanvas.js';
 import { computeBadges, computeSeasonRank, computeSeasonRankTier } from './profileRanks.js';
 const DEFAULT_BIO = 'I love playing Blitz Soccer!';
@@ -138,7 +138,8 @@ export async function buildProfileDisplayPayload(params) {
     const rankTier = computeSeasonRankTier(s);
     const rankLabel = rankTier.label;
     const badgeLimit = params.profile.badgeLimit ?? 5;
-    const allBadgeIds = [...new Set([...(params.badgeIds ?? []), ...computeUnlockedMilestoneBadgeIds(s)])];
+    const unlockedSet = new Set([...(params.badgeIds ?? []), ...computeUnlockedMilestoneBadgeIds(s)]);
+    const allBadgeIds = BADGE_DEFS.filter((b) => unlockedSet.has(b.id)).map((b) => b.id);
     const badges = formatDisplayedBadges(s, allBadgeIds, badgeLimit, ' • ');
     const cardBuf = await renderModernProfileCard({
         username: params.username,

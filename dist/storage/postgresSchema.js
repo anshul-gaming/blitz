@@ -123,8 +123,8 @@ export const POSTGRES_DDL = `
     bio TEXT,
     avatar_url TEXT,
     banner_url TEXT,
-    profile_design TEXT NOT NULL DEFAULT 'modern',
-    match_design TEXT NOT NULL DEFAULT 'modern',
+    profile_design TEXT NOT NULL DEFAULT 'legacy',
+    match_design TEXT NOT NULL DEFAULT 'legacy',
     view_mode TEXT NOT NULL DEFAULT 'pc',
     badge_limit INTEGER NOT NULL DEFAULT 5,
     updated_at BIGINT NOT NULL,
@@ -157,8 +157,8 @@ const LEGACY_COLUMN_MIGRATIONS = [
     { table: 'player_career_stats', col: 'tournament_goals', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS tournament_goals INTEGER NOT NULL DEFAULT 0' },
     { table: 'player_career_stats', col: 'tournament_assists', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS tournament_assists INTEGER NOT NULL DEFAULT 0' },
     { table: 'player_career_stats', col: 'tournament_saves', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS tournament_saves INTEGER NOT NULL DEFAULT 0' },
-    { table: 'player_profiles', col: 'profile_design', sql: "ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS profile_design TEXT NOT NULL DEFAULT 'modern'" },
-    { table: 'player_profiles', col: 'match_design', sql: "ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS match_design TEXT NOT NULL DEFAULT 'modern'" },
+    { table: 'player_profiles', col: 'profile_design', sql: "ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS profile_design TEXT NOT NULL DEFAULT 'legacy'" },
+    { table: 'player_profiles', col: 'match_design', sql: "ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS match_design TEXT NOT NULL DEFAULT 'legacy'" },
     { table: 'player_profiles', col: 'view_mode', sql: "ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS view_mode TEXT NOT NULL DEFAULT 'pc'" },
     { table: 'player_profiles', col: 'badge_limit', sql: 'ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS badge_limit INTEGER NOT NULL DEFAULT 5' },
 ];
@@ -172,6 +172,8 @@ async function applyMissingLegacyColumns(pool) {
         if (!existing.has(`${m.table}.${m.col}`))
             await pool.query(m.sql);
     }
+    await pool.query("ALTER TABLE player_profiles ALTER COLUMN profile_design SET DEFAULT 'legacy'");
+    await pool.query("ALTER TABLE player_profiles ALTER COLUMN match_design SET DEFAULT 'legacy'");
 }
 export async function initPostgresSchema(pool) {
     let lastErr;
