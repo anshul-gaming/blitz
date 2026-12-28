@@ -1,0 +1,109 @@
+import { SHOOTOUT_WINDOW_SECONDS } from '../engine/constants.js';
+import { changeCaptain, changeHost, changeTeamName, kickPlayer, substitutePlayer, swapPlayers } from '../engine/stateMachine.js';
+import { buildActivePhasePromptAsync, buildHalftimePayload, buildLineupOrLivescorePayloadAsync, buildLivescorePayloadAsync, buildLobbyPayload, buildShootoutPromptPayload, } from './embeds.js';
+import { attachGifToPayload } from './gifHelper.js';
+import { getOptionalImage, getScoreboardCoverUrl, resolveLobbyImageKey } from './imageHelper.js';
+import { hasMatchAdminPower } from './matchPostEffects.js';
+async function refreshPromptAfterRosterChange(ctx, match) {
+    const ch = await ctx.getSendableChannel(match.channelId);
+    if (!ch)
+        return;
+    if (match.status === 'HALFTIME' && match.activePromptMessageId) {
+        const endsAt = match.halfTimeEndsAt ?? Date.now() + ctx.config.HALFTIME_SECONDS * 1000;
+        const msg = await ch.messages.fetch(match.activePromptMessageId).catch(() => null);
+        if (msg && 'edit' in msg) {
+            await msg.edit(buildHalftimePayload(match, Math.floor(endsAt / 1000))).catch(() => { });
+        }
+        return;
+    }
+    if (match.activePromptMessageId) {
+        const oldMsg = await ch.messages.fetch(match.activePromptMessageId).catch(() => null);
+        if (oldMsg && 'edit' in oldMsg)
+            await oldMsg.edit({ components: [] }).catch(() => { });
+    }
+    const prompt = match.status === 'PENALTY_SHOOTOUT'
+        ? buildShootoutPromptPayload(match, Math.floor(Date.now() / 1000) + SHOOTOUT_WINDOW_SECONDS)
+        : await buildActivePhasePromptAsync(match, Math.floor(Date.now() / 1000) + ctx.config.TURN_TIMEOUT_SECONDS, await getOptionalImage(ctx.store, match.guildId, 'vs_cover'));
+    if (prompt) {
+        const sent = await ch.send(prompt).catch(() => null);
+        if (sent && 'id' in sent) {
+            match.activePromptMessageId = sent.id;
+            await ctx.store.saveActiveMatch(match);
+        }
+    }
+}
+export async function handleTeamMatchCommand(ctx, interaction, existing, helpers) {
+    const cmd = interaction.commandName;
+    const guildId = interaction.guildId;
+    if (cmd === 'ch') {
+        const targetUser = interaction.options.getUser('player', true);
+        if (targetUser.bot) {
+            await helpers.replyEphemeralError(interaction, '❌ Cannot make a bot the match host.');
+            return true;
+        }
+        const isAdmin = await hasMatchAdminPower(guildId, interaction.user.id, interaction.memberPermissions, ctx.store, ctx.ownerIds);
+        const member = interaction.guild ? await interaction.guild.members.fetch(targetUser.id).catch(() => null) : null;
+        const res = changeHost(existing, interaction.user.id, helpers.toUserIdentity(member?.user ? { ...member.user, displayName: member.displayName } : targetUser), isAdmin);
+        if (!res.ok) {
+            await helpers.replyEphemeralError(interaction, `❌ ${res.error}`);
+            return true;
+        }
+        await ctx.persistAndReschedule(existing);
+        const lobbyImg = await getOptionalImage(ctx.store, guildId, resolveLobbyImageKey(existing.mode, existing.matchType));
+        await helpers.replySuccess(interaction, await buildLineupOrLivescorePayloadAsync(existing, res.events.join('\n'), lobbyImg, await getScoreboardCoverUrl(ctx.store, existing)));
+        return true;
+    }
+    if (cmd === 'kick') {
+        const targetUser = interaction.options.getUser('player');
+        const slotOpt = interaction.options.getInteger('slot') ?? undefined;
+        const isAdmin = await hasMatchAdminPower(guildId, interaction.user.id, interaction.memberPermissions, ctx.store, ctx.ownerIds);
+        const res = kickPlayer(existing, interaction.user.id, { userId: targetUser?.id, slot: slotOpt }, isAdmin);
+        if (!res.ok) {
+            await helpers.replyEphemeralError(interaction, `❌ ${res.error}`);
+            return true;
+        }
+        await ctx.persistAndReschedule(existing);
+        const lobbyImg = await getOptionalImage(ctx.store, guildId, resolveLobbyImageKey(existing.mode, existing.matchType));
+        await helpers.replySuccess(interaction, buildLobbyPayload(existing, res.events.join('\n'), lobbyImg));
+        return true;
+    }
+    if (cmd === 'swap' || cmd === 'cc' || cmd === 'ctn') {
+        const res = cmd === 'swap'
+            ? swapPlayers(existing, interaction.user.id, interaction.options.getInteger('player1', true), interaction.options.getInteger('player2', true))
+            : cmd === 'cc'
+                ? changeCaptain(existing, interaction.user.id, interaction.options.getInteger('team', true), interaction.options.getString('pos', true))
+                : changeTeamName(existing, interaction.user.id, interaction.options.getInteger('team', true), interaction.options.getString('name', true));
+        if (!res.ok) {
+            await helpers.replyEphemeralError(interaction, `❌ ${res.error}`);
+            return true;
+        }
+        await ctx.persistAndReschedule(existing);
+        const lobbyImg = await getOptionalImage(ctx.store, guildId, resolveLobbyImageKey(existing.mode, existing.matchType));
+        await helpers.replySuccess(interaction, await buildLineupOrLivescorePayloadAsync(existing, res.events.join('\n'), lobbyImg, await getScoreboardCoverUrl(ctx.store, existing)));
+        if (res.refreshActivePrompt)
+            await refreshPromptAfterRosterChange(ctx, existing);
+        return true;
+    }
+    if (cmd === 'sub') {
+        const targetUser = interaction.options.getUser('player', true);
+        if (targetUser.bot) {
+            await helpers.replyEphemeralError(interaction, '❌ No bots.');
+            return true;
+        }
+        const member = interaction.guild ? await interaction.guild.members.fetch(targetUser.id).catch(() => null) : null;
+        const slotOpt = interaction.options.getInteger('slot');
+        const res = substitutePlayer(existing, interaction.user.id, interaction.options.getString('pos', true), helpers.toUserIdentity(member?.user ? { ...member.user, displayName: member.displayName } : targetUser), slotOpt ?? undefined);
+        if (!res.ok) {
+            await helpers.replyEphemeralError(interaction, `❌ ${res.error}`);
+            return true;
+        }
+        await ctx.persistAndReschedule(existing);
+        const gifUrl = await ctx.store.getGif(guildId, 'sub');
+        const sbCover = await getScoreboardCoverUrl(ctx.store, existing);
+        await helpers.replySuccess(interaction, attachGifToPayload(await buildLivescorePayloadAsync(existing, res.events.join('\n'), sbCover), gifUrl));
+        if (res.refreshActivePrompt)
+            await refreshPromptAfterRosterChange(ctx, existing);
+        return true;
+    }
+    return false;
+}

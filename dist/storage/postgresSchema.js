@@ -1,0 +1,192 @@
+import { ECONOMY_TABLES_DDL } from './economySchema.js';
+export function buildPgPoolConfig(databaseUrl, sslRejectUnauthorized = false) {
+    const parsed = new URL(databaseUrl);
+    const sslMode = parsed.searchParams.get('sslmode');
+    const wantsSsl = sslMode !== 'disable';
+    if (!sslRejectUnauthorized && sslMode) {
+        parsed.searchParams.delete('sslmode');
+    }
+    return {
+        connectionString: parsed.toString(),
+        max: 8,
+        idleTimeoutMillis: 30_000,
+        connectionTimeoutMillis: 10_000,
+        statement_timeout: 15_000,
+        query_timeout: 15_000,
+        keepAlive: true,
+        keepAliveInitialDelayMillis: 10_000,
+        ssl: wantsSsl ? { rejectUnauthorized: sslRejectUnauthorized } : false,
+    };
+}
+export const POSTGRES_DDL = `
+  CREATE TABLE IF NOT EXISTS active_matches (
+    channel_id TEXT PRIMARY KEY,
+    match_id TEXT NOT NULL,
+    guild_id TEXT NOT NULL,
+    state_json JSONB NOT NULL,
+    updated_at BIGINT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS match_history (
+    id TEXT PRIMARY KEY,
+    guild_id TEXT NOT NULL,
+    channel_id TEXT NOT NULL,
+    team1_name TEXT NOT NULL,
+    team2_name TEXT NOT NULL,
+    team1_score INTEGER NOT NULL,
+    team2_score INTEGER NOT NULL,
+    winner_team INTEGER,
+    turns_played INTEGER NOT NULL,
+    started_at BIGINT,
+    finished_at BIGINT NOT NULL,
+    summary_json JSONB NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS player_career_stats (
+    user_id TEXT NOT NULL,
+    guild_id TEXT NOT NULL,
+    username TEXT NOT NULL,
+    matches_played INTEGER NOT NULL DEFAULT 0,
+    wins INTEGER NOT NULL DEFAULT 0,
+    draws INTEGER NOT NULL DEFAULT 0,
+    losses INTEGER NOT NULL DEFAULT 0,
+    goals INTEGER NOT NULL DEFAULT 0,
+    assists INTEGER NOT NULL DEFAULT 0,
+    shots_taken INTEGER NOT NULL DEFAULT 0,
+    successful_dribbles INTEGER NOT NULL DEFAULT 0,
+    passes_completed INTEGER NOT NULL DEFAULT 0,
+    possession_won INTEGER NOT NULL DEFAULT 0,
+    possession_lost INTEGER NOT NULL DEFAULT 0,
+    saves INTEGER NOT NULL DEFAULT 0,
+    interceptions INTEGER NOT NULL DEFAULT 0,
+    tackles_won INTEGER NOT NULL DEFAULT 0,
+    fouls_committed INTEGER NOT NULL DEFAULT 0,
+    fouls_earned INTEGER NOT NULL DEFAULT 0,
+    impact_points DOUBLE PRECISION NOT NULL DEFAULT 0,
+    mvps INTEGER NOT NULL DEFAULT 0,
+    penalties_won INTEGER NOT NULL DEFAULT 0,
+    penalties_lost INTEGER NOT NULL DEFAULT 0,
+    penalty_goals INTEGER NOT NULL DEFAULT 0,
+    penalty_saves INTEGER NOT NULL DEFAULT 0,
+    tournament_matches INTEGER NOT NULL DEFAULT 0,
+    tournament_goals INTEGER NOT NULL DEFAULT 0,
+    tournament_assists INTEGER NOT NULL DEFAULT 0,
+    tournament_saves INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, guild_id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_player_career_stats_guild
+    ON player_career_stats (guild_id);
+  CREATE INDEX IF NOT EXISTS idx_player_career_stats_guild_impact
+    ON player_career_stats (guild_id, impact_points DESC, wins DESC, goals DESC);
+  CREATE INDEX IF NOT EXISTS idx_match_history_guild_fin
+    ON match_history (guild_id, finished_at DESC);
+
+  CREATE TABLE IF NOT EXISTS bot_gifs (
+    guild_id TEXT NOT NULL,
+    event_key TEXT NOT NULL,
+    url TEXT NOT NULL,
+    updated_by TEXT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    PRIMARY KEY (guild_id, event_key)
+  );
+
+  CREATE TABLE IF NOT EXISTS bot_admins (
+    guild_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    added_by TEXT NOT NULL,
+    added_at BIGINT NOT NULL,
+    PRIMARY KEY (guild_id, user_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS bot_permissions (
+    guild_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    permissions_json TEXT NOT NULL,
+    updated_by TEXT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    PRIMARY KEY (guild_id, user_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS server_tournaments (
+    guild_id TEXT NOT NULL,
+    name_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    created_by TEXT NOT NULL,
+    created_at BIGINT NOT NULL,
+    PRIMARY KEY (guild_id, name_key)
+  );
+
+  CREATE TABLE IF NOT EXISTS player_profiles (
+    user_id TEXT NOT NULL,
+    guild_id TEXT NOT NULL,
+    bio TEXT,
+    avatar_url TEXT,
+    banner_url TEXT,
+    profile_design TEXT NOT NULL DEFAULT 'modern',
+    match_design TEXT NOT NULL DEFAULT 'modern',
+    view_mode TEXT NOT NULL DEFAULT 'pc',
+    badge_limit INTEGER NOT NULL DEFAULT 5,
+    updated_at BIGINT NOT NULL,
+    PRIMARY KEY (user_id, guild_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS profile_presets (
+    guild_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    name TEXT NOT NULL,
+    url TEXT NOT NULL,
+    added_by TEXT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    PRIMARY KEY (guild_id, kind, name)
+  );
+`;
+const LEGACY_COLUMN_MIGRATIONS = [
+    { table: 'player_career_stats', col: 'successful_dribbles', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS successful_dribbles INTEGER NOT NULL DEFAULT 0' },
+    { table: 'player_career_stats', col: 'passes_completed', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS passes_completed INTEGER NOT NULL DEFAULT 0' },
+    { table: 'player_career_stats', col: 'possession_won', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS possession_won INTEGER NOT NULL DEFAULT 0' },
+    { table: 'player_career_stats', col: 'possession_lost', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS possession_lost INTEGER NOT NULL DEFAULT 0' },
+    { table: 'player_career_stats', col: 'fouls_earned', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS fouls_earned INTEGER NOT NULL DEFAULT 0' },
+    { table: 'player_career_stats', col: 'impact_points', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS impact_points DOUBLE PRECISION NOT NULL DEFAULT 0' },
+    { table: 'player_career_stats', col: 'mvps', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS mvps INTEGER NOT NULL DEFAULT 0' },
+    { table: 'player_career_stats', col: 'penalties_won', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS penalties_won INTEGER NOT NULL DEFAULT 0' },
+    { table: 'player_career_stats', col: 'penalties_lost', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS penalties_lost INTEGER NOT NULL DEFAULT 0' },
+    { table: 'player_career_stats', col: 'penalty_goals', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS penalty_goals INTEGER NOT NULL DEFAULT 0' },
+    { table: 'player_career_stats', col: 'penalty_saves', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS penalty_saves INTEGER NOT NULL DEFAULT 0' },
+    { table: 'player_career_stats', col: 'tournament_matches', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS tournament_matches INTEGER NOT NULL DEFAULT 0' },
+    { table: 'player_career_stats', col: 'tournament_goals', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS tournament_goals INTEGER NOT NULL DEFAULT 0' },
+    { table: 'player_career_stats', col: 'tournament_assists', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS tournament_assists INTEGER NOT NULL DEFAULT 0' },
+    { table: 'player_career_stats', col: 'tournament_saves', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS tournament_saves INTEGER NOT NULL DEFAULT 0' },
+    { table: 'player_profiles', col: 'profile_design', sql: "ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS profile_design TEXT NOT NULL DEFAULT 'modern'" },
+    { table: 'player_profiles', col: 'match_design', sql: "ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS match_design TEXT NOT NULL DEFAULT 'modern'" },
+    { table: 'player_profiles', col: 'view_mode', sql: "ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS view_mode TEXT NOT NULL DEFAULT 'pc'" },
+    { table: 'player_profiles', col: 'badge_limit', sql: 'ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS badge_limit INTEGER NOT NULL DEFAULT 5' },
+];
+async function applyMissingLegacyColumns(pool) {
+    const res = await pool.query(`SELECT table_name, column_name FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name IN ('player_career_stats', 'player_profiles')`);
+    if (res.rows.length === 0)
+        return;
+    const existing = new Set(res.rows.map((r) => `${r.table_name}.${r.column_name}`));
+    for (const m of LEGACY_COLUMN_MIGRATIONS) {
+        if (!existing.has(`${m.table}.${m.col}`))
+            await pool.query(m.sql);
+    }
+}
+export async function initPostgresSchema(pool) {
+    let lastErr;
+    for (let attempt = 1; attempt <= 4; attempt++) {
+        try {
+            await pool.query(POSTGRES_DDL);
+            await pool.query(ECONOMY_TABLES_DDL);
+            await applyMissingLegacyColumns(pool);
+            return;
+        }
+        catch (err) {
+            lastErr = err;
+            if (attempt < 4)
+                await new Promise((r) => setTimeout(r, attempt * 1000));
+        }
+    }
+    throw lastErr;
+}

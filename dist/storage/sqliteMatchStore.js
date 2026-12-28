@@ -1,0 +1,228 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { calculateImpactPoints, getMatchWinnerTeam } from '../engine/matchStats.js';
+import { isOfficialTournamentMatch } from '../engine/matchVisibility.js';
+import { ECONOMY_TABLES_DDL } from './economySchema.js';
+import { SqliteAdminStore } from './sqliteAdminStore.js';
+import { SqliteEconomyStore } from './sqliteEconomyStore.js';
+import { SqliteProfileStore } from './sqliteProfileStore.js';
+import { METRIC_COLUMNS, computeMvpUserId, } from './types.js';
+const STATS_SELECT = `
+  user_id as userId, guild_id as guildId, username,
+  matches_played as matchesPlayed, wins, draws, losses, goals, assists,
+  shots_taken as shotsTaken, successful_dribbles as successfulDribbles,
+  passes_completed as passesCompleted, possession_won as possessionWon,
+  possession_lost as possessionLost, saves, interceptions,
+  tackles_won as tacklesWon, fouls_committed as foulsCommitted,
+  fouls_earned as foulsEarned, impact_points as impactPoints, mvps,
+  penalties_won as penaltiesWon, penalties_lost as penaltiesLost,
+  penalty_goals as penaltyGoals, penalty_saves as penaltySaves,
+  tournament_matches as tournamentMatches, tournament_goals as tournamentGoals,
+  tournament_assists as tournamentAssists, tournament_saves as tournamentSaves
+`;
+export class SqliteMatchStore {
+    db;
+    adminStore;
+    profileStore;
+    economy;
+    constructor(dbPath) {
+        if (dbPath !== ':memory:')
+            fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+        this.db = new DatabaseSync(dbPath);
+        this.adminStore = new SqliteAdminStore(this.db);
+        this.profileStore = new SqliteProfileStore(this.db);
+        this.economy = new SqliteEconomyStore(this.db);
+    }
+    async init() {
+        this.db.exec(`
+      PRAGMA journal_mode = WAL;
+      CREATE TABLE IF NOT EXISTS active_matches (
+        channel_id TEXT PRIMARY KEY, match_id TEXT NOT NULL, guild_id TEXT NOT NULL,
+        state_json TEXT NOT NULL, updated_at INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS match_history (
+        id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, channel_id TEXT NOT NULL,
+        team1_name TEXT NOT NULL, team2_name TEXT NOT NULL, team1_score INTEGER NOT NULL,
+        team2_score INTEGER NOT NULL, winner_team INTEGER, turns_played INTEGER NOT NULL,
+        started_at INTEGER, finished_at INTEGER NOT NULL, summary_json TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS player_career_stats (
+        user_id TEXT NOT NULL, guild_id TEXT NOT NULL, username TEXT NOT NULL,
+        matches_played INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0,
+        draws INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0,
+        goals INTEGER NOT NULL DEFAULT 0, assists INTEGER NOT NULL DEFAULT 0,
+        shots_taken INTEGER NOT NULL DEFAULT 0, successful_dribbles INTEGER NOT NULL DEFAULT 0,
+        passes_completed INTEGER NOT NULL DEFAULT 0, possession_won INTEGER NOT NULL DEFAULT 0,
+        possession_lost INTEGER NOT NULL DEFAULT 0, saves INTEGER NOT NULL DEFAULT 0,
+        interceptions INTEGER NOT NULL DEFAULT 0, tackles_won INTEGER NOT NULL DEFAULT 0,
+        fouls_committed INTEGER NOT NULL DEFAULT 0, fouls_earned INTEGER NOT NULL DEFAULT 0,
+        impact_points REAL NOT NULL DEFAULT 0, mvps INTEGER NOT NULL DEFAULT 0,
+        penalties_won INTEGER NOT NULL DEFAULT 0, penalties_lost INTEGER NOT NULL DEFAULT 0,
+        penalty_goals INTEGER NOT NULL DEFAULT 0, penalty_saves INTEGER NOT NULL DEFAULT 0,
+        tournament_matches INTEGER NOT NULL DEFAULT 0, tournament_goals INTEGER NOT NULL DEFAULT 0,
+        tournament_assists INTEGER NOT NULL DEFAULT 0, tournament_saves INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (user_id, guild_id)
+      );
+      CREATE TABLE IF NOT EXISTS bot_gifs (
+        guild_id TEXT NOT NULL, event_key TEXT NOT NULL, url TEXT NOT NULL,
+        updated_by TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (guild_id, event_key)
+      );
+      CREATE TABLE IF NOT EXISTS bot_admins (
+        guild_id TEXT NOT NULL, user_id TEXT NOT NULL, added_by TEXT NOT NULL,
+        added_at INTEGER NOT NULL, PRIMARY KEY (guild_id, user_id)
+      );
+      CREATE TABLE IF NOT EXISTS bot_permissions (
+        guild_id TEXT NOT NULL, user_id TEXT NOT NULL, permissions_json TEXT NOT NULL,
+        updated_by TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (guild_id, user_id)
+      );
+      CREATE TABLE IF NOT EXISTS server_tournaments (
+        guild_id TEXT NOT NULL, name_key TEXT NOT NULL, name TEXT NOT NULL,
+        created_by TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (guild_id, name_key)
+      );
+      CREATE TABLE IF NOT EXISTS player_profiles (
+        user_id TEXT NOT NULL, guild_id TEXT NOT NULL, bio TEXT, avatar_url TEXT,
+        banner_url TEXT, profile_design TEXT NOT NULL DEFAULT 'modern',
+        match_design TEXT NOT NULL DEFAULT 'modern',
+        view_mode TEXT NOT NULL DEFAULT 'pc',
+        badge_limit INTEGER NOT NULL DEFAULT 5,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (user_id, guild_id)
+      );
+      CREATE TABLE IF NOT EXISTS profile_presets (
+        guild_id TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, url TEXT NOT NULL,
+        added_by TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (guild_id, kind, name)
+      );
+    `);
+        const cols = new Set(this.db.prepare('PRAGMA table_info(player_career_stats)').all().map((c) => c.name));
+        for (const c of [
+            'successful_dribbles', 'passes_completed', 'possession_won', 'possession_lost',
+            'fouls_earned', 'mvps', 'penalties_won', 'penalties_lost', 'penalty_goals', 'penalty_saves',
+            'tournament_matches', 'tournament_goals', 'tournament_assists', 'tournament_saves',
+        ]) {
+            if (!cols.has(c))
+                this.db.exec(`ALTER TABLE player_career_stats ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
+        }
+        if (!cols.has('impact_points'))
+            this.db.exec('ALTER TABLE player_career_stats ADD COLUMN impact_points REAL NOT NULL DEFAULT 0');
+        const pCols = new Set(this.db.prepare('PRAGMA table_info(player_profiles)').all().map((c) => c.name));
+        if (!pCols.has('profile_design'))
+            this.db.exec("ALTER TABLE player_profiles ADD COLUMN profile_design TEXT NOT NULL DEFAULT 'modern'");
+        if (!pCols.has('match_design'))
+            this.db.exec("ALTER TABLE player_profiles ADD COLUMN match_design TEXT NOT NULL DEFAULT 'modern'");
+        if (!pCols.has('view_mode'))
+            this.db.exec("ALTER TABLE player_profiles ADD COLUMN view_mode TEXT NOT NULL DEFAULT 'pc'");
+        if (!pCols.has('badge_limit'))
+            this.db.exec('ALTER TABLE player_profiles ADD COLUMN badge_limit INTEGER NOT NULL DEFAULT 5');
+        this.db.exec(ECONOMY_TABLES_DDL);
+        this.db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_player_career_stats_guild ON player_career_stats (guild_id);
+      CREATE INDEX IF NOT EXISTS idx_match_history_guild_fin ON match_history (guild_id, finished_at DESC);
+    `);
+    }
+    async saveActiveMatch(match) {
+        this.db
+            .prepare(`INSERT INTO active_matches (channel_id, match_id, guild_id, state_json, updated_at) VALUES (?,?,?,?,?)
+        ON CONFLICT(channel_id) DO UPDATE SET match_id=excluded.match_id, guild_id=excluded.guild_id, state_json=excluded.state_json, updated_at=excluded.updated_at`)
+            .run(match.channelId, match.id, match.guildId, JSON.stringify(match), Date.now());
+    }
+    async deleteActiveMatch(channelId) {
+        this.db.prepare('DELETE FROM active_matches WHERE channel_id = ?').run(channelId);
+    }
+    async loadAllActiveMatches() {
+        const rows = this.db.prepare('SELECT state_json FROM active_matches').all();
+        return rows.map((r) => JSON.parse(r.state_json));
+    }
+    async recordCompletedMatch(match) {
+        const s1 = match.teams[1].score;
+        const s2 = match.teams[2].score;
+        const winnerTeam = getMatchWinnerTeam(match);
+        const mvpId = computeMvpUserId(match, winnerTeam);
+        this.db.exec('BEGIN');
+        try {
+            this.db
+                .prepare(`INSERT OR REPLACE INTO match_history (id, guild_id, channel_id, team1_name, team2_name, team1_score, team2_score, winner_team, turns_played, started_at, finished_at, summary_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+                .run(match.id, match.guildId, match.channelId, match.teams[1].name, match.teams[2].name, s1, s2, winnerTeam, match.turn, match.startedAt, match.finishedAt ?? Date.now(), JSON.stringify(match.stats));
+            const upsert = this.db.prepare(`
+        INSERT INTO player_career_stats (
+          user_id, guild_id, username, matches_played, wins, draws, losses, goals, assists,
+          shots_taken, successful_dribbles, passes_completed, possession_won, possession_lost,
+          saves, interceptions, tackles_won, fouls_committed, fouls_earned, impact_points, mvps,
+          penalties_won, penalties_lost, penalty_goals, penalty_saves,
+          tournament_matches, tournament_goals, tournament_assists, tournament_saves
+        ) VALUES (?,?,?,1,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(user_id, guild_id) DO UPDATE SET
+          username=excluded.username, matches_played=matches_played+1, wins=wins+excluded.wins,
+          draws=draws+excluded.draws, losses=losses+excluded.losses, goals=goals+excluded.goals,
+          assists=assists+excluded.assists, shots_taken=shots_taken+excluded.shots_taken,
+          successful_dribbles=successful_dribbles+excluded.successful_dribbles,
+          passes_completed=passes_completed+excluded.passes_completed,
+          possession_won=possession_won+excluded.possession_won, possession_lost=possession_lost+excluded.possession_lost,
+          saves=saves+excluded.saves, interceptions=interceptions+excluded.interceptions,
+          tackles_won=tackles_won+excluded.tackles_won, fouls_committed=fouls_committed+excluded.fouls_committed,
+          fouls_earned=fouls_earned+excluded.fouls_earned, impact_points=impact_points+excluded.impact_points,
+          mvps=mvps+excluded.mvps,
+          penalties_won=penalties_won+excluded.penalties_won, penalties_lost=penalties_lost+excluded.penalties_lost,
+          penalty_goals=penalty_goals+excluded.penalty_goals, penalty_saves=penalty_saves+excluded.penalty_saves,
+          tournament_matches=tournament_matches+excluded.tournament_matches,
+          tournament_goals=tournament_goals+excluded.tournament_goals,
+          tournament_assists=tournament_assists+excluded.tournament_assists,
+          tournament_saves=tournament_saves+excluded.tournament_saves
+      `);
+            const isTourney = isOfficialTournamentMatch(match);
+            for (const s of Object.values(match.stats)) {
+                if (s.userId.startsWith('bot_'))
+                    continue;
+                upsert.run(s.userId, match.guildId, s.username, winnerTeam === s.team ? 1 : 0, winnerTeam === null ? 1 : 0, winnerTeam !== null && winnerTeam !== s.team ? 1 : 0, s.goals, s.assists, s.shotsTaken, s.successfulDribbles, s.passesCompleted, s.possessionWon, s.possessionLost, s.saves, s.interceptions, s.tacklesWon, s.foulsCommitted, s.foulsEarned, calculateImpactPoints(s), s.userId === mvpId ? 1 : 0, s.penaltiesWon, s.penaltiesLost, s.penaltyGoals, s.penaltySaves, isTourney ? 1 : 0, isTourney ? s.goals : 0, isTourney ? s.assists : 0, isTourney ? s.saves : 0);
+            }
+            this.db.prepare('DELETE FROM active_matches WHERE channel_id = ?').run(match.channelId);
+            this.db.exec('COMMIT');
+        }
+        catch (err) {
+            this.db.exec('ROLLBACK');
+            throw err;
+        }
+    }
+    async getPlayerStats(guildId, userId) {
+        return this.db.prepare(`SELECT ${STATS_SELECT} FROM player_career_stats WHERE guild_id=? AND user_id=?`).get(guildId, userId) ?? null;
+    }
+    async getLeaderboard(guildId, metric = 'goals', limit = 10) {
+        const col = METRIC_COLUMNS[metric];
+        return this.db.prepare(`SELECT ${STATS_SELECT} FROM player_career_stats WHERE guild_id=? ORDER BY ${col} DESC, wins DESC, goals DESC LIMIT ?`).all(guildId, limit);
+    }
+    async setGif(g, k, u, by) { this.adminStore.setGif(g, k, u, by); }
+    async deleteGif(g, k) { return this.adminStore.deleteGif(g, k); }
+    async getGif(g, k) { return this.adminStore.getGif(g, k); }
+    async listGifs(g) { return this.adminStore.listGifs(g); }
+    async setImage(g, k, u, by) { this.adminStore.setImage(g, k, u, by); }
+    async deleteImage(g, k) { return this.adminStore.deleteImage(g, k); }
+    async getImage(g, k) { return this.adminStore.getImage(g, k); }
+    async listImages(g) { return this.adminStore.listImages(g); }
+    async addBotAdmin(g, u, by) { this.adminStore.addBotAdmin(g, u, by); }
+    async removeBotAdmin(g, u) { return this.adminStore.removeBotAdmin(g, u); }
+    async listBotAdmins(g) { return this.adminStore.listBotAdmins(g); }
+    async isBotAdmin(g, u) { return this.adminStore.isBotAdmin(g, u); }
+    async getUserPermissions(g, u) { return this.adminStore.getUserPermissions(g, u); }
+    async setUserPermissions(g, u, p, by) { this.adminStore.setUserPermissions(g, u, p, by); }
+    async listUserPermissions(g) { return this.adminStore.listUserPermissions(g); }
+    async clearAllUserPermissions(g) { return this.adminStore.clearAllUserPermissions(g); }
+    async listTournaments(g) { return this.adminStore.listTournaments(g); }
+    async addTournament(g, n, by) { return this.adminStore.addTournament(g, n, by); }
+    async removeTournament(g, n) { return this.adminStore.removeTournament(g, n); }
+    async getProfile(g, u) { return this.profileStore.getProfile(g, u); }
+    async setProfileField(g, u, f, v) { this.profileStore.setProfileField(g, u, f, v); }
+    async addProfilePreset(g, k, n, u, by) { this.profileStore.addProfilePreset(g, k, n, u, by); }
+    async removeProfilePreset(g, k, n) { return this.profileStore.removeProfilePreset(g, k, n); }
+    async listProfilePresets(g, k) { return this.profileStore.listProfilePresets(g, k); }
+    async getProfilePreset(g, k, n) { return this.profileStore.getProfilePreset(g, k, n); }
+    async adjustTournamentStats(guildId, userId, username, u) {
+        const m = u.matches ?? 0;
+        const setSql = u.overwrite
+            ? 'tournament_goals=excluded.tournament_goals, tournament_assists=excluded.tournament_assists, tournament_saves=excluded.tournament_saves, tournament_matches=excluded.tournament_matches'
+            : 'tournament_goals=MAX(0,tournament_goals+excluded.tournament_goals), tournament_assists=MAX(0,tournament_assists+excluded.tournament_assists), tournament_saves=MAX(0,tournament_saves+excluded.tournament_saves), tournament_matches=MAX(0,tournament_matches+excluded.tournament_matches)';
+        this.db
+            .prepare(`INSERT INTO player_career_stats (user_id, guild_id, username, tournament_matches, tournament_goals, tournament_assists, tournament_saves) VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id, guild_id) DO UPDATE SET username=excluded.username, ${setSql}`)
+            .run(userId, guildId, username, Math.max(0, m), Math.max(0, u.goals), Math.max(0, u.assists), Math.max(0, u.saves));
+    }
+    async close() { this.db.close(); }
+}

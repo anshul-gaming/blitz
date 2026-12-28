@@ -1,0 +1,74 @@
+import { ActionRowBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, } from 'discord.js';
+import { getActorCaptainTeam } from '../engine/matchUtils.js';
+import { changeTeamName } from '../engine/stateMachine.js';
+import { getOptionalImage, getScoreboardCoverUrl, resolveLobbyImageKey } from './imageHelper.js';
+import { buildLineupOrLivescorePayloadAsync } from './lobbyEmbeds.js';
+export async function handleRenameTeamButton(ctx, interaction, matchId, teamId) {
+    const match = ctx.matches.get(interaction.channelId);
+    if (!match || match.id !== matchId || match.status === 'FINISHED' || match.status === 'YEETED') {
+        await interaction.reply({ content: '⌛ This match lobby has expired.', flags: MessageFlags.Ephemeral });
+        return;
+    }
+    const isHost = interaction.user.id === match.hostId;
+    const captainTeam = getActorCaptainTeam(match, interaction.user.id);
+    if (!isHost && captainTeam !== teamId) {
+        await interaction.reply({
+            content: `❌ Only the **Host** or **${match.teams[teamId].name}'s Captain** can rename Team ${teamId}.`,
+            flags: MessageFlags.Ephemeral,
+        });
+        return;
+    }
+    const input = new TextInputBuilder()
+        .setCustomId('team_name')
+        .setLabel(`New Team ${teamId} Name`)
+        .setStyle(TextInputStyle.Short)
+        .setMinLength(1)
+        .setMaxLength(32)
+        .setValue(match.teams[teamId].name)
+        .setRequired(true);
+    const modal = new ModalBuilder()
+        .setCustomId(`blitz_modal:${match.id}:rename_team:${teamId}`)
+        .setTitle(`Rename Team ${teamId}`)
+        .addComponents(new ActionRowBuilder().addComponents(input));
+    await interaction.showModal(modal);
+}
+export async function handleRenameTeamModal(ctx, interaction) {
+    const parts = interaction.customId.split(':');
+    if (parts[0] !== 'blitz_modal' || parts[2] !== 'rename_team' || !parts[1] || !parts[3])
+        return;
+    const matchId = parts[1];
+    const teamId = Number(parts[3]);
+    const channelId = interaction.channelId;
+    if (!channelId)
+        return;
+    const rawName = interaction.fields.getTextInputValue('team_name');
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await ctx.enqueue(channelId, async () => {
+        const match = ctx.matches.get(channelId);
+        if (!match || match.id !== matchId) {
+            await interaction.editReply('⌛ Match no longer active.');
+            return;
+        }
+        const res = changeTeamName(match, interaction.user.id, teamId, rawName);
+        if (!res.ok) {
+            await interaction.editReply(`❌ ${res.error}`);
+            return;
+        }
+        await ctx.persistAndReschedule(match);
+        const lobbyImg = await getOptionalImage(ctx.store, match.guildId, resolveLobbyImageKey(match.mode));
+        const sbCover = await getScoreboardCoverUrl(ctx.store, match);
+        const updatedPayload = await buildLineupOrLivescorePayloadAsync(match, res.events.join('\n'), lobbyImg, sbCover);
+        const ch = await ctx.getSendableChannel(channelId);
+        if (interaction.message && ch && 'messages' in ch) {
+            await ch.messages
+                .edit(interaction.message.id, updatedPayload)
+                .catch(async () => {
+                await ch.send(updatedPayload);
+            });
+        }
+        else if (ch) {
+            await ch.send(updatedPayload);
+        }
+        await interaction.editReply(`✅ Updated Team ${teamId} name to **${match.teams[teamId].name}**.`);
+    });
+}

@@ -1,0 +1,211 @@
+import { MessageFlags } from 'discord.js';
+import { SHOOTOUT_WINDOW_SECONDS } from '../engine/constants.js';
+import { getRequiredPlayerCount } from '../engine/fiveVfiveEngine.js';
+import { BSC_EMOJI } from '../engine/shopCatalog.js';
+import { canShowLivescore, getBotTurnStepKey, joinMatch, prelockBotDuelSidesIfMixed } from '../engine/stateMachine.js';
+import { MATCH_CASH_PAYOUTS_ENABLED, computeMatchRewards, getIstDateKey, getIstWeekKey, getUtcDateKey } from '../engine/matchRewards.js';
+import { computeMvpUserId } from '../storage/types.js';
+import { buildTurnOutcomePayload } from './duelEmbeds.js';
+import { buildActivePhasePromptAsync, buildLivescorePayloadAsync, buildLobbyPayload, buildShootoutPromptPayload } from './embeds.js';
+import { resolveGifFromStore } from './gifHelper.js';
+import { getOptionalImage, getScoreboardCoverUrl, resolveLobbyImageKey, resolveStadiumImageKey } from './imageHelper.js';
+import { buildKickoffGraphicPayload, buildVenueMatchPayload } from './matchPreGameEmbeds.js';
+import { hasBotPermission } from './permissionHelper.js';
+import { stripPeriodBannerLines } from './turnCommentary.js';
+export async function sendTurnOutcomeToChannel(store, channel, match, res, clearActivePrompt = false) {
+    if (clearActivePrompt && match.activePromptMessageId && 'messages' in channel) {
+        const oldMsg = await channel.messages
+            .fetch(match.activePromptMessageId)
+            .catch(() => null);
+        if (oldMsg && typeof oldMsg === 'object' && 'edit' in oldMsg) {
+            await oldMsg.edit({ components: [] }).catch(() => { });
+        }
+    }
+    const actionEvents = stripPeriodBannerLines(res.events);
+    if (actionEvents.length === 0 && !res.triggeredGoal && !res.shootoutKickResult)
+        return;
+    const gifKey = res.triggeredGoal ? (res.gifEvent ?? 'goal') : res.gifEvent;
+    const inlineGif = await resolvePersonalizedCelebrationGif(store, match, res, await resolveGifFromStore(store, match.guildId, gifKey));
+    await channel.send(buildTurnOutcomePayload(match, { ...res, events: actionEvents }, inlineGif)).catch(() => { });
+}
+export async function sendPendingHumanPromptIfReady(ctx, channel, match, deferSave = false) {
+    if (match.status === 'PENALTY_SHOOTOUT') {
+        if (getBotTurnStepKey(match))
+            return;
+        const prompt = buildShootoutPromptPayload(match, Math.floor(Date.now() / 1000) + SHOOTOUT_WINDOW_SECONDS);
+        if (prompt) {
+            const msg = await channel.send(prompt);
+            match.activePromptMessageId = msg.id;
+            if (!deferSave)
+                await ctx.store.saveActiveMatch(match);
+        }
+        return;
+    }
+    if (match.status === 'IN_PROGRESS') {
+        prelockBotDuelSidesIfMixed(match);
+        if (getBotTurnStepKey(match))
+            return;
+        const timeoutUnix = Math.floor(Date.now() / 1000) + ctx.config.TURN_TIMEOUT_SECONDS;
+        const prompt = await buildActivePhasePromptAsync(match, timeoutUnix, await getOptionalImage(ctx.store, match.guildId, 'vs_cover'));
+        if (prompt) {
+            const msg = await channel.send(prompt);
+            match.activePromptMessageId = msg.id;
+            if (!deferSave)
+                await ctx.store.saveActiveMatch(match);
+        }
+    }
+}
+export async function hasMatchAdminPower(guildId, userId, perms, store, ownerIds) {
+    if (perms?.has('Administrator'))
+        return true;
+    return hasBotPermission(guildId, userId, 'moderation', store, ownerIds ?? new Set());
+}
+export function fillLobbyWithPracticeBots(match) {
+    const target = getRequiredPlayerCount(match);
+    let added = 0;
+    for (let i = 1; Object.keys(match.slots).length < target && i <= 12; i++) {
+        const num = 10000 + Math.floor(Math.random() * 89999);
+        const res = joinMatch(match, {
+            id: `bot_${num}_${i}`,
+            username: `Bot_${num}`,
+            displayName: `Bot_${num}`,
+        });
+        if (res.ok)
+            added++;
+    }
+    return added;
+}
+export async function handleFillBotsCommand(ctx, interaction) {
+    if (!interaction.deferred && !interaction.replied) {
+        try {
+            await interaction.deferReply();
+        }
+        catch {
+            return;
+        }
+    }
+    const fail = async (msg) => {
+        await interaction.deleteReply().catch(() => { });
+        await interaction.followUp({ content: msg, flags: MessageFlags.Ephemeral }).catch(() => { });
+    };
+    await ctx.enqueue(interaction.channelId, async () => {
+        const match = ctx.matches.get(interaction.channelId);
+        if (!match || match.status !== 'LOBBY')
+            return fail('❌ Need an open `LOBBY` in this channel.');
+        const canFill = interaction.user.id === match.hostId ||
+            (await hasBotPermission(interaction.guildId, interaction.user.id, 'moderation', ctx.store, ctx.ownerIds ?? new Set()));
+        if (!canFill)
+            return fail('❌ Host / Bot Admin only.');
+        const added = fillLobbyWithPracticeBots(match);
+        await ctx.persistAndReschedule(match);
+        const lobbyImg = await getOptionalImage(ctx.store, interaction.guildId, resolveLobbyImageKey(match.mode, match.matchType));
+        const banner = `🤖 Added **${added}** practice bot(s)!`;
+        const payload = canShowLivescore(match)
+            ? await buildLivescorePayloadAsync(match, banner, await getScoreboardCoverUrl(ctx.store, match))
+            : buildLobbyPayload(match, banner, lobbyImg);
+        await interaction.editReply(payload).catch(() => { });
+    });
+}
+export async function sendStartVenueAndKickoffGraphics(channel, match, store) {
+    const stadiumKey = resolveStadiumImageKey(match.matchVenue?.stadium);
+    const [stadiumUrl, kickoffBaseUrl] = await Promise.all([
+        getOptionalImage(store, match.guildId, stadiumKey),
+        getOptionalImage(store, match.guildId, 'kickoff_base'),
+    ]);
+    try {
+        const venuePayload = buildVenueMatchPayload(match, stadiumUrl);
+        if (venuePayload)
+            await channel.send(venuePayload).catch(() => { });
+    }
+    catch {
+        // Non-fatal pre-game card failure must never block match kickoff
+    }
+    try {
+        const koPayload = await buildKickoffGraphicPayload(match, { kickoffBaseUrl });
+        await channel.send(koPayload).catch(() => { });
+    }
+    catch {
+        // Non-fatal pre-game card failure must never block match kickoff
+    }
+}
+export async function resolvePersonalizedCelebrationGif(store, match, res, fallbackGif) {
+    if (res.triggeredGoal) {
+        const scorerId = res.triggeredGoal.scorerId;
+        if (scorerId.startsWith('bot_'))
+            return fallbackGif;
+        const celebs = await store.economy.getCelebrationUrls(match.guildId, scorerId).catch(() => null);
+        if (celebs) {
+            const scorerGoals = match.stats[scorerId]?.goals ?? 0;
+            if (scorerGoals >= 3 && celebs.hattrickCelebUrl)
+                return celebs.hattrickCelebUrl;
+            if (celebs.goalCelebUrl)
+                return celebs.goalCelebUrl;
+        }
+        return fallbackGif;
+    }
+    if (res.actorUserId &&
+        !res.actorUserId.startsWith('bot_') &&
+        (res.gifEvent === 'save' ||
+            res.gifEvent === 'corner_save' ||
+            res.gifEvent === 'corner_cleared' ||
+            res.gifEvent === 'dribble_shot_save' ||
+            res.gifEvent === 'longshot_save' ||
+            res.gifEvent === 'free_kick_save' ||
+            res.gifEvent === 'penalty_save')) {
+        const celebs = await store.economy.getCelebrationUrls(match.guildId, res.actorUserId).catch(() => null);
+        if (celebs?.saveCelebUrl)
+            return celebs.saveCelebUrl;
+    }
+    return fallbackGif;
+}
+export async function applyPostMatchEconomyAndRewards(store, channel, match) {
+    const mvpId = computeMvpUserId(match, null);
+    const payouts = computeMatchRewards(match, mvpId);
+    const now = Date.now();
+    const dateKey = getUtcDateKey(now);
+    const dailyKey = getIstDateKey(now);
+    const weeklyKey = getIstWeekKey(now);
+    const pointsMap = {};
+    const questDoneLines = [];
+    const [guildSettings, fantasySettings] = await Promise.all([
+        MATCH_CASH_PAYOUTS_ENABLED ? store.economy.getGuildSettings(match.guildId).catch(() => null) : Promise.resolve(null),
+        store.economy.getFantasySettings(match.guildId).catch(() => null),
+    ]);
+    const payoutSummary = [];
+    for (const p of payouts) {
+        if (p.userId.startsWith('bot_'))
+            continue;
+        if (await store.economy.isBlacklisted(match.guildId, p.userId).catch(() => false))
+            continue;
+        pointsMap[p.userId] = p.fantasyPoints;
+        if (MATCH_CASH_PAYOUTS_ENABLED) {
+            const bscAward = guildSettings?.earnLimitEnabled
+                ? await store.economy.applyCappedDailyMatchBsc(match.guildId, p.userId, dateKey, p.bscEarned, guildSettings.dailyEarnCapBsc).catch(() => p.bscEarned)
+                : p.bscEarned;
+            if (bscAward > 0)
+                await store.economy.addCash(match.guildId, p.userId, bscAward).catch(() => { });
+            payoutSummary.push(`<@${p.userId}> +${bscAward.toLocaleString()} ${BSC_EMOJI}`);
+        }
+        const [dailyDone, weeklyDone] = await Promise.all([
+            store.economy.applyQuestIncrements(match.guildId, p.userId, dailyKey, p.questIncrements).catch(() => []),
+            store.economy.applyQuestIncrements(match.guildId, p.userId, weeklyKey, p.questIncrements).catch(() => []),
+        ]);
+        for (const q of dailyDone) {
+            questDoneLines.push(`☀️ <@${p.userId}> completed Daily Quest **${q.title}** (+**${q.rewardBsc.toLocaleString()}** ${BSC_EMOJI})!`);
+        }
+        for (const q of weeklyDone) {
+            questDoneLines.push(`🗓️ <@${p.userId}> completed Weekly Quest **${q.title}** (+**${q.rewardBsc.toLocaleString()}** ${BSC_EMOJI})!`);
+        }
+    }
+    if (fantasySettings?.enabled) {
+        await store.economy.applyFantasyMatchPoints(match.guildId, pointsMap).catch(() => { });
+    }
+    if (payoutSummary.length > 0 || questDoneLines.length > 0) {
+        const capNote = guildSettings?.earnLimitEnabled ? ` *(Daily cap ${guildSettings.dailyEarnCapBsc.toLocaleString()} ${BSC_EMOJI})*` : '';
+        const summaryParts = [
+            payoutSummary.length ? `💰 **Match Payouts:** ${payoutSummary.join(' • ')}${capNote}` : '',
+            ...questDoneLines,
+        ].filter(Boolean);
+        await channel.send({ content: summaryParts.join('\n').slice(0, 1950) }).catch(() => { });
+    }
+}

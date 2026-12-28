@@ -1,0 +1,106 @@
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, SlashCommandBuilder, StringSelectMenuBuilder, } from 'discord.js';
+import { selectTournamentSetup } from '../engine/stateMachine.js';
+import { getOptionalImage, resolveLobbyImageKey } from './imageHelper.js';
+import { buildMatchCreatedPayload } from './matchPreGameEmbeds.js';
+import { isBotOwner } from './permissionHelper.js';
+import { formatPlayerMention } from './turnCommentary.js';
+export const tournamentCommandBuilder = new SlashCommandBuilder()
+    .setName('tournament')
+    .setDescription('Feed and manage server tournament names (Owner add/remove, all list)')
+    .addSubcommand((s) => s
+    .setName('add')
+    .setDescription('Add a tournament name players can pick in /create type:Tournament (Owner only)')
+    .addStringOption((o) => o.setName('name').setDescription('Tournament name (e.g. Blitz Champions League)').setRequired(true).setMaxLength(60)))
+    .addSubcommand((s) => s
+    .setName('remove')
+    .setDescription('Remove a tournament name (Owner only)')
+    .addStringOption((o) => o.setName('name').setDescription('Tournament name').setRequired(true).setAutocomplete(true)))
+    .addSubcommand((s) => s.setName('list').setDescription('View all tournaments configured in this server'));
+/** Autocomplete saved tournament names for `/tournament remove`. */
+export async function handleTournamentAutocomplete(interaction, store) {
+    if (!interaction.guildId)
+        return void interaction.respond([]);
+    const q = interaction.options.getFocused(true).value.trim().toLowerCase();
+    const names = await store.listTournaments(interaction.guildId);
+    await interaction.respond(names
+        .filter((n) => n.toLowerCase().includes(q))
+        .slice(0, 25)
+        .map((n) => ({ name: n.slice(0, 100), value: n.slice(0, 100) })));
+}
+/** Build the interactive Casual Match button + Tournament Name dropdown rows for pending Tournament lobbies. */
+export function buildTournamentSetupRows(matchId, tournamentNames) {
+    const rows = [];
+    if (tournamentNames.length > 0) {
+        rows.push(new ActionRowBuilder().addComponents(new StringSelectMenuBuilder()
+            .setCustomId(`blitz:${matchId}:tourn_pick`)
+            .setPlaceholder('🏆 Select Official Tournament...')
+            .addOptions(tournamentNames.slice(0, 25).map((n) => ({
+            label: n.slice(0, 100),
+            description: 'Official Tournament (shots hidden + /tprofile tracked)',
+            value: n.slice(0, 100),
+        })))));
+    }
+    rows.push(new ActionRowBuilder().addComponents(new ButtonBuilder()
+        .setCustomId(`blitz:${matchId}:tourn_casual`)
+        .setLabel('🏟️ Casual Match (Hidden Rules • No /tprofile)')
+        .setStyle(ButtonStyle.Secondary)));
+    return rows;
+}
+/** Build a fresh Casual Match vs Official Tournament picker payload when `/toss` or `/start` is run while pending. */
+export async function buildPendingTournamentPromptPayload(store, guildId, match, actionHint) {
+    const names = await store.listTournaments(guildId);
+    return {
+        content: `🏆 ${formatPlayerMention(match, match.hostId)} choose **Casual Match** or select an **Official Tournament** below ${actionHint}:`,
+        components: buildTournamentSetupRows(match.id, names),
+    };
+}
+/** Handle `/tournament add`, `/tournament remove`, and `/tournament list`. */
+export async function handleTournamentCommand(interaction, store, ownerIds) {
+    const guildId = interaction.guildId;
+    const sub = interaction.options.getSubcommand(true);
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    if (sub === 'list') {
+        const names = await store.listTournaments(guildId);
+        const embed = new EmbedBuilder()
+            .setColor(0x0ea5e9)
+            .setTitle(`🏆 Server Tournaments (${names.length}/25)`)
+            .setDescription(names.length > 0
+            ? names.map((n, i) => `**${i + 1}.** ${n}`).join('\n')
+            : '*No official tournaments added yet. Bot Owner can feed names with `/tournament add`.*');
+        await interaction.editReply({ embeds: [embed] });
+        return;
+    }
+    if (!isBotOwner(interaction.user.id, ownerIds)) {
+        await interaction.editReply('❌ Only the **Bot Owner** can add or remove tournaments.');
+        return;
+    }
+    const rawName = interaction.options.getString('name', true);
+    if (sub === 'add') {
+        const res = await store.addTournament(guildId, rawName, interaction.user.id);
+        await interaction.editReply(res.ok ? `🏆 Added tournament **${res.name}**! Hosts can now pick it in \`/create type:Tournament\`.` : `❌ ${res.error}`);
+        return;
+    }
+    const removed = await store.removeTournament(guildId, rawName);
+    await interaction.editReply(removed ? `🗑️ Removed tournament **${rawName.trim()}**.` : `❌ Tournament \`${rawName.trim()}\` not found.`);
+}
+/** Handle Host clicking `Casual Match` or selecting a Tournament Name on the `/create` card. */
+export async function handleTournamentSetupComponent(ctx, interaction, match, action, selectedName) {
+    const selection = action === 'tourn_casual'
+        ? { kind: 'casual' }
+        : { kind: 'official', tournamentName: selectedName ?? '' };
+    if (selection.kind === 'official' && !selection.tournamentName) {
+        await interaction.followUp({ content: '❌ Pick a valid tournament.', flags: MessageFlags.Ephemeral });
+        return;
+    }
+    const res = selectTournamentSetup(match, interaction.user.id, selection);
+    if (!res.ok) {
+        await interaction.followUp({ content: `❌ ${res.error}`, flags: MessageFlags.Ephemeral });
+        return;
+    }
+    await ctx.persistAndReschedule(match);
+    const lobbyImg = await getOptionalImage(ctx.store, match.guildId, resolveLobbyImageKey(match.mode, match.matchType));
+    const botIcon = interaction.client?.user?.displayAvatarURL?.({ size: 256 });
+    const updated = buildMatchCreatedPayload(match, botIcon, lobbyImg, []);
+    await interaction.editReply(updated).catch(() => { });
+    await interaction.followUp({ content: res.events[0], flags: MessageFlags.Ephemeral }).catch(() => { });
+}
