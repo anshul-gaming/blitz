@@ -67,7 +67,7 @@ export const botadminCommandBuilder = new SlashCommandBuilder()
       ),
   )
   .addSubcommand((sub) =>
-    sub.setName('fillbots').setDescription('Fill open lobby slots with practice bots (Host / Mod)'),
+    sub.setName('fillbots').setDescription('Fill open lobby slots with practice bots (Owner / Granted Fillbots Staff)'),
   );
 
 /** Handle `/botadmin` hierarchy grant, revoke, list, and clear subcommands. */

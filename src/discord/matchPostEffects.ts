@@ -12,7 +12,7 @@ import { buildActivePhasePromptAsync, buildLivescorePayloadAsync, buildLobbyPayl
 import { resolveGifFromStore } from './gifHelper.js';
 import { getOptionalImage, getScoreboardCoverUrl, resolveLobbyImageKey, resolveStadiumImageKey } from './imageHelper.js';
 import { buildKickoffGraphicPayload, buildVenueMatchPayload } from './matchPreGameEmbeds.js';
-import { hasBotPermission } from './permissionHelper.js';
+import { hasAnyBotPermission, hasBotPermission } from './permissionHelper.js';
 import { stripPeriodBannerLines } from './turnCommentary.js';
 
 export async function sendTurnOutcomeToChannel(
@@ -121,10 +121,16 @@ export async function handleFillBotsCommand(
   await ctx.enqueue(interaction.channelId, async () => {
     const match = ctx.matches.get(interaction.channelId);
     if (!match || match.status !== 'LOBBY') return fail('❌ Need an open `LOBBY` in this channel.');
-    const canFill =
-      interaction.user.id === match.hostId ||
-      (await hasBotPermission(interaction.guildId!, interaction.user.id, 'moderation', ctx.store, ctx.ownerIds ?? new Set()));
-    if (!canFill) return fail('❌ Host / Bot Admin only.');
+    const canFill = await hasAnyBotPermission(
+      interaction.guildId!,
+      interaction.user.id,
+      ['fillbots', 'moderation'],
+      ctx.store,
+      ctx.ownerIds ?? new Set(),
+    );
+    if (!canFill) {
+      return fail('❌ Only the **Bot Owner** or users granted **Fillbots** access (`/botadmin grant`) can fill practice bots.');
+    }
     const added = fillLobbyWithPracticeBots(match);
     await ctx.persistAndReschedule(match);
     const lobbyImg = await getOptionalImage(ctx.store, interaction.guildId!, resolveLobbyImageKey(match.mode, match.matchType));
