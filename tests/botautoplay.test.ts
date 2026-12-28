@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runBotAutoStep } from '../src/discord/botAutoPlay.js';
 import type { ControllerContext } from '../src/discord/interactionHandlers.js';
+import { grantBotAccess } from '../src/discord/permissionHelper.js';
 import { fillLobbyWithPracticeBots, handleFillBotsCommand } from '../src/discord/matchPostEffects.js';
 import {
   createMatch,
@@ -143,39 +144,51 @@ describe('Practice Bots Auto-Pick Flow', () => {
     store.close();
   });
 
-  it('defers /botadmin fillbots immediately before persisting match state and edits reply cleanly', async () => {
+  it('restricts /botadmin fillbots to Bot Owner and granted fillbots staff, then defers & edits cleanly', async () => {
     const store = new SqliteMatchStore(':memory:');
     await store.init();
     const m = createMatch({ id: 'fill-test', guildId: 'g1', channelId: 'c1', hostId: 'u1' });
     joinMatch(m, { id: 'u1', username: 'u1', displayName: 'Host' });
     const events: string[] = [];
     let editedDesc = '';
-    const interaction = {
+    let deniedMsg = '';
+    const mkInteraction = (userId: string) => ({
       guildId: 'g1',
       channelId: 'c1',
-      user: { id: 'u1' },
+      user: { id: userId },
       deferred: false,
       replied: false,
       deferReply: async () => {
         events.push('defer');
-        interaction.deferred = true;
       },
       deleteReply: async () => {},
-      followUp: async () => {},
+      followUp: async (p: { content?: string }) => {
+        deniedMsg = p.content ?? '';
+      },
       editReply: async (p: { embeds?: Array<{ toJSON(): { description?: string } }> }) => {
         events.push('editReply');
         editedDesc = p.embeds?.[0]?.toJSON().description ?? '';
       },
-    };
+    });
     const ctx = {
       matches: new Map([[m.channelId, m]]),
       store,
+      ownerIds: new Set(['owner1']),
       enqueue: async (_ch: string, fn: () => Promise<void>) => fn(),
       persistAndReschedule: async () => {
         events.push('persist');
       },
     };
-    await handleFillBotsCommand(ctx, interaction as never);
+
+    // Ordinary match host (without grant) cannot fill bots
+    await handleFillBotsCommand(ctx, mkInteraction('u1') as never);
+    expect(deniedMsg).toContain('Bot Owner');
+    expect(Object.keys(m.slots)).toHaveLength(1);
+
+    // Granted fillbots staff succeeds
+    await grantBotAccess('g1', 'duos', 'fillbots', 'owner1', store);
+    events.length = 0;
+    await handleFillBotsCommand(ctx, mkInteraction('duos') as never);
     expect(events).toEqual(['defer', 'persist', 'editReply']);
     expect(editedDesc).toContain('Added **5** practice bot(s)');
     expect(m.status).toBe('READY');

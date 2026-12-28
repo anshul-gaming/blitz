@@ -228,6 +228,11 @@ describe('Hierarchy & Scoped Manual Permission System', () => {
     expect(await hasBotPermission('g1', 'duos', 'blacklist', store, owners)).toBe(true);
     expect(await hasBotPermission('g1', 'duos', 'shop', store, owners)).toBe(false);
 
+    // Scoped Fillbots grant gives fillbots without granting moderation
+    await grantBotAccess('g1', 'lawless', 'fillbots', 'owner1', store);
+    expect(await hasBotPermission('g1', 'lawless', 'fillbots', store, owners)).toBe(true);
+    expect(await hasBotPermission('g1', 'lawless', 'moderation', store, owners)).toBe(false);
+
     const clearReq = fakeCmd({ cmd: 'botadmin', sub: 'clear', userId: 'owner1', strings: { confirm: 'CONFIRM' } });
     await handleBotAdminCommand(clearReq as never, store, owners);
     expect(asText(clearReq.getLastReply())).toContain('Cleared **7**');

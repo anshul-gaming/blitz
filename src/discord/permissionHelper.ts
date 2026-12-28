@@ -9,7 +9,8 @@ export type BotAccessKey =
   | 'shop'
   | 'images'
   | 'community'
-  | 'moderation';
+  | 'moderation'
+  | 'fillbots';
 
 export interface AccessPresetMeta {
   label: string;
@@ -24,7 +25,8 @@ export const PERMISSION_LABELS: Record<BotPermission, string> = {
   images: 'Images (/image)',
   blacklist: 'Blacklist (/econadmin blacklist)',
   community: 'Community (/profileadmin, /badgeadmin, /questadmin, /predictadmin, /voteadmin, /fantasy)',
-  moderation: 'Moderation (Limits, 5v5, Yeet, CH, Kick, Fillbots)',
+  moderation: 'Moderation (Limits, 5v5, Yeet, CH, Kick)',
+  fillbots: 'Fillbots (/botadmin fillbots)',
 };
 
 export const ACCESS_PRESETS: Record<BotAccessKey, AccessPresetMeta> = {
@@ -70,8 +72,13 @@ export const ACCESS_PRESETS: Record<BotAccessKey, AccessPresetMeta> = {
   },
   moderation: {
     label: 'Moderation (Limits/5v5/Yeet/CH/Kick/Fillbots)',
-    permissions: ['moderation'],
-    summary: 'Toggle earn limits & 5v5, force-manage lobbies',
+    permissions: ['moderation', 'fillbots'],
+    summary: 'Toggle earn limits & 5v5, force-manage lobbies & fillbots',
+  },
+  fillbots: {
+    label: 'Fillbots Only (/botadmin fillbots)',
+    permissions: ['fillbots'],
+    summary: 'Fill open lobby slots with practice bots',
   },
 };
 
@@ -138,6 +145,7 @@ export function resolveRoleTitle(perms: readonly BotPermission[]): string {
       blacklist: '🚫 Blacklist Manager',
       community: '🏅 Community Admin',
       moderation: '⚖️ Moderator',
+      fillbots: '🤖 Fillbots Staff',
     };
     return single[norm[0]!];
   }
@@ -154,6 +162,7 @@ export function formatPermissionTags(perms: readonly BotPermission[]): string {
     blacklist: 'Blacklist',
     community: 'Community',
     moderation: 'Moderation',
+    fillbots: 'Fillbots',
   };
   return normalizeBotPermissions(perms)
     .map((p) => `\`${short[p]}\``)
