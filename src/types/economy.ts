@@ -1,5 +1,3 @@
-export type CardTierId = 'BRONZE' | 'SILVER' | 'GOLD' | 'TOTW' | 'HERO' | 'ICON' | 'TOTY';
-
 export interface UserEconomy {
   guildId: string;
   userId: string;

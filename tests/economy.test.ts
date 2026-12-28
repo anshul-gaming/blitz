@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
 import { PostgresMatchStore, SqliteMatchStore } from '../src/storage/matchStore.js';
 import { MATCH_CASH_PAYOUTS_ENABLED, computeMatchRewards, getIstDateKey, getIstWeekKey, getUtcDateKey } from '../src/engine/matchRewards.js';
-import { BADGE_DEFS, BSC_EMOJI, normalizeShopItemKey, SHOP_CATALOG, computePlayerCardRatings, computeUnlockedMilestoneBadgeIds } from '../src/engine/shopCatalog.js';
+import { BADGE_DEFS, BSC_EMOJI, normalizeShopItemKey, SHOP_CATALOG, computeUnlockedMilestoneBadgeIds } from '../src/engine/shopCatalog.js';
 import { formatMinutesSeconds, pickRandomVenue } from '../src/engine/venueHelper.js';
 import { upgradeStockTenorGifs } from '../src/engine/defaultGifs.js';
 import { applyPostMatchEconomyAndRewards, resolvePersonalizedCelebrationGif } from '../src/discord/matchPostEffects.js';
@@ -12,7 +12,6 @@ import { grantBotAccess, hasBotPermission } from '../src/discord/permissionHelpe
 import { handleShopAdminCommand } from '../src/discord/shopAdminCommands.js';
 import { handleShopAutocomplete, handleShopAndInventoryCommand } from '../src/discord/shopCommands.js';
 import { renderBadgesVaultCard } from '../src/renderers/badgesCardCanvas.js';
-import { renderFutPlayerCard } from '../src/renderers/playerCardCanvas.js';
 import { createFullMatch } from './helpers.js';
 
 describe('Spectra Economy, Shop, Quests, Badges, Cards, Predictions & Fantasy', () => {
@@ -85,18 +84,9 @@ describe('Spectra Economy, Shop, Quests, Badges, Cards, Predictions & Fantasy', 
     });
     expect(done.length).toBe(5);
 
-    // Badges & PlayerCard PNG
+    // Badges Vault PNG
     await store.economy.addBadge('g1', 'u1', 'developer', 'u1');
     expect(await store.economy.getBadges('g1', 'u1')).toContain('developer');
-    const cardRatings = computePlayerCardRatings({
-      userId: 'u1', guildId: 'g1', username: 'Goku', matchesPlayed: 120, wins: 95, draws: 10, losses: 15,
-      goals: 310, assists: 120, shotsTaken: 450, successfulDribbles: 380, passesCompleted: 500,
-      possessionWon: 820, possessionLost: 200, saves: 40, interceptions: 190, tacklesWon: 140,
-      foulsCommitted: 12, foulsEarned: 45, impactPoints: 1080, mvps: 50,
-      penaltiesWon: 8, penaltiesLost: 1, penaltyGoals: 9, penaltySaves: 2,
-      tournamentMatches: 10, tournamentGoals: 12, tournamentAssists: 5, tournamentSaves: 1,
-    });
-    expect(['ICON', 'TOTY', 'HERO']).toContain(cardRatings.tier);
     expect(computeUnlockedMilestoneBadgeIds({
       userId: 'u1', guildId: 'g1', username: 'Goku', matchesPlayed: 100, wins: 50, draws: 0, losses: 0,
       goals: 600, assists: 100, shotsTaken: 0, successfulDribbles: 0, passesCompleted: 0,
@@ -105,11 +95,6 @@ describe('Spectra Economy, Shop, Quests, Badges, Cards, Predictions & Fantasy', 
       penaltiesWon: 0, penaltiesLost: 0, penaltyGoals: 0, penaltySaves: 0,
       tournamentMatches: 0, tournamentGoals: 0, tournamentAssists: 0, tournamentSaves: 0,
     })).toEqual(expect.arrayContaining(['goals_600', 'poss_800', 'veteran_100']));
-
-    const png = await renderFutPlayerCard({
-      username: 'Goku', avatarSrc: null, ratings: cardRatings, stats: null, badgeIds: ['owner', 'goals_600', 'poss_800'],
-    });
-    expect(png.subarray(1, 4).toString('ascii')).toBe('PNG');
 
     expect(BSC_EMOJI).toBe('<:bsc_coin:1586781491692830943>');
     expect(BADGE_DEFS.every((b) => b.emoji.startsWith('<:bs_'))).toBe(true);
@@ -167,17 +152,6 @@ describe('Spectra Economy, Shop, Quests, Badges, Cards, Predictions & Fantasy', 
     expect(vDup.ok).toBe(false);
     await store.economy.updateTopggSettings('g1', { unlocked: false });
     expect((await store.economy.getTopggSettings('g1')).unlocked).toBe(false);
-
-    // Small-sample rating fix: 1-match player cannot spike straight to 99 OVR
-    const rookie = computePlayerCardRatings({
-      userId: 'u9', guildId: 'g1', username: 'Rookie', matchesPlayed: 1, wins: 1, draws: 0, losses: 0,
-      goals: 2, assists: 1, shotsTaken: 3, successfulDribbles: 3, passesCompleted: 4,
-      possessionWon: 4, possessionLost: 0, saves: 0, interceptions: 2, tacklesWon: 2,
-      foulsCommitted: 0, foulsEarned: 0, impactPoints: 20, mvps: 1,
-      penaltiesWon: 0, penaltiesLost: 0, penaltyGoals: 0, penaltySaves: 0,
-      tournamentMatches: 0, tournamentGoals: 0, tournamentAssists: 0, tournamentSaves: 0,
-    });
-    expect(rookie.ovr).toBeLessThan(80);
 
     // Scoped Permissions, Blacklist, Earn Limit, 5v5 Gate, Balance Set, Reminders & Reset
     await store.addBotAdmin('g1', 'u3', 'u1');

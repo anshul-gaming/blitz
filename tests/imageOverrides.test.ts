@@ -49,7 +49,7 @@ function createFakeImageInteraction(params: {
 describe('Image List, Manual Overrides & Fallbacks', () => {
   it('registers /image with autocomplete slot options covering all local default files', async () => {
     expect(IMAGE_SLOT_CHOICES.length).toBe(BOT_IMAGE_SPECS.length);
-    expect(BOT_IMAGE_SPECS.length).toBe(34);
+    expect(BOT_IMAGE_SPECS.length).toBe(33);
     expect(BOT_IMAGE_SPECS.some((s) => s.key === ('kickoff_red' as never) || s.key === ('kickoff_blue' as never))).toBe(false);
     for (const c of IMAGE_SLOT_CHOICES) {
       expect(c.name.length).toBeLessThanOrEqual(100);
@@ -221,7 +221,6 @@ describe('Image List, Manual Overrides & Fallbacks', () => {
     expect(listJson.description).toContain('legacy_scoreboard_cover');
     expect(listJson.description).toContain('halftime_cover');
     expect(listJson.description).toContain('badges_cover');
-    expect(listJson.description).toContain('playercard_cover');
     expect(listJson.description).toContain('default_profile_banner');
     expect(listJson.description).toContain('forfeit');
 
