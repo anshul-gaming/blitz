@@ -1,3 +1,4 @@
+import { DEFAULT_GIVE_LIMIT_BSC, evaluateGiveTransfer } from './economyLogic.js';
 import { withPgTransaction } from './postgresQuestHelper.js';
 const econAdminCache = new Map();
 const blacklistCache = new Map();
@@ -63,18 +64,29 @@ export async function getGuildSettingsPg(pool, guildId) {
         fiveVFiveEnabled: Boolean(r?.five_v_five_enabled),
         earnLimitEnabled: Boolean(r?.earn_limit_enabled),
         dailyEarnCapBsc: Number(r?.daily_earn_cap_bfc ?? 25000),
+        giveLimitEnabled: r?.give_limit_enabled === undefined ? true : Boolean(r.give_limit_enabled),
+        giveLimitAmount: Number(r?.give_limit_amount ?? DEFAULT_GIVE_LIMIT_BSC),
     };
     guildSettingsCache.set(guildId, s);
     return s;
 }
 export async function updateGuildSettingsPg(pool, guildId, patch) {
     const next = { ...(await getGuildSettingsPg(pool, guildId)), ...patch, guildId };
-    await pool.query(`INSERT INTO guild_feature_settings (guild_id, five_v_five_enabled, earn_limit_enabled, daily_earn_cap_bfc)
-     VALUES ($1, $2, $3, $4)
+    await pool.query(`INSERT INTO guild_feature_settings (guild_id, five_v_five_enabled, earn_limit_enabled, daily_earn_cap_bfc, give_limit_enabled, give_limit_amount)
+     VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (guild_id) DO UPDATE SET
        five_v_five_enabled = EXCLUDED.five_v_five_enabled,
        earn_limit_enabled = EXCLUDED.earn_limit_enabled,
-       daily_earn_cap_bfc = EXCLUDED.daily_earn_cap_bfc`, [guildId, next.fiveVFiveEnabled ? 1 : 0, next.earnLimitEnabled ? 1 : 0, next.dailyEarnCapBsc]);
+       daily_earn_cap_bfc = EXCLUDED.daily_earn_cap_bfc,
+       give_limit_enabled = EXCLUDED.give_limit_enabled,
+       give_limit_amount = EXCLUDED.give_limit_amount`, [
+        guildId,
+        next.fiveVFiveEnabled ? 1 : 0,
+        next.earnLimitEnabled ? 1 : 0,
+        next.dailyEarnCapBsc,
+        next.giveLimitEnabled === false ? 0 : 1,
+        next.giveLimitAmount ?? DEFAULT_GIVE_LIMIT_BSC,
+    ]);
     guildSettingsCache.set(guildId, next);
     return next;
 }
@@ -165,5 +177,29 @@ export async function claimRankRewardsPg(pool, guildId, userId, grants, now = Da
         }
         const bal = await client.query('SELECT cash FROM user_economy WHERE guild_id = $1 AND user_id = $2', [guildId, userId]);
         return { claimed, totalBsc, cash: Number(bal.rows[0]?.cash ?? 5000) };
+    });
+}
+export async function transferCashPg(pool, guildId, fromId, toId, amount, now = Date.now()) {
+    if (fromId === toId)
+        return { ok: false, error: 'You cannot give BSC to yourself.' };
+    const gs = await getGuildSettingsPg(pool, guildId);
+    return withPgTransaction(pool, async (client) => {
+        for (const uid of [fromId, toId].sort()) {
+            await client.query('INSERT INTO user_economy (guild_id, user_id, stamina_updated_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [guildId, uid, now]);
+        }
+        const sel = await client.query('SELECT user_id, cash, last_give_at FROM user_economy WHERE guild_id = $1 AND user_id = ANY($2::text[]) ORDER BY user_id ASC FOR UPDATE', [guildId, [fromId, toId]]);
+        const sRow = sel.rows.find((r) => r.user_id === fromId);
+        const rRow = sel.rows.find((r) => r.user_id === toId);
+        const senderCash = Number(sRow?.cash ?? 5000);
+        const recipCash = Number(rRow?.cash ?? 5000);
+        const ev = evaluateGiveTransfer({
+            senderCash, lastGiveAt: Number(sRow?.last_give_at ?? 0), amount,
+            giveLimitEnabled: gs.giveLimitEnabled !== false, giveLimitAmount: gs.giveLimitAmount ?? DEFAULT_GIVE_LIMIT_BSC, now,
+        });
+        if (!ev.ok)
+            return ev;
+        await client.query('UPDATE user_economy SET cash = cash - $1, last_give_at = $2 WHERE guild_id = $3 AND user_id = $4', [ev.cleanAmount, now, guildId, fromId]);
+        await client.query('UPDATE user_economy SET cash = cash + $1 WHERE guild_id = $2 AND user_id = $3', [ev.cleanAmount, guildId, toId]);
+        return { ok: true, senderCash: senderCash - ev.cleanAmount, recipientCash: recipCash + ev.cleanAmount, nextAt: now + 600_000 };
     });
 }

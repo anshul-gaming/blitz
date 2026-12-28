@@ -1,7 +1,6 @@
 import { EmbedBuilder, MessageFlags } from 'discord.js';
-import { MATCH_CASH_PAYOUTS_ENABLED } from '../engine/matchRewards.js';
 import { BSC_EMOJI, TOKEN_EMOJI } from '../engine/shopCatalog.js';
-import { DAY_MS, MONTH_MS, VOTE_COOLDOWN_MS, WEEK_MS } from '../storage/economyLogic.js';
+import { DEFAULT_GIVE_LIMIT_BSC, DAY_MS, MONTH_MS, VOTE_COOLDOWN_MS, WEEK_MS } from '../storage/economyLogic.js';
 import { formatPermissionTags, grantBotAccess, hasAnyBotPermission, hasBotPermission, isBotOwner, resolveRoleTitle, revokeBotAccess, } from './permissionHelper.js';
 export async function hasEconAdminPower(guildId, userId, store, ownerIds) {
     return hasBotPermission(guildId, userId, 'coins', store, ownerIds);
@@ -11,7 +10,7 @@ export async function handleEconAdminCommand(interaction, store, ownerIds) {
     const sub = interaction.options.getSubcommand(true);
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const isOwner = isBotOwner(interaction.user.id, ownerIds);
-    const canViewEcon = await hasAnyBotPermission(guildId, interaction.user.id, ['coins', 'shop', 'blacklist', 'moderation'], store, ownerIds);
+    const canViewEcon = await hasAnyBotPermission(guildId, interaction.user.id, ['coins', 'shop', 'blacklist', 'moderation', 'limit'], store, ownerIds);
     if (sub === 'admin') {
         const action = interaction.options.getString('action', true);
         if (action === 'list') {
@@ -105,21 +104,24 @@ export async function handleEconAdminCommand(interaction, store, ownerIds) {
         }
         return;
     }
-    if (!(await hasBotPermission(guildId, interaction.user.id, 'moderation', store, ownerIds))) {
-        return void interaction.editReply('❌ Only the **Bot Owner** or **Moderators** can use earn limits or 5v5 gate commands.');
-    }
     if (sub === 'limit') {
+        if (!(await hasAnyBotPermission(guildId, interaction.user.id, ['limit', 'moderation'], store, ownerIds))) {
+            return void interaction.editReply('❌ Only the **Bot Owner**, **Limit Managers**, or **Moderators** can toggle `/econadmin limit`.');
+        }
         const enabled = interaction.options.getBoolean('enabled', true);
-        const cap = interaction.options.getInteger('daily_cap') ?? undefined;
+        const maxAmt = interaction.options.getInteger('max_amount') ?? undefined;
         const gs = await store.economy.updateGuildSettings(guildId, {
-            earnLimitEnabled: enabled,
-            ...(cap !== undefined ? { dailyEarnCapBsc: cap } : {}),
+            giveLimitEnabled: enabled,
+            ...(maxAmt !== undefined ? { giveLimitAmount: maxAmt } : {}),
         });
-        const lockNote = MATCH_CASH_PAYOUTS_ENABLED
-            ? ''
-            : '\n🔒 *Note: Per-match BSC cash payouts are currently locked in the codebase.*';
-        await interaction.editReply(`${gs.earnLimitEnabled ? '🟡 **Daily Match Earn Limit ON**' : '🟢 **Daily Match Earn Limit OFF**'} • Cap: **${gs.dailyEarnCapBsc.toLocaleString()}** ${BSC_EMOJI}/day${lockNote}`);
+        const cap = gs.giveLimitAmount ?? DEFAULT_GIVE_LIMIT_BSC;
+        await interaction.editReply(gs.giveLimitEnabled !== false
+            ? `🟡 **Give Limit ON** • Players can \`/give\` up to **${cap.toLocaleString()}** ${BSC_EMOJI} per transfer (**10m** cooldown).`
+            : `🟢 **Give Limit OFF** • Players can \`/give\` **any amount** to another player (**10m** cooldown still active).`);
         return;
+    }
+    if (!(await hasBotPermission(guildId, interaction.user.id, 'moderation', store, ownerIds))) {
+        return void interaction.editReply('❌ Only the **Bot Owner** or **Moderators** can toggle 5v5 mode.');
     }
     // fivevfive
     const enabled = interaction.options.getBoolean('enabled', true);

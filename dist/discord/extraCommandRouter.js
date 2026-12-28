@@ -13,7 +13,7 @@ import { handleRankCommand } from './rankCommands.js';
 import { handleTwoLegAutocomplete } from './twoLegCommands.js';
 export async function routeExtraSlashCommand(interaction, store, ownerIds) {
     const cmd = interaction.commandName;
-    if (cmd === 'bal' || cmd === 'cd' || cmd === 'daily' || cmd === 'weekly' || cmd === 'monthly') {
+    if (cmd === 'bal' || cmd === 'cd' || cmd === 'daily' || cmd === 'weekly' || cmd === 'monthly' || cmd === 'give') {
         await handleBalanceOrClaimCommand(interaction, store);
         return true;
     }

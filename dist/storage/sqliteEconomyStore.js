@@ -2,7 +2,7 @@ import { resolvePlayerQuestsForPeriod } from '../engine/matchRewards.js';
 import { evaluatePeriodClaim } from './economyLogic.js';
 import { SqliteCommunityStore } from './sqliteCommunityStore.js';
 import { claimTopggVoteRewardSqlite, getTopggSettingsSqlite, getTopggVoteSqlite, setTopggReminderSqlite, updateTopggSettingsSqlite } from './topggStore.js';
-import { addBlacklistSqlite, addEconomyAdminSqlite, applyCappedDailyMatchBscSqlite, claimDueRemindersSqlite, claimRankRewardsSqlite, getClaimedRankRewardsSqlite, getGuildSettingsSqlite, getReminderEnabledSqlite, getVisitedStadiumsSqlite, isBlacklistedSqlite, isEconomyAdminSqlite, listBlacklistSqlite, listEconomyAdminsSqlite, recordVisitedStadiumSqlite, removeBlacklistSqlite, removeEconomyAdminSqlite, resetGuildDataSqlite, scheduleReminderSqlite, setReminderEnabledSqlite, updateGuildSettingsSqlite, } from './governanceSqlite.js';
+import { addBlacklistSqlite, addEconomyAdminSqlite, applyCappedDailyMatchBscSqlite, claimDueRemindersSqlite, claimRankRewardsSqlite, getClaimedRankRewardsSqlite, getGuildSettingsSqlite, getReminderEnabledSqlite, getVisitedStadiumsSqlite, isBlacklistedSqlite, isEconomyAdminSqlite, listBlacklistSqlite, listEconomyAdminsSqlite, recordVisitedStadiumSqlite, removeBlacklistSqlite, removeEconomyAdminSqlite, resetGuildDataSqlite, scheduleReminderSqlite, setReminderEnabledSqlite, transferCashSqlite, updateGuildSettingsSqlite, } from './governanceSqlite.js';
 import { clearCustomShopItemsSqlite, deleteCustomShopItemSqlite, listCustomShopItemsSqlite, upsertCustomShopItemSqlite, } from './customShopStore.js';
 export class SqliteEconomyStore extends SqliteCommunityStore {
     sqliteDb;
@@ -20,6 +20,7 @@ export class SqliteEconomyStore extends SqliteCommunityStore {
             lastDailyAt: Number(r.last_daily_at ?? 0),
             lastWeeklyAt: Number(r.last_weekly_at ?? 0),
             lastMonthlyAt: Number(r.last_monthly_at ?? 0),
+            lastGiveAt: Number(r.last_give_at ?? 0),
             goalCelebUrl: r.goal_celeb_url ?? null,
             hattrickCelebUrl: r.hattrick_celeb_url ?? null,
             saveCelebUrl: r.save_celeb_url ?? null,
@@ -67,6 +68,9 @@ export class SqliteEconomyStore extends SqliteCommunityStore {
             row = this.sqliteDb.prepare('SELECT * FROM user_economy WHERE guild_id = ? AND user_id = ?').get(guildId, userId);
         }
         return this.mapEconRow(row, guildId, userId);
+    }
+    async transferCash(g, fromId, toId, amount, now = Date.now()) {
+        return transferCashSqlite(this.sqliteDb, g, fromId, toId, amount, now);
     }
     async addCash(guildId, userId, deltaCash, deltaTokens = 0) {
         await this.getEconomy(guildId, userId);

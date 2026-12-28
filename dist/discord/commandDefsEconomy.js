@@ -20,6 +20,11 @@ export const extraCommandBuilders = [
         .setDescription('View BSC cash & Prediction Tokens')
         .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(false)),
     new SlashCommandBuilder()
+        .setName('give')
+        .setDescription('Give BSC cash to another player (10m cooldown; 30k limit when ON)')
+        .addUserOption((o) => o.setName('player').setDescription('Recipient player').setRequired(true))
+        .addIntegerOption((o) => o.setName('amount').setDescription('Amount of BSC to send').setRequired(true).setMinValue(1)),
+    new SlashCommandBuilder()
         .setName('cd')
         .setDescription('Check cooldowns for /daily, /weekly & /monthly rewards')
         .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(false)),
@@ -151,9 +156,9 @@ export const extraCommandBuilders = [
         .addStringOption((o) => o.setName('action').setDescription('Action').setRequired(true).addChoices({ name: 'Add', value: 'add' }, { name: 'Remove', value: 'remove' }, { name: 'List', value: 'list' }))
         .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(false))
         .addStringOption((o) => o.setName('reason').setDescription('Reason').setRequired(false).setMaxLength(120)))
-        .addSubcommand((s) => s.setName('limit').setDescription('Toggle daily match BSC earning cap on or off')
-        .addBooleanOption((o) => o.setName('enabled').setDescription('Enable daily match cap?').setRequired(true))
-        .addIntegerOption((o) => o.setName('daily_cap').setDescription('Max BSC earned per UTC day (default 25000)').setRequired(false).setMinValue(1000)))
+        .addSubcommand((s) => s.setName('limit').setDescription('Toggle /give transfer limit ON (max 30k + 10m cd) or OFF (unlimited + 10m cd)')
+        .addBooleanOption((o) => o.setName('enabled').setDescription('Enable 30k /give transfer limit?').setRequired(true))
+        .addIntegerOption((o) => o.setName('max_amount').setDescription('Max BSC per /give when limit is ON (default 30000)').setRequired(false).setMinValue(1000)))
         .addSubcommand((s) => s.setName('fivevfive').setDescription('Enable or lock 5v5 mode in /create (preserves 5v5 code)')
         .addBooleanOption((o) => o.setName('enabled').setDescription('Allow /create size:5v5?').setRequired(true)))
         .addSubcommand((s) => s.setName('admin').setDescription('Manage Economy & Shop managers (Bot Owner only)')

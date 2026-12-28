@@ -1,3 +1,4 @@
+import { DEFAULT_GIVE_LIMIT_BSC, evaluateGiveTransfer, GIVE_COOLDOWN_MS } from './economyLogic.js';
 export function isEconomyAdminSqlite(db, guildId, userId) {
     return Boolean(db.prepare('SELECT 1 FROM economy_admins WHERE guild_id = ? AND user_id = ?').get(guildId, userId));
 }
@@ -36,15 +37,19 @@ export function getGuildSettingsSqlite(db, guildId) {
         fiveVFiveEnabled: Boolean(r?.five_v_five_enabled),
         earnLimitEnabled: Boolean(r?.earn_limit_enabled),
         dailyEarnCapBsc: Number(r?.daily_earn_cap_bfc ?? 25000),
+        giveLimitEnabled: r?.give_limit_enabled === undefined ? true : Boolean(r.give_limit_enabled),
+        giveLimitAmount: Number(r?.give_limit_amount ?? DEFAULT_GIVE_LIMIT_BSC),
     };
 }
 export function updateGuildSettingsSqlite(db, guildId, patch) {
     const next = { ...getGuildSettingsSqlite(db, guildId), ...patch, guildId };
-    db.prepare(`INSERT INTO guild_feature_settings (guild_id, five_v_five_enabled, earn_limit_enabled, daily_earn_cap_bfc) VALUES (?, ?, ?, ?)
+    db.prepare(`INSERT INTO guild_feature_settings (guild_id, five_v_five_enabled, earn_limit_enabled, daily_earn_cap_bfc, give_limit_enabled, give_limit_amount) VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT(guild_id) DO UPDATE SET
        five_v_five_enabled = excluded.five_v_five_enabled,
        earn_limit_enabled = excluded.earn_limit_enabled,
-       daily_earn_cap_bfc = excluded.daily_earn_cap_bfc`).run(guildId, next.fiveVFiveEnabled ? 1 : 0, next.earnLimitEnabled ? 1 : 0, next.dailyEarnCapBsc);
+       daily_earn_cap_bfc = excluded.daily_earn_cap_bfc,
+       give_limit_enabled = excluded.give_limit_enabled,
+       give_limit_amount = excluded.give_limit_amount`).run(guildId, next.fiveVFiveEnabled ? 1 : 0, next.earnLimitEnabled ? 1 : 0, next.dailyEarnCapBsc, next.giveLimitEnabled === false ? 0 : 1, next.giveLimitAmount ?? DEFAULT_GIVE_LIMIT_BSC);
     return next;
 }
 export function applyCappedDailyMatchBscSqlite(db, guildId, userId, dateKey, amount, dailyCap) {
@@ -148,6 +153,37 @@ export function claimRankRewardsSqlite(db, guildId, userId, grants, now = Date.n
         const bal = db.prepare('SELECT cash FROM user_economy WHERE guild_id = ? AND user_id = ?').get(guildId, userId);
         db.exec('COMMIT');
         return { claimed, totalBsc, cash: Number(bal?.cash ?? 5000) };
+    }
+    catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+    }
+}
+export function transferCashSqlite(db, guildId, fromId, toId, amount, now = Date.now()) {
+    if (fromId === toId)
+        return { ok: false, error: 'You cannot give BSC to yourself.' };
+    const gs = getGuildSettingsSqlite(db, guildId);
+    db.exec('BEGIN');
+    try {
+        const ins = db.prepare('INSERT OR IGNORE INTO user_economy (guild_id, user_id, stamina_updated_at) VALUES (?, ?, ?)');
+        ins.run(guildId, fromId, now);
+        ins.run(guildId, toId, now);
+        const sRow = db.prepare('SELECT cash, last_give_at FROM user_economy WHERE guild_id = ? AND user_id = ?').get(guildId, fromId);
+        const rRow = db.prepare('SELECT cash FROM user_economy WHERE guild_id = ? AND user_id = ?').get(guildId, toId);
+        const senderCash = Number(sRow.cash ?? 5000);
+        const recipCash = Number(rRow.cash ?? 5000);
+        const ev = evaluateGiveTransfer({
+            senderCash, lastGiveAt: Number(sRow.last_give_at ?? 0), amount,
+            giveLimitEnabled: gs.giveLimitEnabled !== false, giveLimitAmount: gs.giveLimitAmount ?? DEFAULT_GIVE_LIMIT_BSC, now,
+        });
+        if (!ev.ok) {
+            db.exec('COMMIT');
+            return ev;
+        }
+        db.prepare('UPDATE user_economy SET cash = cash - ?, last_give_at = ? WHERE guild_id = ? AND user_id = ?').run(ev.cleanAmount, now, guildId, fromId);
+        db.prepare('UPDATE user_economy SET cash = cash + ? WHERE guild_id = ? AND user_id = ?').run(ev.cleanAmount, guildId, toId);
+        db.exec('COMMIT');
+        return { ok: true, senderCash: senderCash - ev.cleanAmount, recipientCash: recipCash + ev.cleanAmount, nextAt: now + GIVE_COOLDOWN_MS };
     }
     catch (err) {
         db.exec('ROLLBACK');

@@ -12,6 +12,7 @@ export const ALL_BOT_PERMISSIONS = [
     'community',
     'moderation',
     'fillbots',
+    'limit',
 ];
 export function normalizeBotPermissions(raw) {
     let arr = [];

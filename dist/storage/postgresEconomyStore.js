@@ -2,7 +2,7 @@ import { evaluatePeriodClaim } from './economyLogic.js';
 import { PostgresCommunityStore } from './postgresCommunityStore.js';
 import { applyQuestIncrementsPg, clearDailyQuestOverridesPg, getOrInitDailyQuestsPg, getUserQuestsPg, setDailyQuestsPg, withPgTransaction, } from './postgresQuestHelper.js';
 import { claimTopggVoteRewardPg, getTopggSettingsPg, getTopggVotePg, setTopggReminderPg, updateTopggSettingsPg } from './topggStore.js';
-import { addBlacklistPg, addEconomyAdminPg, applyCappedDailyMatchBscPg, claimDueRemindersPg, claimRankRewardsPg, getClaimedRankRewardsPg, getGuildSettingsPg, getReminderEnabledPg, getVisitedStadiumsPg, isBlacklistedPg, isEconomyAdminPg, listBlacklistPg, listEconomyAdminsPg, recordVisitedStadiumPg, removeBlacklistPg, removeEconomyAdminPg, resetGuildDataPg, scheduleReminderPg, setReminderEnabledPg, updateGuildSettingsPg, } from './governancePg.js';
+import { addBlacklistPg, addEconomyAdminPg, applyCappedDailyMatchBscPg, claimDueRemindersPg, claimRankRewardsPg, getClaimedRankRewardsPg, getGuildSettingsPg, getReminderEnabledPg, getVisitedStadiumsPg, isBlacklistedPg, isEconomyAdminPg, listBlacklistPg, listEconomyAdminsPg, recordVisitedStadiumPg, removeBlacklistPg, removeEconomyAdminPg, resetGuildDataPg, scheduleReminderPg, setReminderEnabledPg, transferCashPg, updateGuildSettingsPg, } from './governancePg.js';
 import { clearCustomShopItemsPg, deleteCustomShopItemPg, listCustomShopItemsPg, upsertCustomShopItemPg, } from './customShopStore.js';
 export class PostgresEconomyStore extends PostgresCommunityStore {
     pgPool;
@@ -21,6 +21,7 @@ export class PostgresEconomyStore extends PostgresCommunityStore {
             lastDailyAt: Number(r.last_daily_at ?? 0),
             lastWeeklyAt: Number(r.last_weekly_at ?? 0),
             lastMonthlyAt: Number(r.last_monthly_at ?? 0),
+            lastGiveAt: Number(r.last_give_at ?? 0),
             goalCelebUrl: r.goal_celeb_url ?? null,
             hattrickCelebUrl: r.hattrick_celeb_url ?? null,
             saveCelebUrl: r.save_celeb_url ?? null,
@@ -57,6 +58,9 @@ export class PostgresEconomyStore extends PostgresCommunityStore {
       )
       SELECT * FROM ins UNION ALL SELECT * FROM user_economy WHERE guild_id = $1 AND user_id = $2 LIMIT 1`, [guildId, userId, now]);
         return this.mapEconRow(res.rows[0], guildId, userId);
+    }
+    transferCash(g, fromId, toId, amount, now = Date.now()) {
+        return transferCashPg(this.pgPool, g, fromId, toId, amount, now);
     }
     async addCash(guildId, userId, deltaCash, deltaTokens = 0) {
         const res = await this.pgPool.query(`INSERT INTO user_economy (guild_id, user_id, cash, tokens, stamina, stamina_updated_at)

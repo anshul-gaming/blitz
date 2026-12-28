@@ -8,6 +8,7 @@ export const PERMISSION_LABELS = {
     community: 'Community (/profileadmin, /badgeadmin, /questadmin, /predictadmin, /voteadmin, /fantasy)',
     moderation: 'Moderation (Limits, 5v5, Yeet, CH, Kick)',
     fillbots: 'Fillbots (/botadmin fillbots)',
+    limit: 'Give Limit Control (/econadmin limit)',
 };
 export const ACCESS_PRESETS = {
     econ_shop: {
@@ -52,13 +53,18 @@ export const ACCESS_PRESETS = {
     },
     moderation: {
         label: 'Moderation (Limits/5v5/Yeet/CH/Kick/Fillbots)',
-        permissions: ['moderation', 'fillbots'],
-        summary: 'Toggle earn limits & 5v5, force-manage lobbies & fillbots',
+        permissions: ['moderation', 'fillbots', 'limit'],
+        summary: 'Toggle 5v5/give limit, force-manage lobbies & fillbots',
     },
     fillbots: {
         label: 'Fillbots Only (/botadmin fillbots)',
         permissions: ['fillbots'],
         summary: 'Fill open lobby slots with practice bots',
+    },
+    limit: {
+        label: 'Give Limit Only (/econadmin limit)',
+        permissions: ['limit'],
+        summary: 'Toggle /give 30k transfer limit ON or OFF',
     },
 };
 export const BOT_ACCESS_CHOICES = Object.entries(ACCESS_PRESETS).map(([value, meta]) => ({ name: meta.label, value }));
@@ -107,6 +113,7 @@ export function resolveRoleTitle(perms) {
             community: '🏅 Community Admin',
             moderation: '⚖️ Moderator',
             fillbots: '🤖 Fillbots Staff',
+            limit: '🚦 Limit Manager',
         };
         return single[norm[0]];
     }
@@ -123,6 +130,7 @@ export function formatPermissionTags(perms) {
         community: 'Community',
         moderation: 'Moderation',
         fillbots: 'Fillbots',
+        limit: 'Limit',
     };
     return normalizeBotPermissions(perms)
         .map((p) => `\`${short[p]}\``)

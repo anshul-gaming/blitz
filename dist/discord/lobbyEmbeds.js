@@ -209,6 +209,6 @@ export function buildHelpEmbed() {
         .setDescription('**Match:** `/create` (Classic / Knockout • 3v3 / 5v5 • Casual / Tournament) `/join` `/leave` `/kick` `/lineup` `/livescore` `/formation` `/tl` `/ratings`\n' +
         '**Tactics:** `/swap` `/cc` `/ch` `/ctn` `/sub` `/toss` `/start` `/yeet` `/twoleg` `/design`\n' +
         '**Profile & Card:** `/profile` `/rank` `/stats` `/tprofile` `/badges` `/leaderboard`\n' +
-        '**Economy & Shop:** `/bal` `/cd` `/daily` `/weekly` `/monthly` `/vote` `/reminders` `/shop` `/buy` `/inv` `/celebration` `/quests`\n' +
+        '**Economy & Shop:** `/bal` `/give` `/cd` `/daily` `/weekly` `/monthly` `/vote` `/reminders` `/shop` `/buy` `/inv` `/celebration` `/quests`\n' +
         '**Community & Admin:** `/predict` `/fantasy` `/tournament` `/gif` `/image` `/shopadmin` `/econadmin` `/voteadmin` `/profileadmin` `/questadmin` `/badgeadmin` `/predictadmin` `/botadmin`');
 }

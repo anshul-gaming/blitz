@@ -1,6 +1,6 @@
 import { EmbedBuilder, MessageFlags } from 'discord.js';
 import { BSC_EMOJI, TOKEN_EMOJI } from '../engine/shopCatalog.js';
-import { DAY_MS, MONTH_MS, WEEK_MS, evaluatePeriodClaim, evaluateVoteClaim } from '../storage/economyLogic.js';
+import { DAY_MS, GIVE_COOLDOWN_MS, MONTH_MS, WEEK_MS, evaluatePeriodClaim, evaluateVoteClaim } from '../storage/economyLogic.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
 export { handleQuestsCommand } from './questCommands.js';
 function formatPeriodCooldown(econ, kind, now) {
@@ -33,6 +33,10 @@ export async function handleBalanceOrClaimCommand(interaction, store) {
                 voteLine = `> 🗳️ **Top.gg Vote** (\`/vote\`): ⏳ Ready <t:${vUnix}:R> (<t:${vUnix}:t>)`;
             }
         }
+        const giveNext = (econ.lastGiveAt ?? 0) > 0 ? econ.lastGiveAt + GIVE_COOLDOWN_MS : 0;
+        const giveLine = giveNext > now
+            ? `> 🤝 **Give** (\`/give\`): ⏳ Ready <t:${Math.floor(giveNext / 1000)}:R> (<t:${Math.floor(giveNext / 1000)}:t>)`
+            : '> 🤝 **Give** (`/give`): ✅ **Ready!** *(10m cooldown)*';
         const embed = new EmbedBuilder()
             .setColor(0x0ea5e9)
             .setTitle(`⏱️ ${safeName}'s Reward Cooldowns`)
@@ -41,11 +45,44 @@ export async function handleBalanceOrClaimCommand(interaction, store) {
             `> ☀️ **Daily** (\`/daily\`): ${formatPeriodCooldown(econ, 'daily', now)}`,
             `> 📅 **Weekly** (\`/weekly\`): ${formatPeriodCooldown(econ, 'weekly', now)}`,
             `> 🗓️ **Monthly** (\`/monthly\`): ${formatPeriodCooldown(econ, 'monthly', now)}`,
+            giveLine,
             voteLine,
             '',
             `🔥 **Daily Streak:** ${econ.dailyStreak} day(s)`,
         ].join('\n'));
         await interaction.reply({ embeds: [embed] });
+        return;
+    }
+    if (cmd === 'give') {
+        const target = interaction.options.getUser('player', true);
+        const amount = interaction.options.getInteger('amount', true);
+        if (target.bot || target.id === interaction.user.id) {
+            await interaction.reply({ content: '❌ Pick another human player to transfer BSC to.', flags: MessageFlags.Ephemeral });
+            return;
+        }
+        if (await store.economy.isBlacklisted(guildId, target.id)) {
+            await interaction.reply({ content: '🚫 Cannot transfer BSC to a blacklisted user.', flags: MessageFlags.Ephemeral });
+            return;
+        }
+        const now = Date.now();
+        const res = await store.economy.transferCash(guildId, interaction.user.id, target.id, amount, now);
+        if (!res.ok) {
+            const cdMsg = res.nextAt ? ` Next transfer available <t:${Math.floor(res.nextAt / 1000)}:R>.` : '';
+            await interaction.reply({ content: `❌ ${res.error}${cdMsg}`, flags: MessageFlags.Ephemeral });
+            return;
+        }
+        const nextUnix = Math.floor((res.nextAt ?? now + GIVE_COOLDOWN_MS) / 1000);
+        await interaction.reply({
+            embeds: [
+                new EmbedBuilder()
+                    .setColor(0x22c55e)
+                    .setTitle(`${BSC_EMOJI} Transfer Complete`)
+                    .setDescription(`<@${interaction.user.id}> gave **${amount.toLocaleString()}** ${BSC_EMOJI} to <@${target.id}>!\n\n` +
+                    `• **Your Balance:** **${res.senderCash.toLocaleString()}** ${BSC_EMOJI}\n` +
+                    `• **Recipient Balance:** **${res.recipientCash.toLocaleString()}** ${BSC_EMOJI}\n` +
+                    `• **Cooldown (10m):** Next \`/give\` ready <t:${nextUnix}:R>`),
+            ],
+        });
         return;
     }
     if (cmd === 'bal') {

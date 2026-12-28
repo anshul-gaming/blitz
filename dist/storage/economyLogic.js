@@ -3,6 +3,8 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 export const WEEK_MS = 7 * DAY_MS;
 export const MONTH_MS = 30 * DAY_MS;
 export const VOTE_COOLDOWN_MS = 12 * 60 * 60 * 1000;
+export const GIVE_COOLDOWN_MS = 10 * 60 * 1000;
+export const DEFAULT_GIVE_LIMIT_BSC = 30_000;
 export const DEFAULT_VOTE_REWARD_BSC = 2500;
 export function evaluatePeriodClaim(econ, kind, now) {
     if (kind === 'daily') {
@@ -42,4 +44,29 @@ export function evaluateVoteClaim(lastVoteAt, currentStreak, rewardBsc, weekendB
     const isWeekend = weekendBonus && isTopggWeekendUtc(now);
     const amount = isWeekend ? rewardBsc * 2 : rewardBsc;
     return { ok: true, amount, isWeekend, nextStreak };
+}
+export function evaluateGiveTransfer(params) {
+    const now = params.now ?? Date.now();
+    const cleanAmount = Math.trunc(params.amount);
+    if (!Number.isFinite(params.amount) || cleanAmount <= 0) {
+        return { ok: false, error: 'Transfer amount must be at least **1** BSC.' };
+    }
+    const cooldownEnd = params.lastGiveAt > 0 ? params.lastGiveAt + GIVE_COOLDOWN_MS : 0;
+    if (cooldownEnd > now) {
+        return { ok: false, error: 'Give cooldown active (10m between transfers).', nextAt: cooldownEnd };
+    }
+    if (params.giveLimitEnabled && cleanAmount > params.giveLimitAmount) {
+        return {
+            ok: false,
+            limitBsc: params.giveLimitAmount,
+            error: `Server Give Limit is **ON** — you can give at most **${params.giveLimitAmount.toLocaleString()}** BSC at once.`,
+        };
+    }
+    if (params.senderCash < cleanAmount) {
+        return {
+            ok: false,
+            error: `Insufficient balance! You only have **${params.senderCash.toLocaleString()}** BSC.`,
+        };
+    }
+    return { ok: true, cleanAmount };
 }

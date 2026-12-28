@@ -124,6 +124,14 @@ export class SqliteMatchStore {
         if (!pCols.has('badge_limit'))
             this.db.exec('ALTER TABLE player_profiles ADD COLUMN badge_limit INTEGER NOT NULL DEFAULT 5');
         this.db.exec(ECONOMY_TABLES_DDL);
+        const ueCols = new Set(this.db.prepare('PRAGMA table_info(user_economy)').all().map((c) => c.name));
+        if (!ueCols.has('last_give_at'))
+            this.db.exec('ALTER TABLE user_economy ADD COLUMN last_give_at INTEGER NOT NULL DEFAULT 0');
+        const gsCols = new Set(this.db.prepare('PRAGMA table_info(guild_feature_settings)').all().map((c) => c.name));
+        if (!gsCols.has('give_limit_enabled'))
+            this.db.exec('ALTER TABLE guild_feature_settings ADD COLUMN give_limit_enabled INTEGER NOT NULL DEFAULT 1');
+        if (!gsCols.has('give_limit_amount'))
+            this.db.exec('ALTER TABLE guild_feature_settings ADD COLUMN give_limit_amount INTEGER NOT NULL DEFAULT 30000');
         this.db.exec(`
       CREATE INDEX IF NOT EXISTS idx_player_career_stats_guild ON player_career_stats (guild_id);
       CREATE INDEX IF NOT EXISTS idx_match_history_guild_fin ON match_history (guild_id, finished_at DESC);
