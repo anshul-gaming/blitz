@@ -56,8 +56,9 @@ export function selectTournamentSetup(
   match: MatchState,
   actorId: string,
   selection: { kind: 'casual' } | { kind: 'official'; tournamentName: string },
+  isOwner = false,
 ): EngineResult {
-  if (actorId !== match.hostId) {
+  if (actorId !== match.hostId && !isOwner) {
     return { ok: false, error: 'Only the match host can choose Casual Match or Tournament.', events: [] };
   }
   if (match.status !== 'LOBBY' && match.status !== 'READY') {

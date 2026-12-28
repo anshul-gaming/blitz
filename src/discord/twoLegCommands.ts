@@ -62,6 +62,7 @@ async function hasTwoLegModPower(
   store: IMatchStore,
   ownerIds?: Set<string>,
 ): Promise<boolean> {
+  if (ownerIds?.has(userId)) return true;
   if (perms?.has('Administrator') || perms?.has('ManageGuild') || perms?.has('ModerateMembers')) return true;
   return hasAnyBotPermission(guildId, userId, ['moderation', 'community'], store, ownerIds ?? new Set());
 }

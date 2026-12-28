@@ -5,6 +5,7 @@ import { handleBalanceOrClaimCommand, handleQuestsCommand } from './economyComma
 import { handleEconAdminCommand, handleRemindersCommand } from './econAdminCommands.js';
 import { handleFantasyCommand } from './fantasyCommands.js';
 import { handleGifAutocomplete } from './adminCommands.js';
+import { handleHallOfFameCommand } from './hallOfFameCommands.js';
 import { handleImageAutocomplete, handleImageCommand } from './imageCommands.js';
 import { handleProfileAutocomplete } from './profileCommands.js';
 import { handleShopAdminAutocomplete, handleShopAdminCommand } from './shopAdminCommands.js';
@@ -74,6 +75,10 @@ export async function routeExtraSlashCommand(
   }
   if (cmd === 'tournament') {
     await handleTournamentCommand(interaction, store, ownerIds);
+    return true;
+  }
+  if (cmd === 'halloffame') {
+    await handleHallOfFameCommand(interaction, store, ownerIds);
     return true;
   }
   return false;

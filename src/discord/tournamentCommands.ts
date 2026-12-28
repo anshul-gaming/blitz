@@ -160,7 +160,8 @@ export async function handleTournamentSetupComponent(
     return;
   }
 
-  const res = selectTournamentSetup(match, interaction.user.id, selection);
+  const isOwner = Boolean(ctx.ownerIds?.has(interaction.user.id));
+  const res = selectTournamentSetup(match, interaction.user.id, selection, isOwner);
   if (!res.ok) {
     await interaction.followUp({ content: `❌ ${res.error}`, flags: MessageFlags.Ephemeral });
     return;

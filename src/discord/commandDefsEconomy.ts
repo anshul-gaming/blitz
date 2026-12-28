@@ -1,4 +1,5 @@
 import { SlashCommandBuilder } from 'discord.js';
+import { hallOfFameCommandBuilder } from './hallOfFameCommands.js';
 import { lfmCommandBuilders } from './lfmCommands.js';
 import { questadminCommandBuilder, questsCommandBuilder } from './questCommands.js';
 import { shopadminCommandBuilder } from './shopAdminCommands.js';
@@ -262,5 +263,6 @@ export const extraCommandBuilders = [
     ),
 
   shopadminCommandBuilder,
+  hallOfFameCommandBuilder,
   ...lfmCommandBuilders,
 ];

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { getSlashCommandJson } from '../src/discord/commands.js';
 import { handleImageAutocomplete, handleImageCommand } from '../src/discord/imageCommands.js';
+import { DEFAULT_GIF_URLS } from '../src/engine/defaultGifs.js';
 import {
   BOT_IMAGE_SPECS,
   IMAGE_SLOT_CHOICES,
@@ -171,7 +172,8 @@ describe('Image List, Manual Overrides & Fallbacks', () => {
     expect(venueCustom?.embeds[0]?.toJSON().image?.url).toBe(customUrl);
 
     const forfeitDefault = await buildForfeitNoticePayload(store, 'g1', 'Cancelled');
-    expect(forfeitDefault.embeds).toHaveLength(0);
+    expect(forfeitDefault.embeds).toHaveLength(1);
+    expect(forfeitDefault.embeds[0]?.toJSON().image?.url).toBe(DEFAULT_GIF_URLS.yeet);
     expect(forfeitDefault.files).toHaveLength(0);
     expect(forfeitDefault.components).toEqual([]);
     await store.setImage('g1', 'forfeit', customUrl, 'u1');

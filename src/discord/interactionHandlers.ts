@@ -29,6 +29,7 @@ export interface ControllerContext {
   saveMatchState(match: MatchState): Promise<void>;
   scheduleTimersForMatch(match: MatchState): void;
   persistAndReschedule(match: MatchState): Promise<void>;
+  consumePreMatchSnapshots?(matchId: string): Map<string, import('./hallOfFameService.js').PreMatchPlayerSnapshot> | undefined;
   getSendableChannel(channelId: string): Promise<(TextBasedChannel & { send: Function }) | null>;
 }
 
@@ -78,12 +79,11 @@ export async function dispatchPostTransitionEffects(
     const gifUrl = await resolveGif(ctx, match.guildId, 'fulltime');
     const ftCover =
       (await getOptionalImage(ctx.store, match.guildId, 'fulltime_cover')) ??
-      (await getOptionalImage(ctx.store, match.guildId, 'legacy_scoreboard_cover')) ??
-      (await getOptionalImage(ctx.store, match.guildId, 'scoreboard_cover'));
+      (await getOptionalImage(ctx.store, match.guildId, 'legacy_scoreboard_cover') ?? (await getOptionalImage(ctx.store, match.guildId, 'scoreboard_cover')));
     await channel.send(attachGifToPayload(await buildFulltimeSummaryPayload(match, ftCover), gifUrl));
     const rawStats = buildFulltimeRawStatsText(match);
     if (rawStats) await channel.send({ content: rawStats }).catch(() => {});
-    await applyPostMatchEconomyAndRewards(ctx.store, channel, match);
+    await applyPostMatchEconomyAndRewards(ctx.store, channel, match, ctx.consumePreMatchSnapshots?.(match.id));
     return;
   }
 
@@ -181,13 +181,15 @@ export async function handleButtonInteraction(
       }
       const res = yeetMatch(match, interaction.user.id, isAdmin);
       if (!res.ok) return void interaction.followUp({ content: `❌ ${res.error}`, flags: MessageFlags.Ephemeral });
-      await interaction.editReply(await buildForfeitNoticePayload(ctx.store, match.guildId, '💥 Match cancelled.'));
+      await interaction.editReply({ content: '💥 Match yeeted.', embeds: [], components: [] });
       await ctx.persistAndReschedule(match);
-      return;
+      const notice = await buildForfeitNoticePayload(ctx.store, match.guildId, '💥 Match cancelled.');
+      const ch = await ctx.getSendableChannel(match.channelId);
+      return void (await (ch ? ch.send(notice) : interaction.followUp(notice)));
     }
 
     if (action === 'toss_centre' || action === 'toss_side') {
-      const res = chooseTossOption(match, interaction.user.id, action === 'toss_centre' ? 'CENTRE' : 'SIDE');
+      const res = chooseTossOption(match, interaction.user.id, action === 'toss_centre' ? 'CENTRE' : 'SIDE', Boolean(ctx.ownerIds?.has(interaction.user.id)));
       if (!res.ok) return void interaction.followUp({ content: `❌ ${res.error}`, flags: MessageFlags.Ephemeral });
       await interaction.editReply({ content: res.events.join('\n'), embeds: [], components: [] });
       return void (await ctx.persistAndReschedule(match));
@@ -204,7 +206,7 @@ export async function handleButtonInteraction(
       return finalizeComponentTransition(ctx, interaction, match, res);
     }
     if (action === 'halftime_resume') {
-      if (interaction.user.id !== match.hostId) return void interaction.followUp({ content: '❌ Host only.', flags: MessageFlags.Ephemeral });
+      if (interaction.user.id !== match.hostId && !ctx.ownerIds?.has(interaction.user.id)) return void interaction.followUp({ content: '❌ Host only.', flags: MessageFlags.Ephemeral });
       const res = resumeSecondHalf(match);
       return res.ok ? finalizeComponentTransition(ctx, interaction, match, res) : void interaction.followUp({ content: `❌ ${res.error}`, flags: MessageFlags.Ephemeral });
     }

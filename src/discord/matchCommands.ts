@@ -12,6 +12,7 @@ import {
   startMatch,
   type UserIdentity,
 } from '../engine/stateMachine.js';
+import { DEFAULT_GIF_URLS } from '../engine/defaultGifs.js';
 import type { TeamSize } from '../types/fiveVfive.js';
 import type { GameMode, MatchType } from '../types/match.js';
 import {
@@ -24,7 +25,7 @@ import {
   buildYeetConfirmPayload,
 } from './embeds.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
-import { attachGifToPayload } from './gifHelper.js';
+import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
 import { getOptionalImage, getScoreboardCoverUrl, resolveLobbyImageKey } from './imageHelper.js';
 import { dispatchPostTransitionEffects, type ControllerContext } from './interactionHandlers.js';
 import { hasMatchAdminPower, sendStartVenueAndKickoffGraphics } from './matchPostEffects.js';
@@ -199,7 +200,8 @@ export async function executeMatchCommand(
 
   if (cmd === 'formation') {
     const shape = interaction.options.getString('shape', true) as '2-1-2' | '2-2-1';
-    const res = setFormation5v5(existing, interaction.user.id, shape);
+    const isOwner = Boolean(ctx.ownerIds?.has(interaction.user.id));
+    const res = setFormation5v5(existing, interaction.user.id, shape, isOwner);
     if (!res.ok) return replyEphemeralError(interaction, `❌ ${res.error}`);
     await ctx.persistAndReschedule(existing);
     const lobbyImg = await getOptionalImage(ctx.store, guildId, resolveLobbyImageKey(existing.mode, existing.matchType));
@@ -235,7 +237,8 @@ export async function executeMatchCommand(
   }
 
   if (cmd === 'toss') {
-    const gifUrl = await ctx.store.getGif(guildId, 'toss');
+    const isOwner = Boolean(ctx.ownerIds?.has(interaction.user.id));
+    const gifUrl = (await resolveGifFromStore(ctx.store, guildId, 'toss')) ?? DEFAULT_GIF_URLS.toss;
     const unstuckBotPick = maybeAutoPickBotToss(existing);
     if (unstuckBotPick) {
       await ctx.persistAndReschedule(existing);
@@ -243,7 +246,7 @@ export async function executeMatchCommand(
       await replySuccess(interaction, attachGifToPayload({ content: `🤖 ${unstuckBotPick.events[0]}\n⚽ **${existing.teams[koTeam].name}** kicks off 1st Half — Host can run \`/start\`!` }, gifUrl));
       return;
     }
-    const res = performToss(existing, interaction.user.id);
+    const res = performToss(existing, interaction.user.id, Math.random, isOwner);
     if (!res.ok) {
       if (existing.tournamentKind === 'pending') {
         await replySuccess(interaction, await buildPendingTournamentPromptPayload(ctx.store, guildId, existing, 'before `/toss`'));
@@ -264,7 +267,8 @@ export async function executeMatchCommand(
   }
 
   if (cmd === 'start') {
-    const res = startMatch(existing, interaction.user.id);
+    const isOwner = Boolean(ctx.ownerIds?.has(interaction.user.id));
+    const res = startMatch(existing, interaction.user.id, Date.now(), isOwner);
     if (!res.ok) {
       if (existing.tournamentKind === 'pending') {
         await replySuccess(interaction, await buildPendingTournamentPromptPayload(ctx.store, guildId, existing, 'before `/start`'));

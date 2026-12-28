@@ -111,6 +111,7 @@ export async function handleTeamMatchCommand(
   }
 
   if (cmd === 'swap' || cmd === 'cc' || cmd === 'ctn') {
+    const isOwner = Boolean(ctx.ownerIds?.has(interaction.user.id));
     const res =
       cmd === 'swap'
         ? swapPlayers(
@@ -118,6 +119,7 @@ export async function handleTeamMatchCommand(
             interaction.user.id,
             interaction.options.getInteger('player1', true) as SlotNumber,
             interaction.options.getInteger('player2', true) as SlotNumber,
+            isOwner,
           )
         : cmd === 'cc'
           ? changeCaptain(
@@ -125,12 +127,14 @@ export async function handleTeamMatchCommand(
               interaction.user.id,
               interaction.options.getInteger('team', true) as TeamId,
               interaction.options.getString('pos', true) as Position,
+              isOwner,
             )
           : changeTeamName(
               existing,
               interaction.user.id,
               interaction.options.getInteger('team', true) as TeamId,
               interaction.options.getString('name', true),
+              isOwner,
             );
     if (!res.ok) {
       await helpers.replyEphemeralError(interaction, `❌ ${res.error}`);
@@ -155,12 +159,17 @@ export async function handleTeamMatchCommand(
     }
     const member = interaction.guild ? await interaction.guild.members.fetch(targetUser.id).catch(() => null) : null;
     const slotOpt = interaction.options.getInteger('slot') as SlotNumber | null;
+    const teamOpt = interaction.options.getInteger('team') as TeamId | null;
+    const isOwner = Boolean(ctx.ownerIds?.has(interaction.user.id));
     const res = requestSubstitution(
       existing,
       interaction.user.id,
       interaction.options.getString('pos', true) as Position,
       helpers.toUserIdentity(member?.user ? { ...member.user, displayName: member.displayName } : targetUser),
       slotOpt ?? undefined,
+      Date.now(),
+      isOwner,
+      teamOpt ?? undefined,
     );
     if (!res.ok) {
       await helpers.replyEphemeralError(interaction, `❌ ${res.error}`);

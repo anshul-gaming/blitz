@@ -250,6 +250,6 @@ export function buildHelpEmbed(): EmbedBuilder {
         '**Tactics:** `/swap` `/cc` `/ch` `/ctn` `/sub` `/subconfirm` `/toss` `/start` `/yeet` `/twoleg` `/design`\n' +
         '**Profile & Card:** `/profile` `/rank` `/stats` `/tprofile` `/badges` `/leaderboard`\n' +
         '**Economy & Shop:** `/bal` `/give` `/cd` `/daily` `/weekly` `/monthly` `/vote` `/reminders` `/shop` `/buy` `/inv` `/celebration` `/quests`\n' +
-        '**Community & Admin:** `/predict` `/fantasy` `/tournament` `/lfmadmin` `/gif` `/image` `/shopadmin` `/econadmin` `/voteadmin` `/profileadmin` `/questadmin` `/badgeadmin` `/predictadmin` `/botadmin`',
+        '**Community & Admin:** `/predict` `/fantasy` `/tournament` `/halloffame` `/lfmadmin` `/gif` `/image` `/shopadmin` `/econadmin` `/voteadmin` `/profileadmin` `/questadmin` `/badgeadmin` `/predictadmin` `/botadmin`',
     );
 }
