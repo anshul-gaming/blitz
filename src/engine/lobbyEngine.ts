@@ -176,13 +176,13 @@ export function yeetMatch(match: MatchState, actorId: string, isServerAdmin: boo
   return { ok: true, events, phaseChanged: true };
 }
 
-export function performToss(match: MatchState, actorId: string, randomFn: () => number = Math.random): EngineResult {
+export function performToss(match: MatchState, actorId: string, randomFn: () => number = Math.random, isOwner = false): EngineResult {
   if (match.tournamentKind === 'pending') {
     return { ok: false, error: 'Host must choose **Casual Match** or a **Tournament** on the `/create` message first.', events: [] };
   }
   const req = getRequiredPlayerCount(match);
   if (match.status !== 'READY') return { ok: false, error: `Toss requires ${req} players pre-kickoff.`, events: [] };
-  if (actorId !== match.hostId && getActorCaptainTeam(match, actorId) === null) {
+  if (actorId !== match.hostId && getActorCaptainTeam(match, actorId) === null && !isOwner) {
     return { ok: false, error: 'Only host or a captain can run `/toss`.', events: [] };
   }
   if (match.toss.choice !== null) return { ok: false, error: 'Toss already completed.', events: [] };
@@ -195,13 +195,13 @@ export function performToss(match: MatchState, actorId: string, randomFn: () => 
   return { ok: true, events, gifEvent: 'toss' };
 }
 
-export function chooseTossOption(match: MatchState, actorId: string, choice: 'CENTRE' | 'SIDE'): EngineResult {
+export function chooseTossOption(match: MatchState, actorId: string, choice: 'CENTRE' | 'SIDE', isOwner = false): EngineResult {
   if (match.status !== 'READY' || !match.toss.winnerTeam || match.toss.choice !== null) {
     return { ok: false, error: 'Toss choice is not active.', events: [] };
   }
   const winnerTeam = match.toss.winnerTeam;
   const captain = getTeamCaptain(match, winnerTeam);
-  if (actorId !== captain.userId) return { ok: false, error: `Only **${captain.displayName}** can choose.`, events: [] };
+  if (actorId !== captain.userId && !isOwner) return { ok: false, error: `Only **${captain.displayName}** can choose.`, events: [] };
 
   match.toss.choice = choice;
   match.toss.firstHalfKickoffTeam = choice === 'CENTRE' ? winnerTeam : oppositeTeam(winnerTeam);
@@ -211,8 +211,8 @@ export function chooseTossOption(match: MatchState, actorId: string, choice: 'CE
   return { ok: true, events };
 }
 
-export function startMatch(match: MatchState, actorId: string, now = Date.now()): EngineResult {
-  if (actorId !== match.hostId) return { ok: false, error: 'Host only.', events: [] };
+export function startMatch(match: MatchState, actorId: string, now = Date.now(), isOwner = false): EngineResult {
+  if (actorId !== match.hostId && !isOwner) return { ok: false, error: 'Host only.', events: [] };
   if (match.tournamentKind === 'pending') {
     return { ok: false, error: 'Host must choose **Casual Match** or a **Tournament** on the `/create` message first.', events: [] };
   }

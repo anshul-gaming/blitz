@@ -34,8 +34,16 @@ export async function handleBadgesCommand(
       getOptionalImage(store, guildId, 'badges_cover'),
     ]);
     const unlocked = new Set([...assigned, ...computeUnlockedMilestoneBadgeIds(stats)]);
-    const earnedLines = BADGE_DEFS.filter((b) => unlocked.has(b.id)).map((b) => `${b.emoji} **${b.label}**`);
-    const allLines = BADGE_DEFS.map((b) => `${b.emoji} **${b.label}**${unlocked.has(b.id) ? ' ✅' : ''}`).join('\n');
+    const unlockedSecrets = HIDDEN_BADGE_DEFS.filter((b) => unlocked.has(b.id));
+    const earnedLines = [
+      ...BADGE_DEFS.filter((b) => unlocked.has(b.id)).map((b) => `${b.emoji} **${b.label}**`),
+      ...unlockedSecrets.map((b) => `${b.emoji} **${b.label}** *(Secret)*`),
+    ];
+    const publicLines = BADGE_DEFS.map((b) => `${b.emoji} **${b.label}**${unlocked.has(b.id) ? ' ✅' : ''}`);
+    const secretSection = unlockedSecrets.length > 0
+      ? `\n\n**🕵️ Unlocked Secret Badges (${unlockedSecrets.length})**\n${unlockedSecrets.map((b) => `${b.emoji} **${b.label}** ✅`).join('\n')}`
+      : '';
+    const allLines = `${publicLines.join('\n')}${secretSection}`;
     const safeName = resolveSafeDisplayName(target.displayName || target.globalName, target.username);
     const vaultPng = await renderBadgesVaultCard({ username: safeName, unlockedIds: unlocked, coverUrl: badgesCover });
     const file = new AttachmentBuilder(vaultPng, { name: `badges_${target.id}.png` });

@@ -92,10 +92,11 @@ export const commandBuilders = [
 
   new SlashCommandBuilder()
     .setName('sub')
-    .setDescription('Request a player substitution (Captain only; incoming player must /subconfirm)')
+    .setDescription('Request a player substitution (Captain or Owner; incoming player must /subconfirm)')
     .addStringOption((o) => o.setName('pos').setDescription('Position').setRequired(true).addChoices(...POS_CHOICES))
     .addUserOption((o) => o.setName('player').setDescription('Incoming player').setRequired(true))
-    .addIntegerOption((o) => o.setName('slot').setDescription('Exact 5v5 slot 1-10 (optional)').setRequired(false).addChoices(...SLOT_CHOICES)),
+    .addIntegerOption((o) => o.setName('slot').setDescription('Exact 5v5 slot 1-10 (optional)').setRequired(false).addChoices(...SLOT_CHOICES))
+    .addIntegerOption((o) => o.setName('team').setDescription('Target team override (Bot Owner / optional)').setRequired(false).addChoices(...TEAM_CHOICES)),
 
   new SlashCommandBuilder().setName('subconfirm').setDescription('Confirm a pending substitution request to enter the match'),
 

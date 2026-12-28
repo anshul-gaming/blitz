@@ -19,6 +19,7 @@ import { runBotAutoStep } from './botAutoPlay.js';
 import { handleDesignCommand } from './designCommands.js';
 import { buildHelpEmbed } from './embeds.js';
 import { routeAutocomplete, routeExtraSlashCommand } from './extraCommandRouter.js';
+import { capturePreMatchSnapshots, type PreMatchPlayerSnapshot } from './hallOfFameService.js';
 import { handleLeaderboardCommand, handleLeaderboardSelect } from './leaderboardCommands.js';
 import { handleLfmCommand } from './lfmCommands.js';
 import { handleRenameTeamModal } from './renameHandlers.js';
@@ -46,6 +47,7 @@ import { handleQuestTabButton } from './questCommands.js';
 export class MatchController implements ControllerContext {
   readonly matches = new Map<string, MatchState>();
   private readonly channelQueues = new Map<string, Promise<void>>();
+  private readonly preFinishSnapshots = new Map<string, Map<string, PreMatchPlayerSnapshot>>();
   private readonly timerMgr: MatchTimerManager;
   ownerIds = new Set<string>();
 
@@ -187,9 +189,20 @@ export class MatchController implements ControllerContext {
     if (res.ok) await this.finishTimerTransition(channelId, match, res, false);
   }
 
+  consumePreMatchSnapshots(matchId: string): Map<string, PreMatchPlayerSnapshot> | undefined {
+    const snap = this.preFinishSnapshots.get(matchId);
+    if (snap) this.preFinishSnapshots.delete(matchId);
+    return snap;
+  }
+
   async saveMatchState(match: MatchState): Promise<void> {
     this.timerMgr.clearTimer(match.channelId);
     if (match.status === 'FINISHED') {
+      const snaps = await capturePreMatchSnapshots(this.store, match).catch(() => new Map());
+      if (snaps.size > 0) {
+        if (this.preFinishSnapshots.size > 100) this.preFinishSnapshots.clear();
+        this.preFinishSnapshots.set(match.id, snaps);
+      }
       await this.store.recordCompletedMatch(match);
       this.matches.delete(match.channelId);
     } else if (match.status === 'YEETED') {

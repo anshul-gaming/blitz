@@ -20,7 +20,12 @@ export function getRequiredPlayerCount(match: MatchState): number {
   return is5v5Match(match) ? 10 : 6;
 }
 
-export function setFormation5v5(match: MatchState, actorId: string, formation: Formation5v5): EngineResult {
+export function setFormation5v5(
+  match: MatchState,
+  actorId: string,
+  formation: Formation5v5,
+  isOwner = false,
+): EngineResult {
   if (!is5v5Match(match)) {
     return { ok: false, error: 'Formations only apply in 5v5 matches (`2-1-2` or `2-2-1`).', events: [] };
   }
@@ -29,7 +34,7 @@ export function setFormation5v5(match: MatchState, actorId: string, formation: F
   }
 
   let targetTeam: TeamId | null = getActorCaptainTeam(match, actorId);
-  if (!targetTeam && actorId === match.hostId) {
+  if (!targetTeam && (actorId === match.hostId || isOwner)) {
     targetTeam = 1;
   }
   if (!targetTeam) {

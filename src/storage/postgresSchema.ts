@@ -179,6 +179,7 @@ const LEGACY_COLUMN_MIGRATIONS: ReadonlyArray<{ table: string; col: string; sql:
   { table: 'guild_feature_settings', col: 'give_limit_amount', sql: 'ALTER TABLE guild_feature_settings ADD COLUMN IF NOT EXISTS give_limit_amount INTEGER NOT NULL DEFAULT 30000' },
   { table: 'guild_feature_settings', col: 'lfm_role_id', sql: 'ALTER TABLE guild_feature_settings ADD COLUMN IF NOT EXISTS lfm_role_id TEXT' },
   { table: 'guild_feature_settings', col: 'last_lfm_at', sql: 'ALTER TABLE guild_feature_settings ADD COLUMN IF NOT EXISTS last_lfm_at BIGINT NOT NULL DEFAULT 0' },
+  { table: 'guild_feature_settings', col: 'hall_of_fame_channel_id', sql: 'ALTER TABLE guild_feature_settings ADD COLUMN IF NOT EXISTS hall_of_fame_channel_id TEXT' },
 ];
 
 async function applyMissingLegacyColumns(pool: Pool): Promise<void> {

@@ -127,6 +127,7 @@ export interface GuildFeatureSettings {
   giveLimitAmount?: number;
   lfmRoleId?: string | null;
   lastLfmAt?: number;
+  hallOfFameChannelId?: string | null;
 }
 
 export interface LfmTriggerResult {

@@ -1,4 +1,5 @@
 import { createCanvas } from '@napi-rs/canvas';
+import { HIDDEN_BADGE_DEFS } from '../engine/hiddenBadges.js';
 import { BADGE_DEFS } from '../engine/shopCatalog.js';
 import { drawCoverImage, drawRoundedRectPath, loadCachedImage, resolveSafeDisplayName, truncateCanvasText } from './avatarCache.js';
 
@@ -7,8 +8,13 @@ export async function renderBadgesVaultCard(params: {
   unlockedIds: Set<string>;
   coverUrl?: string | null;
 }): Promise<Buffer> {
+  const unlockedSecrets = HIDDEN_BADGE_DEFS.filter((b) => params.unlockedIds.has(b.id));
+  const visibleDefs = [
+    ...BADGE_DEFS.map((b) => ({ id: b.id, label: b.label, fallbackType: b.category.toUpperCase() })),
+    ...unlockedSecrets.map((b) => ({ id: b.id, label: b.label, fallbackType: 'SECRET' })),
+  ];
   const cols = 4;
-  const rows = Math.ceil(BADGE_DEFS.length / cols);
+  const rows = Math.ceil(visibleDefs.length / cols);
   const cellW = 196;
   const cellH = 122;
   const padX = 28;
@@ -46,15 +52,16 @@ export async function renderBadgesVaultCard(params: {
   const safeUser = resolveSafeDisplayName(params.username, params.username).toUpperCase();
   ctx.fillText(truncateCanvasText(ctx, `BLITZ BADGE VAULT  •  ${safeUser}`, W - 260), 30, 44);
 
-  const visibleUnlockedCount = BADGE_DEFS.filter((b) => params.unlockedIds.has(b.id)).length;
+  const publicUnlockedCount = BADGE_DEFS.filter((b) => params.unlockedIds.has(b.id)).length;
   ctx.textAlign = 'right';
   ctx.fillStyle = '#94a3b8';
   ctx.font = '800 15px sans-serif';
-  ctx.fillText(`${visibleUnlockedCount} / ${BADGE_DEFS.length} UNLOCKED`, W - 30, 44);
+  const secretSuffix = unlockedSecrets.length > 0 ? `  •  +${unlockedSecrets.length} SECRET` : '';
+  ctx.fillText(`${publicUnlockedCount} / ${BADGE_DEFS.length} UNLOCKED${secretSuffix}`, W - 30, 44);
 
-  const imgs = await Promise.all(BADGE_DEFS.map((b) => loadCachedImage(`badge://${b.id}.png`)));
+  const imgs = await Promise.all(visibleDefs.map((b) => loadCachedImage(`badge://${b.id}.png`)));
 
-  BADGE_DEFS.forEach((b, idx) => {
+  visibleDefs.forEach((b, idx) => {
     const col = idx % cols;
     const row = Math.floor(idx / cols);
     const x = padX + col * (cellW + gap);
@@ -83,7 +90,7 @@ export async function renderBadgesVaultCard(params: {
 
     ctx.font = '700 11px sans-serif';
     ctx.fillStyle = unlocked ? '#4ade80' : '#64748b';
-    ctx.fillText(unlocked ? 'UNLOCKED' : b.category.toUpperCase(), x + cellW / 2, y + 106);
+    ctx.fillText(unlocked ? (b.fallbackType === 'SECRET' ? 'SECRET UNLOCKED' : 'UNLOCKED') : b.fallbackType, x + cellW / 2, y + 106);
     ctx.restore();
   });
 

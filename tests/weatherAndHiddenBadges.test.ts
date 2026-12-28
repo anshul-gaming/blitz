@@ -142,6 +142,9 @@ describe('Dynamic Weather & Hidden Secret Badges', () => {
     m.stats.u1!.assists = 3;
     m.stats.u1!.passesCompleted = 6;
     m.stats.u1!.saves = 2;
+    m.stats.u2!.saves = 0;
+    m.stats.u2!.interceptions = 4;
+    m.stats.u2!.tacklesWon = 1;
 
     const unlocked = evaluateHiddenBadgeUnlocks({
       match: m,
@@ -151,8 +154,16 @@ describe('Dynamic Weather & Hidden Secret Badges', () => {
       visitedStadiums: partialVisited,
     });
     expect(new Set(unlocked)).toEqual(new Set(['world_tour', 'storm_chaser', 'hattrick_hero', 'brick_wall', 'ghost_playmaker', 'comeback_king']));
+    const outfielderUnlocked = evaluateHiddenBadgeUnlocks({
+      match: m,
+      userId: 'u2',
+      playerTeam: 1,
+      winnerTeam: 1,
+      visitedStadiums: [],
+    });
+    expect(outfielderUnlocked).not.toContain('brick_wall');
 
-    // Even if hidden badges are saved in user_badges, badgesVaultCard must only count/display public BADGE_DEFS
+    // Unlocked secret badges stay hidden until earned, and show in /badges & /profile once unlocked (rules stay hidden)
     for (const id of unlocked) await store.economy.addBadge('g1', 'u1', id, 'secret_system');
     const saved = await store.economy.getBadges('g1', 'u1');
     expect(saved.length).toBe(6);
@@ -160,7 +171,6 @@ describe('Dynamic Weather & Hidden Secret Badges', () => {
     const vaultBuf = await renderBadgesVaultCard({ username: 'OwnerSecretTest', unlockedIds: new Set(saved) });
     expect(vaultBuf.byteLength).toBeGreaterThan(5000);
 
-    // Hidden badges stay secret: excluded from player profile/computeBadges and visible only via Owner secret command
     const dummyRow = {
       userId: 'u1', guildId: 'g1', username: 'u1', matchesPlayed: 1, wins: 1, draws: 0, losses: 0,
       goals: 3, assists: 3, shotsTaken: 3, successfulDribbles: 1, passesCompleted: 6, possessionWon: 2,
@@ -169,9 +179,16 @@ describe('Dynamic Weather & Hidden Secret Badges', () => {
       tournamentMatches: 0, tournamentGoals: 0, tournamentAssists: 0, tournamentSaves: 0,
     };
     const profileBadges = computeBadges(dummyRow, saved);
-    expect(profileBadges).toEqual(['🌱 Debutant']);
+    expect(profileBadges.map((b) => b.replace(/^<[^>]+>\s*/, ''))).toEqual([
+      'World Tour',
+      'Storm Chaser',
+      'Hat-Trick Hero',
+      'Brick Wall',
+      'Phantom Conductor',
+      'Miracle Comeback',
+    ]);
 
-    // Canonical BADGE_DEFS priority order: Owner -> Co Owner -> Admin -> Beta Tester -> Season 1 Winner (no secrets)
+    // Canonical order: public BADGE_DEFS first, then unlocked secret badges
     const orderedBadges = computeBadges(dummyRow, [
       'admin',
       'beta_tester',
@@ -187,6 +204,8 @@ describe('Dynamic Weather & Hidden Secret Badges', () => {
       'Admin',
       'Beta Tester',
       'Season 1 Winner',
+      'Storm Chaser',
+      'Brick Wall',
     ]);
     await store.close();
   });

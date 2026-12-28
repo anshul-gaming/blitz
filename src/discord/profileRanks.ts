@@ -7,7 +7,8 @@ import {
   type RankTierDef,
   type SeasonRankId,
 } from '../engine/rankSystem.js';
-import { BADGE_DEFS, computeUnlockedMilestoneBadgeIds } from '../engine/shopCatalog.js';
+import { findAnyBadgeDef, getOrderedUnlockedBadgeIds } from '../engine/hiddenBadges.js';
+import { computeUnlockedMilestoneBadgeIds } from '../engine/shopCatalog.js';
 import type { CareerStatsRow } from '../storage/types.js';
 
 export type { SeasonRankId };
@@ -34,7 +35,10 @@ export { RANK_TIERS };
 
 export function computeBadges(stats: CareerStatsRow, extraBadgeIds: string[] = []): string[] {
   const unlockedSet = new Set([...extraBadgeIds, ...computeUnlockedMilestoneBadgeIds(stats)]);
-  const badges = BADGE_DEFS.filter((b) => unlockedSet.has(b.id)).map((b) => `${b.emoji} ${b.label}`);
+  const badges = getOrderedUnlockedBadgeIds(unlockedSet)
+    .map((id) => findAnyBadgeDef(id))
+    .filter((b): b is { id: string; label: string; emoji: string } => Boolean(b))
+    .map((b) => `${b.emoji} ${b.label}`);
 
   if (badges.length === 0) {
     return ['🌱 Debutant'];

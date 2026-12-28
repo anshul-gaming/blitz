@@ -15,6 +15,7 @@ import { resolveGifFromStore } from './gifHelper.js';
 import { getOptionalImage, getScoreboardCoverUrl, resolveLobbyImageKey, resolveStadiumImageKey } from './imageHelper.js';
 import { buildKickoffGraphicPayload, buildVenueMatchPayload } from './matchPreGameEmbeds.js';
 import { hasAnyBotPermission, hasBotPermission } from './permissionHelper.js';
+import { publishHallOfFameEvents, type PreMatchPlayerSnapshot } from './hallOfFameService.js';
 import { stripPeriodBannerLines } from './turnCommentary.js';
 
 export async function sendTurnOutcomeToChannel(
@@ -80,6 +81,7 @@ export async function hasMatchAdminPower(
   store: IMatchStore,
   ownerIds?: Set<string>,
 ): Promise<boolean> {
+  if (ownerIds?.has(userId)) return true;
   if (perms?.has('Administrator')) return true;
   return hasBotPermission(guildId, userId, 'moderation', store, ownerIds ?? new Set());
 }
@@ -208,6 +210,7 @@ export async function applyPostMatchEconomyAndRewards(
   store: IMatchStore,
   channel: TextBasedChannel & { send: Function },
   match: MatchState,
+  preSnapshots?: ReadonlyMap<string, PreMatchPlayerSnapshot>,
 ): Promise<void> {
   if (isCasualBotLobbyMatch(match)) {
     await channel
@@ -232,6 +235,7 @@ export async function applyPostMatchEconomyAndRewards(
   const winnerTeam = match.shootout?.winnerTeam ?? (match.teams[1].score > match.teams[2].score ? 1 : match.teams[2].score > match.teams[1].score ? 2 : null);
   const stadiumName = match.matchVenue?.stadium;
   const payoutSummary: string[] = [];
+  const secretUnlocksByUser = new Map<string, string[]>();
 
   for (const p of payouts) {
     if (p.userId.startsWith('bot_')) continue;
@@ -252,9 +256,13 @@ export async function applyPostMatchEconomyAndRewards(
     ]);
     if (playerTeam) {
       const hiddenEarned = evaluateHiddenBadgeUnlocks({ match, userId: p.userId, playerTeam, winnerTeam, visitedStadiums });
+      const beforeBadgeIds = preSnapshots?.get(p.userId)?.beforeBadgeIds ?? [];
+      const freshSecrets: string[] = [];
       for (const hbId of hiddenEarned) {
         await store.economy.addBadge(match.guildId, p.userId, hbId, 'secret_system').catch(() => {});
+        if (!beforeBadgeIds.includes(hbId)) freshSecrets.push(hbId);
       }
+      if (freshSecrets.length > 0) secretUnlocksByUser.set(p.userId, freshSecrets);
     }
     for (const q of dailyDone) {
       questDoneLines.push(`☀️ <@${p.userId}> completed Daily Quest **${q.title}** (+**${q.rewardBsc.toLocaleString()}** ${BSC_EMOJI})!`);
@@ -275,5 +283,10 @@ export async function applyPostMatchEconomyAndRewards(
       ...questDoneLines,
     ].filter(Boolean);
     await channel.send({ content: summaryParts.join('\n').slice(0, 1950) }).catch(() => {});
+  }
+
+  if (preSnapshots && preSnapshots.size > 0) {
+    const guild = 'guild' in channel ? channel.guild : null;
+    await publishHallOfFameEvents({ guild, store, match, snapshots: preSnapshots, secretUnlocksByUser }).catch(() => {});
   }
 }

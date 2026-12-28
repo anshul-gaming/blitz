@@ -66,6 +66,7 @@ export const DEFAULT_GIF_URLS: Record<GifEventKey, string> = {
   fulltime: 'https://media.tenor.com/U4np9ntz4-MAAAAC/final-whistle.gif',
   toss: 'https://media.tenor.com/kzcBEKPPy3MAAAAC/coin-toss.gif',
   sub: 'https://media.tenor.com/e9iPxHbgWjoAAAAC/substituicao-replacement.gif',
+  yeet: 'https://media.tenor.com/evi3bApSmpoAAAAC/red-card-referee.gif',
 };
 
 /** Populate unset GIF slots with curated defaults without overwriting custom entries. */

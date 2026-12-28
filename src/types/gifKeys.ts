@@ -61,7 +61,8 @@ export type GifEventKey =
   | 'halftime'
   | 'fulltime'
   | 'toss'
-  | 'sub';
+  | 'sub'
+  | 'yeet';
 
 export type BotImageKey =
   | 'classic_lobby'

@@ -138,7 +138,8 @@ export const ECONOMY_TABLES_DDL = `
     give_limit_enabled INTEGER NOT NULL DEFAULT 1,
     give_limit_amount INTEGER NOT NULL DEFAULT 30000,
     lfm_role_id TEXT,
-    last_lfm_at BIGINT NOT NULL DEFAULT 0
+    last_lfm_at BIGINT NOT NULL DEFAULT 0,
+    hall_of_fame_channel_id TEXT
   );
 
   CREATE TABLE IF NOT EXISTS user_daily_earn (
