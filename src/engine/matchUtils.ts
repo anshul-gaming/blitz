@@ -7,6 +7,7 @@ import {
   FIVE_V_FIVE_TOTAL_TURNS,
 } from './fiveVfiveTables.js';
 import { advanceExtraTimeHalftimeKickoff, handlePeriodCompletion } from './knockoutEngine.js';
+import { applyDynamicWeatherTick, getWeatherAdjustedShotOptions, isRainingMatch } from './weatherEngine.js';
 import type {
   DuelKind, DuelState, EngineResult, GifEventKey, MatchState,
   PlayerMatchStats, PlayerSlot, Position, ShotContextKind, SlotNumber, TeamId,
@@ -217,7 +218,7 @@ export function enterShooting(
     match.formations?.[defendingTeam] === '2-1-2' &&
     match.teams[defendingTeam].defReturningTurns === 0 &&
     context !== 'PENALTY';
-  const baseOpts = SHOT_CATALOG[context];
+  const baseOpts = getWeatherAdjustedShotOptions(context, SHOT_CATALOG[context], isRainingMatch(match));
   const options =
     isDualGk && !baseOpts.includes(FIVE_V_FIVE_DUAL_GK_SHOT_EXTRA) && baseOpts.length < 10
       ? [...baseOpts, FIVE_V_FIVE_DUAL_GK_SHOT_EXTRA]
@@ -264,6 +265,7 @@ export function finalizeTurnProgress(
   const { firstHalf, secondHalf } = getMatchAddedTime(match);
   if (match.turn === htTurn && !match.halfTimeTriggered) {
     match.halfTimeTriggered = true;
+    match.halftimeScore = [match.teams[1].score, match.teams[2].score];
     match.status = 'HALFTIME';
     match.subPhase = null;
     match.duel = null;
@@ -271,18 +273,17 @@ export function finalizeTurnProgress(
     pushEvent(match, events, `⏸️ **Half-Time (45+${firstHalf}')** • 2m break`);
     return { ok: true, events, gifEvent: gifEvent ?? 'halftime', triggeredHalftime: true, phaseChanged: true };
   }
-
   const ethTurn = match.teamSize === '5v5' ? FIVE_V_FIVE_ET_HALF_TURN : EXTRA_TIME_HALF_TURN;
   if (match.extraTime && match.turn === ethTurn) {
     return advanceExtraTimeHalftimeKickoff(match, events, kickoffAfterGoalTeam);
   }
-
   match.turn += 1;
   if (match.turn === htTurn - 1) {
     pushEvent(match, events, `⏱️ **+${firstHalf}' Added Time** (45+${firstHalf}')`);
   } else if (match.turn === ftTurn - 2) {
     pushEvent(match, events, `⏱️ **+${secondHalf}' Added Time** (90+${secondHalf}')`);
   }
+  applyDynamicWeatherTick(match, events);
 
   if (kickoffAfterGoalTeam !== null) {
     match.duel = null;

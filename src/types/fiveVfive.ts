@@ -13,6 +13,14 @@ export interface MatchVenueInfo {
   referee: string;
 }
 
+export interface MatchWeatherCycle {
+  initialWeather: string;
+  initialTempC: number;
+  rainStartTurn: number | null;
+  rainEndTurn: number | null;
+  rainOccurred?: boolean;
+}
+
 export interface FiveVFiveTeamState {
   formation: Formation5v5;
   lastActionSidePass: boolean;

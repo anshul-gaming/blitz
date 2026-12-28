@@ -80,13 +80,14 @@ export async function routeExtraSlashCommand(
 export async function routeAutocomplete(
   interaction: AutocompleteInteraction,
   store: IMatchStore,
+  ownerIds?: Set<string>,
 ): Promise<void> {
   try {
     if (interaction.commandName === 'gif') await handleGifAutocomplete(interaction);
     else if (interaction.commandName === 'image') await handleImageAutocomplete(interaction);
     else if (interaction.commandName === 'shopadmin') await handleShopAdminAutocomplete(interaction, store);
     else if (interaction.commandName === 'buy') await handleShopAutocomplete(interaction, store);
-    else if (interaction.commandName === 'badgeadmin') await handleBadgeAutocomplete(interaction);
+    else if (interaction.commandName === 'badgeadmin') await handleBadgeAutocomplete(interaction, ownerIds);
     else if (interaction.commandName === 'tournament') await handleTournamentAutocomplete(interaction, store);
     else await handleProfileAutocomplete(interaction, store);
   } catch (err) {

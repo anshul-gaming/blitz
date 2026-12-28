@@ -136,6 +136,12 @@ export const extraCommandBuilders = [
         .setDescription('Revoke a badge')
         .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
         .addStringOption((o) => o.setName('badge').setDescription('Badge ID').setRequired(true).setAutocomplete(true)),
+    )
+    .addSubcommand((s) =>
+      s
+        .setName('secrets')
+        .setDescription('View hidden badges, secret rules & player progress (Bot Owner only)')
+        .addUserOption((o) => o.setName('player').setDescription('Inspect player progress').setRequired(false)),
     ),
 
   new SlashCommandBuilder()

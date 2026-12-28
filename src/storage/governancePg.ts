@@ -134,6 +134,7 @@ export async function resetGuildDataPg(pool: Pool, guildId: string, scope: 'econ
     if (scope === 'stats' || scope === 'all') {
       await client.query('DELETE FROM player_career_stats WHERE guild_id = $1', [guildId]);
       await client.query('DELETE FROM match_history WHERE guild_id = $1', [guildId]);
+      await client.query('DELETE FROM user_stadiums WHERE guild_id = $1', [guildId]);
     }
   });
 }
@@ -175,4 +176,21 @@ export async function claimDueRemindersPg(pool: Pool, now = Date.now(), limit = 
     [now, limit],
   );
   return res.rows.map((r) => ({ guildId: r.guild_id, userId: r.user_id, kind: r.kind as ReminderKind }));
+}
+
+export async function recordVisitedStadiumPg(pool: Pool, guildId: string, userId: string, stadiumName: string): Promise<string[]> {
+  await pool.query(
+    `INSERT INTO user_stadiums (guild_id, user_id, stadium_name, matches_played, last_played_at) VALUES ($1, $2, $3, 1, $4)
+     ON CONFLICT (guild_id, user_id, stadium_name) DO UPDATE SET matches_played = user_stadiums.matches_played + 1, last_played_at = EXCLUDED.last_played_at`,
+    [guildId, userId, stadiumName, Date.now()],
+  );
+  return getVisitedStadiumsPg(pool, guildId, userId);
+}
+
+export async function getVisitedStadiumsPg(pool: Pool, guildId: string, userId: string): Promise<string[]> {
+  const res = await pool.query<{ stadium_name: string }>(
+    'SELECT stadium_name FROM user_stadiums WHERE guild_id = $1 AND user_id = $2 ORDER BY stadium_name ASC',
+    [guildId, userId],
+  );
+  return res.rows.map((r) => r.stadium_name);
 }

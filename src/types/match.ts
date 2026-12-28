@@ -1,5 +1,5 @@
 import type { BotImageKey, GifEventKey } from './gifKeys.js';
-import type { Formation5v5, MatchVenueInfo, Role5v5, TeamSize } from './fiveVfive.js';
+import type { Formation5v5, MatchVenueInfo, MatchWeatherCycle, Role5v5, TeamSize } from './fiveVfive.js';
 
 export type { BotImageKey, GifEventKey };
 export type TeamId = 1 | 2;
@@ -260,6 +260,8 @@ export interface MatchState {
   gkSavesUsed?: Record<string, number>;
   possessionTurns?: Record<TeamId, number>;
   matchVenue?: MatchVenueInfo;
+  weatherCycle?: MatchWeatherCycle;
+  halftimeScore?: [number, number];
   lobbyWarnedAt?: number;
   subbedOutUserIds: string[];
   stats: Record<string, PlayerMatchStats>;

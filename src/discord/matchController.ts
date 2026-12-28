@@ -272,6 +272,6 @@ export class MatchController implements ControllerContext {
     return handleSelectMenuInteraction(this, interaction);
   }
   handleAutocomplete(interaction: AutocompleteInteraction): Promise<void> {
-    return routeAutocomplete(interaction, this.store);
+    return routeAutocomplete(interaction, this.store, this.ownerIds);
   }
 }

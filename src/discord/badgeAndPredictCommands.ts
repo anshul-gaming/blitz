@@ -1,14 +1,19 @@
 import { AttachmentBuilder, EmbedBuilder, MessageFlags, type AutocompleteInteraction, type ChatInputCommandInteraction } from 'discord.js';
+import { HIDDEN_BADGE_DEFS, findHiddenBadgeDef } from '../engine/hiddenBadges.js';
 import { BADGE_DEFS, computeUnlockedMilestoneBadgeIds } from '../engine/shopCatalog.js';
+import { ALL_STADIUMS } from '../engine/venueHelper.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
 import { renderBadgesVaultCard } from '../renderers/badgesCardCanvas.js';
 import type { IMatchStore } from '../storage/types.js';
 import { getOptionalImage } from './imageHelper.js';
-import { hasBotPermission } from './permissionHelper.js';
+import { hasBotPermission, isBotOwner } from './permissionHelper.js';
 
-export async function handleBadgeAutocomplete(interaction: AutocompleteInteraction): Promise<void> {
+export async function handleBadgeAutocomplete(interaction: AutocompleteInteraction, ownerIds?: Set<string>): Promise<void> {
   const q = interaction.options.getFocused(true).value.trim().toLowerCase();
-  const choices = BADGE_DEFS.filter((b) => b.category === 'staff' && (b.id.includes(q) || b.label.toLowerCase().includes(q)))
+  const baseList = isBotOwner(interaction.user.id, ownerIds ?? new Set())
+    ? [...BADGE_DEFS.filter((b) => b.category === 'staff'), ...HIDDEN_BADGE_DEFS.map((b) => ({ id: b.id, label: `[Secret] ${b.label}` }))]
+    : BADGE_DEFS.filter((b) => b.category === 'staff');
+  const choices = baseList.filter((b) => b.id.includes(q) || b.label.toLowerCase().includes(q))
     .slice(0, 25)
     .map((b) => ({ name: b.label, value: b.id }));
   await interaction.respond(choices);
@@ -53,14 +58,42 @@ export async function handleBadgesCommand(
 
   // /badgeadmin
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const sub = interaction.options.getSubcommand(true);
+  if (sub === 'secrets') {
+    if (!isBotOwner(interaction.user.id, ownerIds)) {
+      await interaction.editReply('❌ Only the **Bot Owner** can view hidden secret badges.');
+      return;
+    }
+    const target = interaction.options.getUser('player');
+    const [earned, visited] = target
+      ? await Promise.all([store.economy.getBadges(guildId, target.id), store.economy.getVisitedStadiums(guildId, target.id)])
+      : [[], []];
+    const earnedSet = new Set(earned);
+    const lines = HIDDEN_BADGE_DEFS.map(
+      (b) => `${b.emoji} **${b.label}** (\`${b.id}\`)${target ? (earnedSet.has(b.id) ? ' ✅' : ' 🔒') : ''}\n   └ *${b.secretRule}*`,
+    );
+    const progressFooter = target
+      ? `\n\n🏟️ **${target.username}'s Stadiums Visited:** ${visited.length}/${ALL_STADIUMS.length}`
+      : '';
+    await interaction.editReply({
+      embeds: [
+        new EmbedBuilder()
+          .setColor(0xfacc15)
+          .setTitle('🕵️ Owner Secret Badges Vault (Hidden from `/badges`)')
+          .setDescription(`${lines.join('\n')}${progressFooter}`),
+      ],
+    });
+    return;
+  }
+
   if (!(await hasBotPermission(guildId, interaction.user.id, 'community', store, ownerIds))) {
     await interaction.editReply('❌ Only the **Bot Owner** or **Community Admins** can manage badges.');
     return;
   }
-  const sub = interaction.options.getSubcommand(true);
   const target = interaction.options.getUser('player', true);
   const badgeId = interaction.options.getString('badge', true).toLowerCase();
-  const def = BADGE_DEFS.find((b) => b.id === badgeId);
+  const hiddenDef = isBotOwner(interaction.user.id, ownerIds) ? findHiddenBadgeDef(badgeId) : undefined;
+  const def = BADGE_DEFS.find((b) => b.id === badgeId) ?? hiddenDef;
   if (!def) {
     await interaction.editReply(`❌ Unknown badge \`${badgeId}\`.`);
     return;
