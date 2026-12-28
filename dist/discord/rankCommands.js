@@ -74,7 +74,7 @@ export async function buildRankDisplayPayload(params) {
     ].join('\n'))
         .setImage(bannerImageUrl)
         .setFooter({
-        text: 'Blitz Soccer • Impact / 10 RP (Official Tournaments only for Champions)',
+        text: 'Blitz Football • Impact / 10 RP (Official Tournaments only for Champions)',
         iconURL: params.botIconUrl,
     });
     if (crestBuf)

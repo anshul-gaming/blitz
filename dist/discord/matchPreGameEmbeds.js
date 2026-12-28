@@ -51,7 +51,7 @@ export function buildMatchCreatedPayload(match, botIconUrl, lobbyImageUrl, tourn
     const twoLegLine = formatTwoLegBannerLine(match);
     const embed = new EmbedBuilder()
         .setColor(color)
-        .setAuthor({ name: 'Blitz Soccer', iconURL: botIconUrl || undefined })
+        .setAuthor({ name: 'Blitz Football', iconURL: botIconUrl || undefined })
         .setDescription([
         `### ${header}`,
         '────────────────────────────',
@@ -62,7 +62,7 @@ export function buildMatchCreatedPayload(match, botIconUrl, lobbyImageUrl, tourn
     ]
         .filter((line) => line !== null)
         .join('\n'))
-        .setFooter({ text: 'Blitz Soccer • Run /lineup to view slots' });
+        .setFooter({ text: 'Blitz Football • Run /lineup to view slots' });
     const files = attachLobbyModeImage(match, embed, lobbyImageUrl);
     const components = match.tournamentKind === 'pending' ? buildTournamentSetupRows(match.id, tournamentNames) : [];
     return { embeds: [embed], components, files };
@@ -74,7 +74,7 @@ export function buildVenueMatchPayload(match, stadiumImageUrl) {
     const isLegacy = match.design === 'legacy';
     const embed = new EmbedBuilder()
         .setColor(isLegacy ? 0x3498db : 0x0ea5e9)
-        .setTitle('Blitz Soccer Match')
+        .setTitle('Blitz Football Match')
         .setDescription([
         `**${match.teams[1].name}** vs **${match.teams[2].name}**`,
         match.tournamentName ? `🏆 **Tournament:** ${match.tournamentName}` : null,

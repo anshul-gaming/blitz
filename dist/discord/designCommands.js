@@ -14,7 +14,7 @@ export async function handleDesignCommand(interaction, store) {
         .setColor(profile.profileDesign === 'legacy' ? 0x5865f2 : 0x0ea5e9)
         .setTitle(profileOpt ? '✅ Profile Design Updated' : '🎨 Your Profile Design Setting')
         .setDescription('Choose between **Legacy (Classic — Default)** and **Modern (Neon Blitz)** for your `/profile` & `/stats` card.\n' +
-        'All `/create` match rooms now use one unified Blitz Soccer design.')
+        'All `/create` match rooms now use one unified Blitz Football design.')
         .addFields({ name: '🪪 Profile & Stats (`/profile`, `/stats`)', value: formatDesignLabel(profile.profileDesign), inline: true });
     await interaction.editReply({ embeds: [embed] });
 }

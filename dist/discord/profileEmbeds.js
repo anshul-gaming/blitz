@@ -5,7 +5,7 @@ import { calculateAverageRating } from '../engine/matchStats.js';
 import { BADGE_DEFS, computeUnlockedMilestoneBadgeIds } from '../engine/shopCatalog.js';
 import { renderModernProfileCard } from '../renderers/profileCardCanvas.js';
 import { computeBadges, computeSeasonRank, computeSeasonRankTier, computeTournamentRankTier } from './profileRanks.js';
-const DEFAULT_BIO = 'I love playing Blitz Soccer!';
+const DEFAULT_BIO = 'I love playing Blitz Football!';
 const PROFILE_ASSETS_DIR = path.resolve(process.cwd(), 'assets', 'profiles');
 const SHOP_ASSETS_DIR = path.resolve(process.cwd(), 'assets', 'shop');
 const DEFAULT_BANNER_DISK_PATH = path.resolve(process.cwd(), 'assets', 'match', 'profile_banner_default.png');
@@ -120,7 +120,7 @@ export function buildRichProfilePayload(params) {
         .setDescription(params.profile.bio || DEFAULT_BIO)
         .setThumbnail(avatarUrl)
         .addFields({ name: '**Classic Stats**', value: blocks.classicLines, inline: false }, { name: '**Penalty Stats**', value: blocks.penaltyLines, inline: false }, { name: '**Tournament Stats**', value: blocks.tournamentLines, inline: false }, { name: '**Season Rank**', value: computeSeasonRank(s), inline: false }, { name: '**Badges**', value: formatDisplayedBadges(s, params.badgeIds ?? [], badgeLimit, '\n'), inline: false })
-        .setFooter({ text: 'Blitz Soccer • Classic 3v3', iconURL: params.botIconUrl })
+        .setFooter({ text: 'Blitz Football • Classic 3v3', iconURL: params.botIconUrl })
         .setTimestamp();
     if (bannerUrl)
         embed.setImage(bannerUrl);
@@ -163,7 +163,7 @@ export async function buildProfileDisplayPayload(params) {
         inline: false,
     })
         .setImage('attachment://profile_card.webp')
-        .setFooter({ text: 'Blitz Soccer • Design: Modern (Neon Blitz)', iconURL: params.botIconUrl })
+        .setFooter({ text: 'Blitz Football • Design: Modern (Neon Blitz)', iconURL: params.botIconUrl })
         .setTimestamp();
     return { embeds: [embed], files };
 }
@@ -178,7 +178,7 @@ export function buildTournamentProfilePayload(params) {
         .setDescription(params.profile.bio || DEFAULT_BIO)
         .setThumbnail(avatarUrl)
         .addFields({ name: '⚽ Tournament Goals', value: `**${s.tournamentGoals}**`, inline: true }, { name: '🎯 Tournament Assists', value: `**${s.tournamentAssists}**`, inline: true }, { name: '🧤 Tournament Saves', value: `**${s.tournamentSaves}**`, inline: true }, { name: '🏟️ Matches Played', value: `**${s.tournamentMatches}**`, inline: true }, { name: '📊 G/A Contribution', value: `**${s.tournamentGoals + s.tournamentAssists}**`, inline: true })
-        .setFooter({ text: 'Blitz Soccer • Tournament Record', iconURL: params.botIconUrl })
+        .setFooter({ text: 'Blitz Football • Tournament Record', iconURL: params.botIconUrl })
         .setTimestamp();
     return { embeds: [embed], files };
 }

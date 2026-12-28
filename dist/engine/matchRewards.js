@@ -1,7 +1,7 @@
 import { getMatchWinnerTeam, getParticipatingPlayerStats } from './matchStats.js';
 import { DAILY_QUEST_POOL, QUEST_SLOTS_COUNT, WEEKLY_QUEST_POOL, pickPlayerRandomQuests, resolvePlayerQuestsForPeriod, } from './questCatalog.js';
 export { DAILY_QUEST_POOL, WEEKLY_QUEST_POOL, QUEST_SLOTS_COUNT, pickPlayerRandomQuests, resolvePlayerQuestsForPeriod };
-/** Code-level lock for per-match BSC cash payouts. Set to true when re-enabling match cash. */
+/** Code-level lock for per-match BFC cash payouts. Set to true when re-enabling match cash. */
 export const MATCH_CASH_PAYOUTS_ENABLED = false;
 export const IST_OFFSET_MS = 19_800_000;
 const DAY_MS = 86_400_000;

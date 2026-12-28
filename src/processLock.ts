@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const DEFAULT_LOCK_PATH = path.resolve(process.cwd(), '.blitz-soccer.lock');
+export const DEFAULT_LOCK_PATH = path.resolve(process.cwd(), '.blitz-football.lock');
 
 function isPidAlive(pid: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -19,7 +19,7 @@ export function acquireProcessLock(lockPath = DEFAULT_LOCK_PATH): void {
     const existingPid = Number.parseInt(raw, 10);
     if (existingPid !== process.pid && isPidAlive(existingPid)) {
       throw new Error(
-        `Another Blitz Soccer instance (PID ${existingPid}) is already running. Stop it before starting a new one so Discord interactions do not collide.`,
+        `Another Blitz Football instance (PID ${existingPid}) is already running. Stop it before starting a new one so Discord interactions do not collide.`,
       );
     }
   }

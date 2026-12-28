@@ -19,7 +19,7 @@ async function main() {
     const controller = new MatchController(client, store, config, logger);
     const reminderService = new ReminderService(client, store, logger);
     client.once(Events.ClientReady, async (readyClient) => {
-        logger.info({ bot: readyClient.user.tag, id: readyClient.user.id }, 'Blitz Soccer Bot online');
+        logger.info({ bot: readyClient.user.tag, id: readyClient.user.id }, 'Blitz Football Bot online');
         await readyClient.application.fetch().catch(() => null);
         controller.refreshOwnerIds();
         reminderService.start();
@@ -77,7 +77,7 @@ async function main() {
         logger.error({ err: reason }, 'Unhandled promise rejection');
     });
     const shutdown = async () => {
-        logger.info('Shutting down Blitz Soccer Bot...');
+        logger.info('Shutting down Blitz Football Bot...');
         reminderService.stop();
         controller.clearAllTimers();
         releaseProcessLock();

@@ -86,7 +86,7 @@ export function evaluateGiveTransfer(params: {
   const now = params.now ?? Date.now();
   const cleanAmount = Math.trunc(params.amount);
   if (!Number.isFinite(params.amount) || cleanAmount <= 0) {
-    return { ok: false, error: 'Transfer amount must be at least **1** BSC.' };
+    return { ok: false, error: 'Transfer amount must be at least **1** BFC.' };
   }
   const cooldownEnd = params.lastGiveAt > 0 ? params.lastGiveAt + GIVE_COOLDOWN_MS : 0;
   if (cooldownEnd > now) {
@@ -96,13 +96,13 @@ export function evaluateGiveTransfer(params: {
     return {
       ok: false,
       limitBsc: params.giveLimitAmount,
-      error: `Server Give Limit is **ON** — you can give at most **${params.giveLimitAmount.toLocaleString()}** BSC at once.`,
+      error: `Server Give Limit is **ON** — you can give at most **${params.giveLimitAmount.toLocaleString()}** BFC at once.`,
     };
   }
   if (params.senderCash < cleanAmount) {
     return {
       ok: false,
-      error: `Insufficient balance! You only have **${params.senderCash.toLocaleString()}** BSC.`,
+      error: `Insufficient balance! You only have **${params.senderCash.toLocaleString()}** BFC.`,
     };
   }
   return { ok: true, cleanAmount };

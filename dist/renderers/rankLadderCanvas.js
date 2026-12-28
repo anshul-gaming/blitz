@@ -108,7 +108,7 @@ function drawBotBrandLogo(ctx, cx, cy, r, iconImg) {
         ctx.font = '900 22px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('BS', cx, cy + 1);
+        ctx.fillText('BF', cx, cy + 1);
     }
     ctx.restore();
 }
@@ -138,7 +138,7 @@ export async function renderRankLadderCard(params) {
     spot2.addColorStop(1, 'rgba(56, 189, 248, 0)');
     ctx.fillStyle = spot2;
     ctx.fillRect(0, 0, W, H);
-    // Top-left branding: BLITZ [Logo] / SOCCER
+    // Top-left branding: BLITZ [Logo] / FOOTBALL
     const [botImg, crestImgs] = await Promise.all([
         loadCachedImage(params.botIconUrl ?? null),
         Promise.all(tiersAsc.map((t) => loadCachedImage(`rank://${t.id}.png`))),
@@ -150,7 +150,8 @@ export async function renderRankLadderCard(params) {
     ctx.fillText('BLITZ', 44, 52);
     drawBotBrandLogo(ctx, 202, 50, 21, botImg);
     ctx.fillStyle = '#e2e8f0';
-    ctx.fillText('SOCCER', 44, 98);
+    ctx.font = '900 38px sans-serif';
+    ctx.fillText('FOOTBALL', 44, 98);
     ctx.fillStyle = '#7dd3fc';
     ctx.font = '800 13px sans-serif';
     ctx.fillText(track === 'champions'

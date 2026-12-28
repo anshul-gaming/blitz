@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
 import { PostgresMatchStore, SqliteMatchStore } from '../src/storage/matchStore.js';
 import { MATCH_CASH_PAYOUTS_ENABLED, computeMatchRewards, getIstDateKey, getIstWeekKey, getUtcDateKey } from '../src/engine/matchRewards.js';
-import { BADGE_DEFS, BSC_EMOJI, normalizeShopItemKey, SHOP_CATALOG, computeUnlockedMilestoneBadgeIds } from '../src/engine/shopCatalog.js';
+import { BADGE_DEFS, BFC_EMOJI, normalizeShopItemKey, SHOP_CATALOG, computeUnlockedMilestoneBadgeIds } from '../src/engine/shopCatalog.js';
 import { formatMinutesSeconds, pickRandomVenue } from '../src/engine/venueHelper.js';
 import { upgradeStockTenorGifs } from '../src/engine/defaultGifs.js';
 import { applyPostMatchEconomyAndRewards, resolvePersonalizedCelebrationGif } from '../src/discord/matchPostEffects.js';
@@ -96,8 +96,8 @@ describe('Spectra Economy, Shop, Quests, Badges, Cards, Predictions & Fantasy', 
       tournamentMatches: 0, tournamentGoals: 0, tournamentAssists: 0, tournamentSaves: 0,
     })).toEqual(expect.arrayContaining(['goals_600', 'poss_800', 'veteran_100']));
 
-    expect(BSC_EMOJI).toBe('<:bsc_coin:1586781491692830943>');
-    expect(BADGE_DEFS.every((b) => b.emoji.startsWith('<:bs_'))).toBe(true);
+    expect(BFC_EMOJI).toBe('<:bfc_coin:1587195666386518410>');
+    expect(BADGE_DEFS.every((b) => b.emoji.startsWith('<:bf_'))).toBe(true);
     const vaultPng = await renderBadgesVaultCard({ username: 'Goku', unlockedIds: new Set(['owner', 'goals_600']) });
     expect(vaultPng.subarray(1, 4).toString('ascii')).toBe('PNG');
 

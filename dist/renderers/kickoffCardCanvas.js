@@ -96,7 +96,7 @@ function drawKickoffTopBrand(ctx, W, fullPlate, modeTitle) {
     ctx.fillStyle = '#0b1120';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    drawFittedText(ctx, 'BLITZ SOCCER', W / 2, 97, 380, [24, 21, 18], '900', true);
+    drawFittedText(ctx, 'BLITZ FOOTBALL', W / 2, 97, 380, [24, 21, 18], '900', true);
     if (fullPlate) {
         drawFittedText(ctx, modeTitle, W / 2, 141, 415, [42, 36, 30], '900', true);
     }

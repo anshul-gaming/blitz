@@ -34,7 +34,7 @@ export const ACCESS_PRESETS = {
     coins: {
         label: 'Coins Only (/econadmin balance)',
         permissions: ['coins'],
-        summary: 'Add, remove, or set player BSC cash & tokens',
+        summary: 'Add, remove, or set player BFC cash & tokens',
     },
     shop: {
         label: 'Shop Only (Avatars & Banners)',

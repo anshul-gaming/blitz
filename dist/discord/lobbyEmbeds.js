@@ -102,7 +102,7 @@ export function buildLobbyEmbed(match) {
         : `Lobby **${count}/${req}** • Host: <@${match.hostId}> • Use \`/join\` to enter`;
     return new EmbedBuilder()
         .setColor(0x0ea5e9)
-        .setTitle(`⚡ Blitz Soccer ${titleMode} (${count}/${req})`)
+        .setTitle(`⚡ Blitz Football ${titleMode} (${count}/${req})`)
         .setDescription(buildVerticalLineupDescription(match, sub));
 }
 export function buildLobbyPayload(match, banner, lobbyImageUrl) {
@@ -139,7 +139,7 @@ function assembleLivescorePayload(match, scoreboardBuf, banner) {
         .setColor(0x0ea5e9)
         .setDescription(buildVerticalLineupDescription(match, sub))
         .setImage('attachment://scoreboard.webp')
-        .setFooter({ text: 'Blitz Soccer • Scoreboard' });
+        .setFooter({ text: 'Blitz Football • Scoreboard' });
     const components = match.status === 'FINISHED' || match.status === 'YEETED' ? [] : [buildRenameTeamsRow(match)];
     return { embeds: [embed], files: [attachment], components };
 }
@@ -205,7 +205,7 @@ export function buildStatsEmbed(username, row) {
 export function buildHelpEmbed() {
     return new EmbedBuilder()
         .setColor(0x0ea5e9)
-        .setTitle('⚡ Blitz Soccer Commands')
+        .setTitle('⚡ Blitz Football Commands')
         .setDescription('**Match:** `/create` (Classic / Knockout • 3v3 / 5v5 • Casual / Tournament) `/join` `/leave` `/kick` `/lfm` `/lineup` `/livescore` `/formation` `/tl` `/ratings`\n' +
         '**Tactics:** `/swap` `/cc` `/ch` `/ctn` `/sub` `/subconfirm` `/toss` `/start` `/yeet` `/twoleg` `/design`\n' +
         '**Profile & Card:** `/profile` `/rank` `/stats` `/tprofile` `/badges` `/leaderboard`\n' +

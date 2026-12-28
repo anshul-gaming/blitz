@@ -110,7 +110,7 @@ export async function handleLfmCommand(
     lines.push(`⚽ **Match:** ${lobby.teamSize ?? '3v3'} ${lobby.mode} (${lobby.matchType}) • **Slots:** ${count}/${req} (**${Math.max(1, req - count)}** open)`);
     lines.push(`➡️ Run \`/join\` in <#${lobby.channelId}> to join!`);
   } else {
-    lines.push(`<@${interaction.user.id}> is looking for players to join a Blitz Soccer match in <#${interaction.channelId}>!`);
+    lines.push(`<@${interaction.user.id}> is looking for players to join a Blitz Football match in <#${interaction.channelId}>!`);
     lines.push('➡️ Run `/create` or `/join` to play!');
   }
   if (note) lines.push(`📝 **Note:** ${note}`);
@@ -119,7 +119,7 @@ export async function handleLfmCommand(
     .setColor(0x22c55e)
     .setTitle('📣 Looking For Members!')
     .setDescription(lines.join('\n'))
-    .setFooter({ text: 'Blitz Soccer • 5-minute cooldown between /lfm pings' });
+    .setFooter({ text: 'Blitz Football • 5-minute cooldown between /lfm pings' });
 
   await interaction.reply({
     content: `<@&${res.roleId}>`,

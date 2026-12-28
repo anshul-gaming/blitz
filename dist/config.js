@@ -14,7 +14,7 @@ const EnvSchema = z.object({
         .transform((v) => v === 'true'),
     TURN_TIMEOUT_SECONDS: z.coerce.number().int().min(10).max(300).default(60),
     HALFTIME_SECONDS: z.coerce.number().int().min(5).max(300).default(120),
-    DATABASE_PATH: z.string().default('./data/blitz-soccer.db'),
+    DATABASE_PATH: z.string().default('./data/blitz-football.db'),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
     TOPGG_ENABLED: z
         .enum(['true', 'false'])

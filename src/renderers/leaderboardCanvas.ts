@@ -66,7 +66,7 @@ export async function renderLeaderboardCard(params: {
   ctx.textAlign = 'left';
   ctx.fillStyle = accent;
   ctx.font = '800 15px sans-serif';
-  ctx.fillText(`BLITZ SOCCER  •  ${params.subtitle.toUpperCase()}`, 32, 38);
+  ctx.fillText(`BLITZ FOOTBALL  •  ${params.subtitle.toUpperCase()}`, 32, 38);
 
   ctx.fillStyle = '#ffffff';
   ctx.font = '900 34px sans-serif';

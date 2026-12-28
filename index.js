@@ -9,10 +9,10 @@ const entry = path.join(rootDir, 'dist', 'index.js');
 if (!fs.existsSync(entry)) {
   const tscBin = path.join(rootDir, 'node_modules', 'typescript', 'bin', 'tsc');
   if (fs.existsSync(tscBin)) {
-    console.log('[Blitz Soccer] dist/index.js missing — compiling TypeScript...');
+    console.log('[Blitz Football] dist/index.js missing — compiling TypeScript...');
     execFileSync(process.execPath, [tscBin], { cwd: rootDir, stdio: 'inherit' });
   } else {
-    console.error('[Blitz Soccer] dist/index.js not found. Ensure the wispbyte branch dist/ folder is intact or run `npm run build`.');
+    console.error('[Blitz Football] dist/index.js not found. Ensure the wispbyte branch dist/ folder is intact or run `npm run build`.');
     process.exit(1);
   }
 }

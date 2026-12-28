@@ -190,7 +190,7 @@ export async function claimRankRewardsPg(pool, guildId, userId, grants, now = Da
 }
 export async function transferCashPg(pool, guildId, fromId, toId, amount, now = Date.now()) {
     if (fromId === toId)
-        return { ok: false, error: 'You cannot give BSC to yourself.' };
+        return { ok: false, error: 'You cannot give BFC to yourself.' };
     const gs = await getGuildSettingsPg(pool, guildId);
     return withPgTransaction(pool, async (client) => {
         for (const uid of [fromId, toId].sort()) {

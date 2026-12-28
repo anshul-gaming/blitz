@@ -165,7 +165,7 @@ export function claimRankRewardsSqlite(db, guildId, userId, grants, now = Date.n
 }
 export function transferCashSqlite(db, guildId, fromId, toId, amount, now = Date.now()) {
     if (fromId === toId)
-        return { ok: false, error: 'You cannot give BSC to yourself.' };
+        return { ok: false, error: 'You cannot give BFC to yourself.' };
     const gs = getGuildSettingsSqlite(db, guildId);
     db.exec('BEGIN');
     try {

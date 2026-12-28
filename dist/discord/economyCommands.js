@@ -57,11 +57,11 @@ export async function handleBalanceOrClaimCommand(interaction, store) {
         const target = interaction.options.getUser('player', true);
         const amount = interaction.options.getInteger('amount', true);
         if (target.bot || target.id === interaction.user.id) {
-            await interaction.reply({ content: '❌ Pick another human player to transfer BSC to.', flags: MessageFlags.Ephemeral });
+            await interaction.reply({ content: '❌ Pick another human player to transfer BFC to.', flags: MessageFlags.Ephemeral });
             return;
         }
         if (await store.economy.isBlacklisted(guildId, target.id)) {
-            await interaction.reply({ content: '🚫 Cannot transfer BSC to a blacklisted user.', flags: MessageFlags.Ephemeral });
+            await interaction.reply({ content: '🚫 Cannot transfer BFC to a blacklisted user.', flags: MessageFlags.Ephemeral });
             return;
         }
         const now = Date.now();

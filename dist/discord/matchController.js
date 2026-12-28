@@ -193,7 +193,7 @@ export class MatchController {
         }
         if (!this.ownerIds.has(interaction.user.id)) {
             if (await this.store.economy.isBlacklisted(interaction.guildId, interaction.user.id)) {
-                await interaction.reply({ content: '🚫 You are blacklisted from Blitz Soccer in this server.', flags: MessageFlags.Ephemeral });
+                await interaction.reply({ content: '🚫 You are blacklisted from Blitz Football in this server.', flags: MessageFlags.Ephemeral });
                 return;
             }
         }

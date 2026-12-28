@@ -26,7 +26,7 @@ const PRESET_KIND_CHOICES = [{ name: 'Avatar', value: 'avatar' }, { name: 'Banne
 export const commandBuilders = [
   new SlashCommandBuilder()
     .setName('create')
-    .setDescription('Create a new Blitz Soccer match lobby in this channel (3v3 or 5v5)')
+    .setDescription('Create a new Blitz Football match lobby in this channel (3v3 or 5v5)')
     .addStringOption((o) =>
       o
         .setName('mode')
@@ -105,7 +105,7 @@ export const commandBuilders = [
 
   new SlashCommandBuilder()
     .setName('stats')
-    .setDescription('View full Blitz Soccer player profile & stats')
+    .setDescription('View full Blitz Football player profile & stats')
     .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(false)),
 
   new SlashCommandBuilder()
@@ -245,7 +245,7 @@ export const commandBuilders = [
         .addStringOption((o) => o.setName('event').setDescription('Interaction event').setRequired(false).setAutocomplete(true)),
     )
     .addSubcommand((sub) => sub.setName('list').setDescription('List configured GIFs'))
-    .addSubcommand((sub) => sub.setName('defaults').setDescription('Fill any unset interaction GIF slots with curated pro-soccer defaults')),
+    .addSubcommand((sub) => sub.setName('defaults').setDescription('Fill any unset interaction GIF slots with curated pro-football defaults')),
 
   botadminCommandBuilder,
   tournamentCommandBuilder,
@@ -265,7 +265,7 @@ export const commandBuilders = [
         ),
     ),
 
-  new SlashCommandBuilder().setName('help').setDescription('Show Blitz Soccer commands'),
+  new SlashCommandBuilder().setName('help').setDescription('Show Blitz Football commands'),
   ...extraCommandBuilders,
 ];
 

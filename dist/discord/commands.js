@@ -23,7 +23,7 @@ const PRESET_KIND_CHOICES = [{ name: 'Avatar', value: 'avatar' }, { name: 'Banne
 export const commandBuilders = [
     new SlashCommandBuilder()
         .setName('create')
-        .setDescription('Create a new Blitz Soccer match lobby in this channel (3v3 or 5v5)')
+        .setDescription('Create a new Blitz Football match lobby in this channel (3v3 or 5v5)')
         .addStringOption((o) => o
         .setName('mode')
         .setDescription('Match format')
@@ -79,7 +79,7 @@ export const commandBuilders = [
     new SlashCommandBuilder().setName('start').setDescription('Start the match (Host only)'),
     new SlashCommandBuilder()
         .setName('stats')
-        .setDescription('View full Blitz Soccer player profile & stats')
+        .setDescription('View full Blitz Football player profile & stats')
         .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(false)),
     new SlashCommandBuilder()
         .setName('tprofile')
@@ -165,7 +165,7 @@ export const commandBuilders = [
         .addStringOption((o) => o.setName('category').setDescription('Category filter (browse all event slots)').setRequired(false).addChoices(...GIF_CATEGORY_CHOICES))
         .addStringOption((o) => o.setName('event').setDescription('Interaction event').setRequired(false).setAutocomplete(true)))
         .addSubcommand((sub) => sub.setName('list').setDescription('List configured GIFs'))
-        .addSubcommand((sub) => sub.setName('defaults').setDescription('Fill any unset interaction GIF slots with curated pro-soccer defaults')),
+        .addSubcommand((sub) => sub.setName('defaults').setDescription('Fill any unset interaction GIF slots with curated pro-football defaults')),
     botadminCommandBuilder,
     tournamentCommandBuilder,
     twolegCommandBuilder,
@@ -177,7 +177,7 @@ export const commandBuilders = [
         .setDescription('Theme used for your /profile and /stats card')
         .setRequired(false)
         .addChoices({ name: 'Legacy — Classic Embed (Default)', value: 'legacy' }, { name: 'Modern — Neon Blitz Card', value: 'modern' })),
-    new SlashCommandBuilder().setName('help').setDescription('Show Blitz Soccer commands'),
+    new SlashCommandBuilder().setName('help').setDescription('Show Blitz Football commands'),
     ...extraCommandBuilders,
 ];
 export function getSlashCommandJson() {

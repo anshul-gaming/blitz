@@ -17,7 +17,7 @@ export const shopadminCommandBuilder = new SlashCommandBuilder()
     .setRequired(true)
     .addChoices({ name: 'Avatar', value: 'avatar' }, { name: 'Banner', value: 'banner' }))
     .addStringOption((o) => o.setName('name').setDescription('Display name shown in /shop').setRequired(true).setMaxLength(50))
-    .addIntegerOption((o) => o.setName('price').setDescription('Price in BSC (min 100)').setRequired(true).setMinValue(100).setMaxValue(10_000_000))
+    .addIntegerOption((o) => o.setName('price').setDescription('Price in BFC (min 100)').setRequired(true).setMinValue(100).setMaxValue(10_000_000))
     .addStringOption((o) => o.setName('url').setDescription('Direct image URL (PNG/JPG/WebP/GIF)').setRequired(false))
     .addAttachmentOption((o) => o.setName('file').setDescription('Upload an image file').setRequired(false))
     .addStringOption((o) => o.setName('key').setDescription('Optional custom item key (defaults to slug of name)').setRequired(false).setMaxLength(40))
@@ -54,7 +54,7 @@ export async function handleShopAdminAutocomplete(interaction, store) {
     const matches = items
         .filter((i) => i.key.includes(q) || i.name.toLowerCase().includes(q))
         .slice(0, 25)
-        .map((i) => ({ name: `${i.name} (${i.kind}) — ${i.priceBsc.toLocaleString()} BSC`.slice(0, 100), value: i.key }));
+        .map((i) => ({ name: `${i.name} (${i.kind}) — ${i.priceBsc.toLocaleString()} BFC`.slice(0, 100), value: i.key }));
     await interaction.respond(matches);
 }
 /** Handle `/shopadmin` add, remove, list, and clear subcommands. */

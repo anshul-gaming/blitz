@@ -102,7 +102,7 @@ export function buildTurnOutcomePayload(match, res, gifUrl) {
         .setColor(box.color)
         .setTitle(box.title)
         .setDescription(box.description)
-        .setFooter({ text: `Blitz Soccer • ${formatMatchTypeBadge(match)}` })
+        .setFooter({ text: `Blitz Football • ${formatMatchTypeBadge(match)}` })
         .setTimestamp();
     if (actorSlot) {
         embed.setAuthor({ name: actorSlot.displayName, iconURL: actorSlot.avatarUrl });

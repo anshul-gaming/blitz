@@ -1,10 +1,11 @@
-export const BSC_EMOJI = '<:bsc_coin:1586781491692830943>';
-export const TOKEN_EMOJI = '<:bs_token:1586412180306137252>';
-export const ATK_EMOJI = '<:bs_atk:1586679887534760018>';
-export const MID_EMOJI = '<:bs_mid:1586679892768989308>';
-export const DEF_EMOJI = '<:bs_def:1586679899165433951>';
-export const GOAL_EMOJI = '<:bs_goal:1586679909517099069>';
-export const ASSIST_EMOJI = '<:bs_assist:1586679914067923036>';
+export const BFC_EMOJI = '<:bfc_coin:1587195666386518410>';
+export const BSC_EMOJI = BFC_EMOJI;
+export const TOKEN_EMOJI = '<:bf_token:1586412180306137252>';
+export const ATK_EMOJI = '<:bf_atk:1586679887534760018>';
+export const MID_EMOJI = '<:bf_mid:1586679892768989308>';
+export const DEF_EMOJI = '<:bf_def:1586679899165433951>';
+export const GOAL_EMOJI = '<:bf_goal:1586679909517099069>';
+export const ASSIST_EMOJI = '<:bf_assist:1586679914067923036>';
 export const DAILY_REWARD_BSC = 1500;
 export const WEEKLY_REWARD_BSC = 7500;
 export const MONTHLY_REWARD_BSC = 25000;
@@ -40,24 +41,24 @@ export const SHOP_CATALOG = [
     },
 ];
 export const BADGE_DEFS = [
-    { id: 'owner', label: 'Owner', emoji: '<:bs_owner:1586412201806135398>', category: 'staff' },
-    { id: 'co_owner', label: 'Co Owner', emoji: '<:bs_co_owner:1586412186543194262>', category: 'staff' },
-    { id: 'developer', label: 'Developer', emoji: '<:bs_developer:1586412189198065755>', category: 'staff' },
-    { id: 'admin', label: 'Admin', emoji: '<:bs_admin:1586412150841417738>', category: 'staff' },
-    { id: 'beta_tester', label: 'Beta Tester', emoji: '<:bs_beta_tester:1586412169480634523>', category: 'staff' },
-    { id: 'blitz_artist', label: 'Blitz Artist', emoji: '<:bs_blitz_artist:1586412183497998396>', category: 'staff' },
-    { id: 's1_winner', label: 'Season 1 Winner', emoji: '<:bs_s1_winner:1586412225055162398>', category: 'staff' },
-    { id: 'goals_100', label: '100 Goals', emoji: '<:bs_goals_100:1586412191928811583>', category: 'milestone' },
-    { id: 'goals_300', label: '300 Goals', emoji: '<:bs_goals_300:1586412194998784173>', category: 'milestone' },
-    { id: 'goals_600', label: '600 Goals', emoji: '<:bs_goals_600:1586412197855109231>', category: 'milestone' },
-    { id: 'assists_100', label: '100 Assists', emoji: '<:bs_assists_100:1586412160060362772>', category: 'milestone' },
-    { id: 'assists_300', label: '300 Assists', emoji: '<:bs_assists_300:1586412163436646400>', category: 'milestone' },
-    { id: 'assists_600', label: '600 Assists', emoji: '<:bs_assists_600:1586412166461001739>', category: 'milestone' },
-    { id: 'poss_200', label: '200 Possession Won', emoji: '<:bs_poss_200:1586412204838756457>', category: 'milestone' },
-    { id: 'poss_500', label: '500 Possession Won', emoji: '<:bs_poss_500:1586412215521640449>', category: 'milestone' },
-    { id: 'poss_800', label: '800 Possession Won', emoji: '<:bs_poss_800:1586412222123606118>', category: 'milestone' },
-    { id: 'saves_300', label: '300 Saves', emoji: '<:bs_saves_300:1586412229413179392>', category: 'milestone' },
-    { id: 'veteran_100', label: '100 Matches', emoji: '<:bs_veteran_100:1586412238032347156>', category: 'milestone' },
+    { id: 'owner', label: 'Owner', emoji: '<:bf_owner:1586412201806135398>', category: 'staff' },
+    { id: 'co_owner', label: 'Co Owner', emoji: '<:bf_co_owner:1586412186543194262>', category: 'staff' },
+    { id: 'developer', label: 'Developer', emoji: '<:bf_developer:1586412189198065755>', category: 'staff' },
+    { id: 'admin', label: 'Admin', emoji: '<:bf_admin:1586412150841417738>', category: 'staff' },
+    { id: 'beta_tester', label: 'Beta Tester', emoji: '<:bf_beta_tester:1586412169480634523>', category: 'staff' },
+    { id: 'blitz_artist', label: 'Blitz Artist', emoji: '<:bf_blitz_artist:1586412183497998396>', category: 'staff' },
+    { id: 's1_winner', label: 'Season 1 Winner', emoji: '<:bf_s1_winner:1587195668966015179>', category: 'staff' },
+    { id: 'goals_100', label: '100 Goals', emoji: '<:bf_goals_100:1586412191928811583>', category: 'milestone' },
+    { id: 'goals_300', label: '300 Goals', emoji: '<:bf_goals_300:1586412194998784173>', category: 'milestone' },
+    { id: 'goals_600', label: '600 Goals', emoji: '<:bf_goals_600:1586412197855109231>', category: 'milestone' },
+    { id: 'assists_100', label: '100 Assists', emoji: '<:bf_assists_100:1586412160060362772>', category: 'milestone' },
+    { id: 'assists_300', label: '300 Assists', emoji: '<:bf_assists_300:1586412163436646400>', category: 'milestone' },
+    { id: 'assists_600', label: '600 Assists', emoji: '<:bf_assists_600:1586412166461001739>', category: 'milestone' },
+    { id: 'poss_200', label: '200 Possession Won', emoji: '<:bf_poss_200:1586412204838756457>', category: 'milestone' },
+    { id: 'poss_500', label: '500 Possession Won', emoji: '<:bf_poss_500:1586412215521640449>', category: 'milestone' },
+    { id: 'poss_800', label: '800 Possession Won', emoji: '<:bf_poss_800:1586412222123606118>', category: 'milestone' },
+    { id: 'saves_300', label: '300 Saves', emoji: '<:bf_saves_300:1586412229413179392>', category: 'milestone' },
+    { id: 'veteran_100', label: '100 Matches', emoji: '<:bf_veteran_100:1586412238032347156>', category: 'milestone' },
 ];
 export function computeUnlockedMilestoneBadgeIds(stats) {
     if (!stats)

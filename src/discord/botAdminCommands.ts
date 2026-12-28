@@ -101,7 +101,7 @@ export async function handleBotAdminCommand(
 
     const embed = new EmbedBuilder()
       .setColor(0xfacc15)
-      .setTitle('👑 Blitz Soccer Authority Hierarchy')
+      .setTitle('👑 Blitz Football Authority Hierarchy')
       .addFields(
         { name: 'Tier 1 — Bot Owner (Full Control)', value: ownersText },
         { name: 'Tier 2 — Delegated Permissions', value: staffText.slice(0, 1024) },

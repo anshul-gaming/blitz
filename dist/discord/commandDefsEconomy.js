@@ -18,23 +18,23 @@ export const extraCommandBuilders = [
         .addUserOption((o) => o.setName('player').setDescription('Filter by player').setRequired(false)),
     new SlashCommandBuilder()
         .setName('bal')
-        .setDescription('View BSC cash & Prediction Tokens')
+        .setDescription('View BFC cash & Prediction Tokens')
         .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(false)),
     new SlashCommandBuilder()
         .setName('give')
-        .setDescription('Give BSC cash to another player (10m cooldown; 30k limit when ON)')
+        .setDescription('Give BFC cash to another player (10m cooldown; 30k limit when ON)')
         .addUserOption((o) => o.setName('player').setDescription('Recipient player').setRequired(true))
-        .addIntegerOption((o) => o.setName('amount').setDescription('Amount of BSC to send').setRequired(true).setMinValue(1)),
+        .addIntegerOption((o) => o.setName('amount').setDescription('Amount of BFC to send').setRequired(true).setMinValue(1)),
     new SlashCommandBuilder()
         .setName('cd')
         .setDescription('Check cooldowns for /daily, /weekly & /monthly rewards')
         .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(false)),
-    new SlashCommandBuilder().setName('daily').setDescription('Claim your daily BSC Cash & streak bonus'),
-    new SlashCommandBuilder().setName('weekly').setDescription('Claim your weekly BSC Cash reward'),
-    new SlashCommandBuilder().setName('monthly').setDescription('Claim your monthly BSC Cash reward'),
+    new SlashCommandBuilder().setName('daily').setDescription('Claim your daily BFC Cash & streak bonus'),
+    new SlashCommandBuilder().setName('weekly').setDescription('Claim your weekly BFC Cash reward'),
+    new SlashCommandBuilder().setName('monthly').setDescription('Claim your monthly BFC Cash reward'),
     new SlashCommandBuilder()
         .setName('vote')
-        .setDescription('Vote for Blitz Soccer on Top.gg for 12h BSC rewards (Locked until verified)')
+        .setDescription('Vote for Blitz Football on Top.gg for 12h BFC rewards (Locked until verified)')
         .addStringOption((o) => o
         .setName('action')
         .setDescription('Action (defaults to Vote & Claim)')
@@ -46,15 +46,15 @@ export const extraCommandBuilders = [
         .addSubcommand((s) => s.setName('status').setDescription('Check Top.gg lock & configuration status'))
         .addSubcommand((s) => s
         .setName('unlock')
-        .setDescription('Unlock /vote once Blitz Soccer is verified on Top.gg')
-        .addIntegerOption((o) => o.setName('reward').setDescription('Base BSC reward per vote (default 2500)').setRequired(false).setMinValue(100))
+        .setDescription('Unlock /vote once Blitz Football is verified on Top.gg')
+        .addIntegerOption((o) => o.setName('reward').setDescription('Base BFC reward per vote (default 2500)').setRequired(false).setMinValue(100))
         .addBooleanOption((o) => o.setName('weekend_bonus').setDescription('Double rewards on Fri/Sat/Sun UTC (default true)').setRequired(false))
         .addStringOption((o) => o.setName('url').setDescription('Custom Top.gg vote URL').setRequired(false)))
         .addSubcommand((s) => s.setName('lock').setDescription('Lock /vote while waiting for Top.gg verification'))
         .addSubcommand((s) => s
         .setName('config')
         .setDescription('Configure Top.gg reward, weekend 2x bonus, or URL')
-        .addIntegerOption((o) => o.setName('reward').setDescription('Base BSC reward per vote').setRequired(false).setMinValue(100))
+        .addIntegerOption((o) => o.setName('reward').setDescription('Base BFC reward per vote').setRequired(false).setMinValue(100))
         .addBooleanOption((o) => o.setName('weekend_bonus').setDescription('Double rewards on weekends').setRequired(false))
         .addStringOption((o) => o.setName('url').setDescription('Custom Top.gg vote URL').setRequired(false)))
         .addSubcommand((s) => s
@@ -148,18 +148,18 @@ export const extraCommandBuilders = [
     new SlashCommandBuilder()
         .setName('econadmin')
         .setDescription('Economy & moderation controls (Owner / Coins, Blacklist & Mod Staff)')
-        .addSubcommand((s) => s.setName('balance').setDescription('Add, remove, or set user BSC Cash / Tokens')
+        .addSubcommand((s) => s.setName('balance').setDescription('Add, remove, or set user BFC Cash / Tokens')
         .addStringOption((o) => o.setName('action').setDescription('Action').setRequired(true).addChoices({ name: 'Add', value: 'add' }, { name: 'Remove', value: 'remove' }, { name: 'Set Exact', value: 'set' }))
         .addUserOption((o) => o.setName('player').setDescription('Target player').setRequired(true))
-        .addIntegerOption((o) => o.setName('cash').setDescription('BSC Cash').setRequired(false).setMinValue(0))
+        .addIntegerOption((o) => o.setName('cash').setDescription('BFC Cash').setRequired(false).setMinValue(0))
         .addIntegerOption((o) => o.setName('tokens').setDescription('Prediction Tokens').setRequired(false).setMinValue(0)))
-        .addSubcommand((s) => s.setName('blacklist').setDescription('Block or unblock a user from Blitz Soccer matches & economy')
+        .addSubcommand((s) => s.setName('blacklist').setDescription('Block or unblock a user from Blitz Football matches & economy')
         .addStringOption((o) => o.setName('action').setDescription('Action').setRequired(true).addChoices({ name: 'Add', value: 'add' }, { name: 'Remove', value: 'remove' }, { name: 'List', value: 'list' }))
         .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(false))
         .addStringOption((o) => o.setName('reason').setDescription('Reason').setRequired(false).setMaxLength(120)))
         .addSubcommand((s) => s.setName('limit').setDescription('Toggle /give transfer limit ON (max 30k + 10m cd) or OFF (unlimited + 10m cd)')
         .addBooleanOption((o) => o.setName('enabled').setDescription('Enable 30k /give transfer limit?').setRequired(true))
-        .addIntegerOption((o) => o.setName('max_amount').setDescription('Max BSC per /give when limit is ON (default 30000)').setRequired(false).setMinValue(1000)))
+        .addIntegerOption((o) => o.setName('max_amount').setDescription('Max BFC per /give when limit is ON (default 30000)').setRequired(false).setMinValue(1000)))
         .addSubcommand((s) => s.setName('fivevfive').setDescription('Enable or lock 5v5 mode in /create (preserves 5v5 code)')
         .addBooleanOption((o) => o.setName('enabled').setDescription('Allow /create size:5v5?').setRequired(true)))
         .addSubcommand((s) => s.setName('admin').setDescription('Manage Economy & Shop managers (Bot Owner only)')

@@ -49,7 +49,7 @@ const srcSummary = summarizeGroup('src (all)', srcFiles);
 const testSummary = summarizeGroup('tests (all)', testFiles);
 const allSummary = summarizeGroup('TOTAL (src + tests)', [...srcFiles, ...testFiles]);
 
-console.log('\nBlitz Soccer — TypeScript Codebase LOC Summary\n');
+console.log('\nBlitz Football — TypeScript Codebase LOC Summary\n');
 for (const r of [...rows, srcSummary, testSummary, allSummary]) {
   const sep = r.label === 'src (all)' || r.label === 'TOTAL (src + tests)' ? '------------------------------------------------------------------------\n' : '';
   process.stdout.write(

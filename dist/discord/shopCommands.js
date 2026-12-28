@@ -27,7 +27,7 @@ export async function handleShopAutocomplete(interaction, store) {
         : [];
     const catalog = [...SHOP_CATALOG, ...customItems];
     const baseChoices = catalog.map((item) => ({
-        name: `${item.name} (${item.kind}) — ${item.priceBsc.toLocaleString()} BSC`.slice(0, 100),
+        name: `${item.name} (${item.kind}) — ${item.priceBsc.toLocaleString()} BFC`.slice(0, 100),
         value: item.key,
     }));
     await interaction.respond(baseChoices.filter((c) => c.value.includes(q) || c.name.toLowerCase().includes(q)).slice(0, 25));

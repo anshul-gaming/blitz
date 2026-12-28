@@ -64,7 +64,7 @@ export async function renderDuelVsCard(params) {
         const canvas = createCanvas(W, H);
         const ctx = canvas.getContext('2d');
         ctx.drawImage(builtinCover, 0, 0, W, H);
-        // Minute + Zone pill cleanly in upper center below BLITZ SOCCER
+        // Minute + Zone pill cleanly in upper center below BLITZ FOOTBALL
         const clockTag = `${params.minuteLabel ?? `${params.minute}'`} • ${params.zone} ZONE`;
         ctx.save();
         ctx.font = '800 14px sans-serif';

@@ -153,7 +153,7 @@ function buildScoreboardCanvas(match, coverImg) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = 'bold 14px sans-serif';
-    ctx.fillText('BLITZ SOCCER', WIDTH / 2, 21);
+    ctx.fillText('BLITZ FOOTBALL', WIDTH / 2, 21);
     ctx.font = '900 28px sans-serif';
     ctx.fillText(match.mode.toUpperCase(), WIDTH / 2, 48);
     ctx.fillStyle = '#bae6fd';

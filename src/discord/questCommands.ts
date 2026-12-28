@@ -64,7 +64,7 @@ export const questadminCommandBuilder = new SlashCommandBuilder()
       .addStringOption((o) => o.setName('description').setDescription('Task description').setRequired(true))
       .addStringOption((o) => o.setName('stat').setDescription('Tracked stat').setRequired(true).addChoices(...QUEST_STAT_CHOICES))
       .addIntegerOption((o) => o.setName('target').setDescription('Numerical target').setRequired(true).setMinValue(1))
-      .addIntegerOption((o) => o.setName('reward').setDescription('BSC reward (default 6000 daily / 20000 weekly)').setRequired(false).setMinValue(500)),
+      .addIntegerOption((o) => o.setName('reward').setDescription('BFC reward (default 6000 daily / 20000 weekly)').setRequired(false).setMinValue(500)),
   )
   .addSubcommand((s) =>
     s
@@ -193,6 +193,6 @@ export async function handleQuestsCommand(
     { guildId, questDate: periodKey, slotIndex, title, description, statType, targetValue, rewardBsc },
   ]);
   await interaction.editReply(
-    `✅ Set **${periodLabel}** Quest **Slot #${slotIndex}**: **${title}** (${statType} >= ${targetValue} → **${rewardBsc.toLocaleString()} BSC**).`,
+    `✅ Set **${periodLabel}** Quest **Slot #${slotIndex}**: **${title}** (${statType} >= ${targetValue} → **${rewardBsc.toLocaleString()} BFC**).`,
   );
 }

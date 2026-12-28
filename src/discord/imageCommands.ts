@@ -61,7 +61,7 @@ export async function handleImageCommand(
     const customCount = Object.keys(saved).length;
     const embed = new EmbedBuilder()
       .setColor(0x0ea5e9)
-      .setTitle(`🖼️ Blitz Soccer Image List (${customCount}/${BOT_IMAGE_SPECS.length} Custom)`)
+      .setTitle(`🖼️ Blitz Football Image List (${customCount}/${BOT_IMAGE_SPECS.length} Custom)`)
       .setDescription(formatImageListDescription(saved))
       .setFooter({ text: 'Owners & Bot Admins can replace any image with /image set or revert with /image reset' });
     await interaction.editReply({ embeds: [embed] });

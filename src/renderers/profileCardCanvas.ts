@@ -185,7 +185,7 @@ export async function renderModernProfileCard(params: {
   const rankTextX = rankImg ? pad + 186 : pad + 148;
   ctx.fillStyle = '#bae6fd';
   ctx.font = '800 19px sans-serif';
-  ctx.fillText(truncateCanvasText(ctx, `BLITZ SOCCER  •  RANK: ${cleanRank}`, nameMaxW - (rankImg ? 38 : 0)), rankTextX, pad + bh - 44);
+  ctx.fillText(truncateCanvasText(ctx, `BLITZ FOOTBALL  •  RANK: ${cleanRank}`, nameMaxW - (rankImg ? 38 : 0)), rankTextX, pad + bh - 44);
 
   // Unified Bottom 3-Column Neon Blitz Stats Grid
   const sy = pad + bh + statsGap;

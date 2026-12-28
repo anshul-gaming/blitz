@@ -136,7 +136,7 @@ export async function buildFulltimeReportPayload(match: MatchState, coverUrl?: s
     return { embeds: [heroEmbed, reportEmbed], files };
   }
 
-  // Unified Blitz Soccer Full-Time Report (Monochrome UCL Full-Time Scoreboard + Report Embed)
+  // Unified Blitz Football Full-Time Report (Monochrome UCL Full-Time Scoreboard + Report Embed)
   const scoreBuf = await renderLegacyScoreboardWebpAsync(match, 'FULLTIME', coverUrl);
   const files = [new AttachmentBuilder(scoreBuf, { name: 'scoreboard.webp' })];
   const mvpSlot = mvpUserId ? Object.values(match.slots).find((sl) => sl?.userId === mvpUserId) : undefined;
