@@ -7,7 +7,7 @@ import { claimTopggVoteRewardSqlite, getTopggSettingsSqlite, getTopggVoteSqlite,
 import {
   addBlacklistSqlite, addEconomyAdminSqlite, applyCappedDailyMatchBscSqlite, claimDueRemindersSqlite, claimRankRewardsSqlite, getClaimedRankRewardsSqlite, getGuildSettingsSqlite,
   getReminderEnabledSqlite, getVisitedStadiumsSqlite, isBlacklistedSqlite, isEconomyAdminSqlite, listBlacklistSqlite, listEconomyAdminsSqlite,
-  recordVisitedStadiumSqlite, removeBlacklistSqlite, removeEconomyAdminSqlite, resetGuildDataSqlite, scheduleReminderSqlite, setReminderEnabledSqlite, updateGuildSettingsSqlite,
+  recordVisitedStadiumSqlite, removeBlacklistSqlite, removeEconomyAdminSqlite, resetGuildDataSqlite, scheduleReminderSqlite, setReminderEnabledSqlite, transferCashSqlite, updateGuildSettingsSqlite,
 } from './governanceSqlite.js';
 import {
   clearCustomShopItemsSqlite, deleteCustomShopItemSqlite, listCustomShopItemsSqlite, upsertCustomShopItemSqlite,
@@ -40,6 +40,7 @@ export class SqliteEconomyStore extends SqliteCommunityStore implements IEconomy
       lastDailyAt: Number(r.last_daily_at ?? 0),
       lastWeeklyAt: Number(r.last_weekly_at ?? 0),
       lastMonthlyAt: Number(r.last_monthly_at ?? 0),
+      lastGiveAt: Number(r.last_give_at ?? 0),
       goalCelebUrl: (r.goal_celeb_url as string | null) ?? null,
       hattrickCelebUrl: (r.hattrick_celeb_url as string | null) ?? null,
       saveCelebUrl: (r.save_celeb_url as string | null) ?? null,
@@ -92,6 +93,10 @@ export class SqliteEconomyStore extends SqliteCommunityStore implements IEconomy
       row = this.sqliteDb.prepare('SELECT * FROM user_economy WHERE guild_id = ? AND user_id = ?').get(guildId, userId) as Record<string, unknown>;
     }
     return this.mapEconRow(row, guildId, userId);
+  }
+
+  async transferCash(g: string, fromId: string, toId: string, amount: number, now = Date.now()) {
+    return transferCashSqlite(this.sqliteDb, g, fromId, toId, amount, now);
   }
 
   async addCash(guildId: string, userId: string, deltaCash: number, deltaTokens = 0): Promise<UserEconomy> {

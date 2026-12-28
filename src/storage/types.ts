@@ -90,7 +90,7 @@ export function normalizeTournamentName(raw: string): { key: string; name: strin
   return { key: name.toLowerCase(), name };
 }
 
-export type BotPermission = 'coins' | 'shop' | 'gifs' | 'images' | 'blacklist' | 'community' | 'moderation' | 'fillbots';
+export type BotPermission = 'coins' | 'shop' | 'gifs' | 'images' | 'blacklist' | 'community' | 'moderation' | 'fillbots' | 'limit';
 
 export const ALL_BOT_PERMISSIONS: readonly BotPermission[] = [
   'coins',
@@ -101,6 +101,7 @@ export const ALL_BOT_PERMISSIONS: readonly BotPermission[] = [
   'community',
   'moderation',
   'fillbots',
+  'limit',
 ];
 
 export function normalizeBotPermissions(raw: unknown): BotPermission[] {

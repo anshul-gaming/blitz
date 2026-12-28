@@ -14,7 +14,7 @@ import { claimTopggVoteRewardPg, getTopggSettingsPg, getTopggVotePg, setTopggRem
 import {
   addBlacklistPg, addEconomyAdminPg, applyCappedDailyMatchBscPg, claimDueRemindersPg, claimRankRewardsPg, getClaimedRankRewardsPg, getGuildSettingsPg,
   getReminderEnabledPg, getVisitedStadiumsPg, isBlacklistedPg, isEconomyAdminPg, listBlacklistPg, listEconomyAdminsPg,
-  recordVisitedStadiumPg, removeBlacklistPg, removeEconomyAdminPg, resetGuildDataPg, scheduleReminderPg, setReminderEnabledPg, updateGuildSettingsPg,
+  recordVisitedStadiumPg, removeBlacklistPg, removeEconomyAdminPg, resetGuildDataPg, scheduleReminderPg, setReminderEnabledPg, transferCashPg, updateGuildSettingsPg,
 } from './governancePg.js';
 import {
   clearCustomShopItemsPg, deleteCustomShopItemPg, listCustomShopItemsPg, upsertCustomShopItemPg,
@@ -38,6 +38,7 @@ export class PostgresEconomyStore extends PostgresCommunityStore implements IEco
       lastDailyAt: Number(r.last_daily_at ?? 0),
       lastWeeklyAt: Number(r.last_weekly_at ?? 0),
       lastMonthlyAt: Number(r.last_monthly_at ?? 0),
+      lastGiveAt: Number(r.last_give_at ?? 0),
       goalCelebUrl: (r.goal_celeb_url as string | null) ?? null,
       hattrickCelebUrl: (r.hattrick_celeb_url as string | null) ?? null,
       saveCelebUrl: (r.save_celeb_url as string | null) ?? null,
@@ -89,6 +90,10 @@ export class PostgresEconomyStore extends PostgresCommunityStore implements IEco
       [guildId, userId, now],
     );
     return this.mapEconRow(res.rows[0]!, guildId, userId);
+  }
+
+  transferCash(g: string, fromId: string, toId: string, amount: number, now = Date.now()) {
+    return transferCashPg(this.pgPool, g, fromId, toId, amount, now);
   }
 
   async addCash(guildId: string, userId: string, deltaCash: number, deltaTokens = 0): Promise<UserEconomy> {

@@ -7,6 +7,7 @@ export interface UserEconomy {
   lastDailyAt: number;
   lastWeeklyAt: number;
   lastMonthlyAt: number;
+  lastGiveAt?: number;
   goalCelebUrl: string | null;
   hattrickCelebUrl: string | null;
   saveCelebUrl: string | null;
@@ -122,6 +123,17 @@ export interface GuildFeatureSettings {
   fiveVFiveEnabled: boolean;
   earnLimitEnabled: boolean;
   dailyEarnCapBsc: number;
+  giveLimitEnabled?: boolean;
+  giveLimitAmount?: number;
+}
+
+export interface TransferCashResult {
+  ok: boolean;
+  error?: string;
+  nextAt?: number;
+  limitBsc?: number;
+  senderCash?: number;
+  recipientCash?: number;
 }
 
 export interface BlacklistEntry {
