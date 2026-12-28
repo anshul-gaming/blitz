@@ -8,17 +8,22 @@ import {
   calculateImpactPoints,
   calculateMatchRating,
 } from '../src/engine/matchStats.js';
+import { computeMatchRewards } from '../src/engine/matchRewards.js';
 import {
   chooseTossOption,
+  createMatch,
+  joinMatch,
+  leaveMatch,
   performToss,
   startMatch,
   submitDuelChoice,
   submitKickoff,
   submitSaveAttempt,
   submitShotChoice,
+  substitutePlayer,
 } from '../src/engine/stateMachine.js';
 import { SqliteMatchStore } from '../src/storage/matchStore.js';
-import { createFullMatch } from './helpers.js';
+import { createFullMatch, makeUser } from './helpers.js';
 
 describe('LeagueMaster Impact, Ratings & End-Match Report', () => {
   it('calculates exact LeagueMaster Impact Points and Rating with 100 cap', () => {
@@ -116,6 +121,54 @@ describe('LeagueMaster Impact, Ratings & End-Match Report', () => {
     expect(classicField?.value).toContain('Avg Rating : 7.0');
     expect(classicField?.value).toContain('MVPs : 1');
     expect(classicField?.value).not.toContain('Total Impact');
+    await store.close();
+  });
+
+  it('excludes pre-match leavers from stats, raw stat pad, payouts, and career DB while keeping mid-game subs', async () => {
+    const m = createMatch({ id: 'm_leave', guildId: 'g1', channelId: 'c1', hostId: 'u1' });
+    for (const id of ['u1', 'u_leaver', 'u3', 'u4', 'u5', 'u6']) joinMatch(m, makeUser(id));
+    expect(leaveMatch(m, 'u_leaver').ok).toBe(true);
+    expect(m.stats.u_leaver).toBeUndefined();
+
+    // Even if a pre-match ghost entry existed from before the patch, reporting/rewards/career ignore non-participants
+    m.stats.u_ghost = {
+      userId: 'u_ghost', username: 'GhostLeaver', team: 1,
+      goals: 0, assists: 0, shotsTaken: 0, successfulDribbles: 0, passesCompleted: 0,
+      possessionWon: 0, possessionLost: 0, saves: 0, interceptions: 0, tacklesWon: 0,
+      foulsCommitted: 0, foulsEarned: 0, penaltiesWon: 0, penaltiesLost: 0, penaltyGoals: 0, penaltySaves: 0,
+    };
+    joinMatch(m, makeUser('u2'));
+    performToss(m, 'u1', () => 0.1);
+    chooseTossOption(m, 'u1', 'CENTRE');
+    startMatch(m, 'u1');
+    expect(m.stats.u_ghost).toBeUndefined();
+
+    // Re-inject synthetic ghost to verify report/rewards/DB defense-in-depth too, plus real /sub
+    m.stats.u_ghost = {
+      userId: 'u_ghost', username: 'GhostLeaver', team: 1,
+      goals: 0, assists: 0, shotsTaken: 0, successfulDribbles: 0, passesCompleted: 0,
+      possessionWon: 0, possessionLost: 0, saves: 0, interceptions: 0, tacklesWon: 0,
+      foulsCommitted: 0, foulsEarned: 0, penaltiesWon: 0, penaltiesLost: 0, penaltyGoals: 0, penaltySaves: 0,
+    };
+    expect(substitutePlayer(m, 'u1', 'MID', makeUser('u7')).ok).toBe(true);
+    m.status = 'FINISHED';
+
+    const raw = buildFulltimeRawStatsText(m)!;
+    expect(raw).not.toContain('u_ghost');
+    expect(raw).toContain('u2');
+    expect(raw).toContain('u7');
+
+    const payouts = computeMatchRewards(m, null);
+    expect(payouts.some((p) => p.userId === 'u_ghost')).toBe(false);
+    expect(payouts.some((p) => p.userId === 'u2')).toBe(true);
+    expect(payouts.some((p) => p.userId === 'u7')).toBe(true);
+
+    const store = new SqliteMatchStore(':memory:');
+    await store.init();
+    await store.recordCompletedMatch(m);
+    expect(await store.getPlayerStats('g1', 'u_ghost')).toBeNull();
+    expect((await store.getPlayerStats('g1', 'u2'))?.matchesPlayed).toBe(1);
+    expect((await store.getPlayerStats('g1', 'u7'))?.matchesPlayed).toBe(1);
     await store.close();
   });
 });

@@ -1,6 +1,7 @@
 import { HALFTIME_TURN, SLOT_MAPPING, TOTAL_TURNS, oppositeTeam } from './constants.js';
 import { FIVE_V_FIVE_HALFTIME_TURN, FIVE_V_FIVE_TOTAL_TURNS } from './fiveVfiveTables.js';
 import { getNextSlotMeta5v5, getRequiredPlayerCount, is5v5Match } from './fiveVfiveEngine.js';
+import { pruneNonSlotStats } from './matchStats.js';
 import { pickRandomVenue } from './venueHelper.js';
 import { createWeatherCycleForVenue } from './weatherEngine.js';
 import {
@@ -59,10 +60,7 @@ export function createMatch(params: {
     toss: { winnerTeam: null, choice: null, firstHalfKickoffTeam: null, secondHalfKickoffTeam: null },
     turn: 0,
     maxTurns: teamSize === '5v5' ? FIVE_V_FIVE_TOTAL_TURNS : TOTAL_TURNS,
-    addedTime: {
-      firstHalf: 1 + Math.floor(Math.random() * 3),
-      secondHalf: 3 + Math.floor(Math.random() * 4),
-    },
+    addedTime: { firstHalf: 1 + Math.floor(Math.random() * 3), secondHalf: 3 + Math.floor(Math.random() * 4) },
     halfTimeTriggered: false,
     kickoffTeam: null,
     duel: null,
@@ -149,6 +147,7 @@ export function leaveMatch(match: MatchState, userId: string): EngineResult {
   }
 
   delete match.slots[existing.slot];
+  if (match.turn === 0) delete match.stats[existing.userId];
   match.status = 'LOBBY';
   match.toss = { winnerTeam: null, choice: null, firstHalfKickoffTeam: null, secondHalfKickoffTeam: null };
   const events: string[] = [];
@@ -221,6 +220,7 @@ export function startMatch(match: MatchState, actorId: string, now = Date.now())
   if (match.status !== 'READY' || !match.toss.firstHalfKickoffTeam) {
     return { ok: false, error: `Need ${req} players and completed \`/toss\` before \`/start\`.`, events: [] };
   }
+  pruneNonSlotStats(match);
   match.status = 'IN_PROGRESS';
   match.turn = 1;
   match.startedAt = now;
@@ -264,14 +264,9 @@ export function agreeHalftimeResume(match: MatchState, actorId: string): EngineR
   if (!capTeam) {
     return { ok: false, error: 'Only Team Captains can vote Ready here (Host can use Force Resume).', events: [] };
   }
-  match.halfTimeReady ??= {
-    1: getTeamCaptain(match, 1).userId.startsWith('bot_'),
-    2: getTeamCaptain(match, 2).userId.startsWith('bot_'),
-  };
+  match.halfTimeReady ??= { 1: getTeamCaptain(match, 1).userId.startsWith('bot_'), 2: getTeamCaptain(match, 2).userId.startsWith('bot_') };
   match.halfTimeReady[capTeam] = true;
-  if (match.halfTimeReady[1] && match.halfTimeReady[2]) {
-    return resumeSecondHalf(match);
-  }
+  if (match.halfTimeReady[1] && match.halfTimeReady[2]) return resumeSecondHalf(match);
   const events: string[] = [];
   pushEvent(match, events, `✅ **${match.teams[capTeam].name}** Captain is ready for the 2nd Half (**1/2**)!`);
   return { ok: true, events, phaseChanged: false };
