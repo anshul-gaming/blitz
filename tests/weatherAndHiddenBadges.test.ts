@@ -22,16 +22,16 @@ import { SqliteMatchStore } from '../src/storage/matchStore.js';
 import { createFullMatch } from './helpers.js';
 
 describe('Dynamic Weather & Hidden Secret Badges', () => {
-  it('transitions Sunny -> Rain -> Sunny during a match and adjusts Dribble (-2), Long (5), Timed (4) shot counts', () => {
+  it('transitions Sunny -> Rain -> Sunny during a match and enforces Rain shot counts (ATK 8/5/4, MID 5/4, DEF 5/4)', () => {
     // Pure shot option checks under Rain vs Sunny
     expect(getWeatherAdjustedShotOptions('ATK_DRIBBLE', SHOT_CATALOG.ATK_DRIBBLE, false).length).toBe(10);
     expect(getWeatherAdjustedShotOptions('ATK_DRIBBLE', SHOT_CATALOG.ATK_DRIBBLE, true).length).toBe(8);
-    expect(getWeatherAdjustedShotOptions('MID_DRIBBLE', SHOT_CATALOG.MID_DRIBBLE, true).length).toBe(4);
-    expect(getWeatherAdjustedShotOptions('DEF_DRIBBLE', SHOT_CATALOG.DEF_DRIBBLE, true).length).toBe(4);
+    expect(getWeatherAdjustedShotOptions('MID_DRIBBLE', SHOT_CATALOG.MID_DRIBBLE, true).length).toBe(5);
+    expect(getWeatherAdjustedShotOptions('DEF_DRIBBLE', SHOT_CATALOG.DEF_DRIBBLE, true).length).toBe(5);
     expect(getWeatherAdjustedShotOptions('ATK_LONG_SHOT', SHOT_CATALOG.ATK_LONG_SHOT, false).length).toBe(7);
     expect(getWeatherAdjustedShotOptions('ATK_LONG_SHOT', SHOT_CATALOG.ATK_LONG_SHOT, true).length).toBe(5);
-    expect(getWeatherAdjustedShotOptions('MID_LONG_SHOT', SHOT_CATALOG.MID_LONG_SHOT, true).length).toBe(5);
-    expect(getWeatherAdjustedShotOptions('DEF_LONG_SHOT', SHOT_CATALOG.DEF_LONG_SHOT, true).length).toBe(5);
+    expect(getWeatherAdjustedShotOptions('MID_LONG_SHOT', SHOT_CATALOG.MID_LONG_SHOT, true).length).toBe(4);
+    expect(getWeatherAdjustedShotOptions('DEF_LONG_SHOT', SHOT_CATALOG.DEF_LONG_SHOT, true).length).toBe(4);
     expect(getWeatherAdjustedShotOptions('ATK_TIMED_SHOT', SHOT_CATALOG.ATK_TIMED_SHOT, false).length).toBe(5);
     expect(getWeatherAdjustedShotOptions('ATK_TIMED_SHOT', SHOT_CATALOG.ATK_TIMED_SHOT, true).length).toBe(4);
 
