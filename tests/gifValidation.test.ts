@@ -4,7 +4,7 @@ import {
   parseImageDimensions,
   validateHorizontalGifUrl,
 } from '../src/discord/gifValidation.js';
-import { resolveGifFromStore } from '../src/discord/gifHelper.js';
+import { GLOBAL_ASSET_GUILD_ID, listGlobalGifs, resolveGifFromStore, saveGlobalGif } from '../src/discord/gifHelper.js';
 import {
   clearMediaHealthCache,
   getTemporaryMediaUrlReason,
@@ -116,6 +116,11 @@ describe('GIF horizontal dimension validation', () => {
       expect(await resolveGifFromStore(store, 'g1', 'corner_interception')).toBeNull();
       await store.setGif('g1', 'corner_interception', deadEzgif, 'u1');
       expect(await resolveGifFromStore(store, 'g1', 'corner_interception')).toBe(DEFAULT_GIF_URLS.corner_interception);
+
+      await saveGlobalGif(store, 'guild_setup', 'long_shot', 'https://cdn.imgchest.com/files/01a648371d87.gif', 'u1');
+      expect(await resolveGifFromStore(store, 'guild_other', 'long_shot')).toBe('https://cdn.imgchest.com/files/01a648371d87.gif');
+      expect((await listGlobalGifs(store, 'guild_other')).long_shot).toBe('https://cdn.imgchest.com/files/01a648371d87.gif');
+      expect(await store.getGif(GLOBAL_ASSET_GUILD_ID, 'long_shot')).toBe('https://cdn.imgchest.com/files/01a648371d87.gif');
       await store.close();
     } finally {
       globalThis.fetch = origFetch;
