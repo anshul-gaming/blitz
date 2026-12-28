@@ -4,7 +4,7 @@ import { getRequiredPlayerCount, is5v5Match } from '../engine/fiveVfiveEngine.js
 import { ASSIST_EMOJI, GOAL_EMOJI } from '../engine/shopCatalog.js';
 import { getTeamCaptain, isTournamentMatch } from '../engine/stateMachine.js';
 import { computePossessionPercentages, formatMinutesSeconds, getLobbyRemainingMs } from '../engine/venueHelper.js';
-import { buildMatchPlayerReportEntries, formatRawBlitzStatsBlock } from '../engine/matchStats.js';
+import { buildMatchPlayerReportEntries } from '../engine/matchStats.js';
 import { renderGoalLivescoreWebp } from '../renderers/goalScoreboardCanvas.js';
 import { renderLegacyRatingBox } from '../renderers/profileCardCanvas.js';
 import { renderStadiumKickoffCard } from '../renderers/kickoffCardCanvas.js';
@@ -221,7 +221,6 @@ export function buildRatingsBreakdownPayloads(match: MatchState, targetUserId?: 
   }
 
   return {
-    content: formatRawBlitzStatsBlock(entries),
     embeds,
     files,
   };

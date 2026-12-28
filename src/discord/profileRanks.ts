@@ -1,4 +1,3 @@
-import { findHiddenBadgeDef } from '../engine/hiddenBadges.js';
 import { BADGE_DEFS, computeUnlockedMilestoneBadgeIds } from '../engine/shopCatalog.js';
 import type { CareerStatsRow } from '../storage/types.js';
 
@@ -25,10 +24,8 @@ export function computeSeasonRank(stats: CareerStatsRow): string {
 }
 
 export function computeBadges(stats: CareerStatsRow, extraBadgeIds: string[] = []): string[] {
-  const ids = [...new Set([...extraBadgeIds, ...computeUnlockedMilestoneBadgeIds(stats)])];
-  const badges = ids
-    .map((id) => BADGE_DEFS.find((b) => b.id === id) ?? findHiddenBadgeDef(id))
-    .flatMap((b) => (b ? [`${b.emoji} ${b.label}`] : []));
+  const unlockedSet = new Set([...extraBadgeIds, ...computeUnlockedMilestoneBadgeIds(stats)]);
+  const badges = BADGE_DEFS.filter((b) => unlockedSet.has(b.id)).map((b) => `${b.emoji} ${b.label}`);
 
   if (badges.length === 0) {
     return ['🌱 Debutant'];

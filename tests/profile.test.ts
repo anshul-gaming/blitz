@@ -146,7 +146,7 @@ describe('Player Profiles, Presets & Detailed Match Stats', () => {
     } as unknown as ChatInputCommandInteraction;
     await handleProfileCommand(profileCmd, store);
     const cmdEmbed = (replyEdits[0] as { embeds: { toJSON(): { fields?: { name: string; value: string }[] } }[] }).embeds[0]!.toJSON();
-    expect(cmdEmbed.fields?.find((f) => f.name === 'Badges')?.value).toContain('Owner');
+    expect(cmdEmbed.fields?.find((f) => f.name === '**Badges**')?.value).toContain('Owner');
     expect(cmdEmbed.fields?.some((f) => JSON.stringify(f).includes('Total Impact'))).toBe(false);
 
     // /profile badge_limit
@@ -164,7 +164,7 @@ describe('Player Profiles, Presets & Detailed Match Stats', () => {
       profile: limitedProfile,
       badgeIds: await store.economy.getBadges('g1', 'u2'),
     });
-    const limBadges = limitedPayload.embeds[0].toJSON().fields?.find((f) => f.name === 'Badges')?.value;
+    const limBadges = limitedPayload.embeds[0].toJSON().fields?.find((f) => f.name === '**Badges**')?.value;
     expect(limBadges).toContain('+2 more');
 
     expect(

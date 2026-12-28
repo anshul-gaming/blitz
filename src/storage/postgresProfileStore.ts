@@ -42,8 +42,8 @@ export class PostgresProfileStore {
       bio: row?.bio ?? null,
       avatarUrl: row?.avatarUrl ?? null,
       bannerUrl: row?.bannerUrl ?? null,
-      profileDesign: row?.profileDesign === 'legacy' ? 'legacy' : 'modern',
-      matchDesign: row?.matchDesign === 'legacy' ? 'legacy' : 'modern',
+      profileDesign: row?.profileDesign === 'modern' ? 'modern' : 'legacy',
+      matchDesign: row?.matchDesign === 'modern' ? 'modern' : 'legacy',
       viewMode: row?.viewMode === 'mobile' ? 'mobile' : 'pc',
       badgeLimit: typeof row?.badgeLimit === 'number' ? Math.max(0, Math.min(8, row.badgeLimit)) : 5,
     };
