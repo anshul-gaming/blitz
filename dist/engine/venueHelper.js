@@ -20,7 +20,8 @@ const STADIUM_ENTRIES = [
     { stadium: 'Johan Cruyff Arena, Netherlands', aliases: ['johan cruyff arena', 'johan cruyff', 'cruyff arena', 'ajax'] },
     { stadium: 'Estádio da Luz, Portugal', aliases: ['estadio da luz', 'da luz', 'benfica'] },
 ];
-const STADIUMS = STADIUM_ENTRIES.map((e) => e.stadium);
+export const ALL_STADIUMS = STADIUM_ENTRIES.map((e) => e.stadium);
+const STADIUMS = ALL_STADIUMS;
 const PITCHES = [
     'Fast, Firm, and Dry',
     'Lush and Immaculate',
@@ -29,6 +30,8 @@ const PITCHES = [
 ];
 const WEATHERS = [
     { label: 'Sunny', minC: 24, maxC: 33 },
+    { label: 'Sunny', minC: 25, maxC: 32 },
+    { label: 'Sunny', minC: 23, maxC: 31 },
     { label: 'Clear Night', minC: 14, maxC: 21 },
     { label: 'Cool Breeze', minC: 16, maxC: 22 },
     { label: 'Overcast', minC: 17, maxC: 23 },

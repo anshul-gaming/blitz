@@ -255,6 +255,6 @@ export class MatchController {
         return handleSelectMenuInteraction(this, interaction);
     }
     handleAutocomplete(interaction) {
-        return routeAutocomplete(interaction, this.store);
+        return routeAutocomplete(interaction, this.store, this.ownerIds);
     }
 }

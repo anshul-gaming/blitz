@@ -2,7 +2,7 @@ import { resolvePlayerQuestsForPeriod } from '../engine/matchRewards.js';
 import { evaluatePeriodClaim } from './economyLogic.js';
 import { SqliteCommunityStore } from './sqliteCommunityStore.js';
 import { claimTopggVoteRewardSqlite, getTopggSettingsSqlite, getTopggVoteSqlite, setTopggReminderSqlite, updateTopggSettingsSqlite } from './topggStore.js';
-import { addBlacklistSqlite, addEconomyAdminSqlite, applyCappedDailyMatchBscSqlite, claimDueRemindersSqlite, getGuildSettingsSqlite, getReminderEnabledSqlite, isBlacklistedSqlite, isEconomyAdminSqlite, listBlacklistSqlite, listEconomyAdminsSqlite, removeBlacklistSqlite, removeEconomyAdminSqlite, resetGuildDataSqlite, scheduleReminderSqlite, setReminderEnabledSqlite, updateGuildSettingsSqlite, } from './governanceSqlite.js';
+import { addBlacklistSqlite, addEconomyAdminSqlite, applyCappedDailyMatchBscSqlite, claimDueRemindersSqlite, getGuildSettingsSqlite, getReminderEnabledSqlite, getVisitedStadiumsSqlite, isBlacklistedSqlite, isEconomyAdminSqlite, listBlacklistSqlite, listEconomyAdminsSqlite, recordVisitedStadiumSqlite, removeBlacklistSqlite, removeEconomyAdminSqlite, resetGuildDataSqlite, scheduleReminderSqlite, setReminderEnabledSqlite, updateGuildSettingsSqlite, } from './governanceSqlite.js';
 import { clearCustomShopItemsSqlite, deleteCustomShopItemSqlite, listCustomShopItemsSqlite, upsertCustomShopItemSqlite, } from './customShopStore.js';
 export class SqliteEconomyStore extends SqliteCommunityStore {
     sqliteDb;
@@ -202,4 +202,6 @@ export class SqliteEconomyStore extends SqliteCommunityStore {
     async upsertCustomShopItem(g, item, by) { upsertCustomShopItemSqlite(this.sqliteDb, g, item, by); }
     async deleteCustomShopItem(g, k) { return deleteCustomShopItemSqlite(this.sqliteDb, g, k); }
     async clearCustomShopItems(g, scope) { return clearCustomShopItemsSqlite(this.sqliteDb, g, scope); }
+    async recordVisitedStadium(g, u, s) { return recordVisitedStadiumSqlite(this.sqliteDb, g, u, s); }
+    async getVisitedStadiums(g, u) { return getVisitedStadiumsSqlite(this.sqliteDb, g, u); }
 }

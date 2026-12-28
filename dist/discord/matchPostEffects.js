@@ -2,7 +2,7 @@ import { MessageFlags } from 'discord.js';
 import { SHOOTOUT_WINDOW_SECONDS } from '../engine/constants.js';
 import { getRequiredPlayerCount } from '../engine/fiveVfiveEngine.js';
 import { BSC_EMOJI } from '../engine/shopCatalog.js';
-import { canShowLivescore, getBotTurnStepKey, joinMatch, prelockBotDuelSidesIfMixed } from '../engine/stateMachine.js';
+import { canShowLivescore, evaluateHiddenBadgeUnlocks, getBotTurnStepKey, joinMatch, prelockBotDuelSidesIfMixed } from '../engine/stateMachine.js';
 import { MATCH_CASH_PAYOUTS_ENABLED, computeMatchRewards, getIstDateKey, getIstWeekKey, getUtcDateKey } from '../engine/matchRewards.js';
 import { computeMvpUserId } from '../storage/types.js';
 import { buildTurnOutcomePayload } from './duelEmbeds.js';
@@ -171,6 +171,8 @@ export async function applyPostMatchEconomyAndRewards(store, channel, match) {
         MATCH_CASH_PAYOUTS_ENABLED ? store.economy.getGuildSettings(match.guildId).catch(() => null) : Promise.resolve(null),
         store.economy.getFantasySettings(match.guildId).catch(() => null),
     ]);
+    const winnerTeam = match.shootout?.winnerTeam ?? (match.teams[1].score > match.teams[2].score ? 1 : match.teams[2].score > match.teams[1].score ? 2 : null);
+    const stadiumName = match.matchVenue?.stadium;
     const payoutSummary = [];
     for (const p of payouts) {
         if (p.userId.startsWith('bot_'))
@@ -186,10 +188,18 @@ export async function applyPostMatchEconomyAndRewards(store, channel, match) {
                 await store.economy.addCash(match.guildId, p.userId, bscAward).catch(() => { });
             payoutSummary.push(`<@${p.userId}> +${bscAward.toLocaleString()} ${BSC_EMOJI}`);
         }
-        const [dailyDone, weeklyDone] = await Promise.all([
+        const playerTeam = match.stats[p.userId]?.team;
+        const [dailyDone, weeklyDone, visitedStadiums] = await Promise.all([
             store.economy.applyQuestIncrements(match.guildId, p.userId, dailyKey, p.questIncrements).catch(() => []),
             store.economy.applyQuestIncrements(match.guildId, p.userId, weeklyKey, p.questIncrements).catch(() => []),
+            stadiumName ? store.economy.recordVisitedStadium(match.guildId, p.userId, stadiumName).catch(() => []) : Promise.resolve([]),
         ]);
+        if (playerTeam) {
+            const hiddenEarned = evaluateHiddenBadgeUnlocks({ match, userId: p.userId, playerTeam, winnerTeam, visitedStadiums });
+            for (const hbId of hiddenEarned) {
+                await store.economy.addBadge(match.guildId, p.userId, hbId, 'secret_system').catch(() => { });
+            }
+        }
         for (const q of dailyDone) {
             questDoneLines.push(`☀️ <@${p.userId}> completed Daily Quest **${q.title}** (+**${q.rewardBsc.toLocaleString()}** ${BSC_EMOJI})!`);
         }

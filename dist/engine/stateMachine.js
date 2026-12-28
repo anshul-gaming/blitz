@@ -9,4 +9,6 @@ export * from './freeKickHelper.js';
 export * from './setPieceEngine.js';
 export * from './fiveVfiveEngine.js';
 export * from './venueHelper.js';
+export * from './weatherEngine.js';
+export * from './hiddenBadges.js';
 export * from './botTurnHelper.js';

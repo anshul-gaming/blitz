@@ -100,6 +100,7 @@ export async function resetGuildDataPg(pool, guildId, scope) {
         if (scope === 'stats' || scope === 'all') {
             await client.query('DELETE FROM player_career_stats WHERE guild_id = $1', [guildId]);
             await client.query('DELETE FROM match_history WHERE guild_id = $1', [guildId]);
+            await client.query('DELETE FROM user_stadiums WHERE guild_id = $1', [guildId]);
         }
     });
 }
@@ -131,4 +132,13 @@ export async function claimDueRemindersPg(pool, now = Date.now(), limit = 25) {
      WHERE ctid IN (SELECT ctid FROM cooldown_reminders WHERE sent = 0 AND notify_at <= $1 ORDER BY notify_at ASC LIMIT $2 FOR UPDATE SKIP LOCKED)
      RETURNING guild_id, user_id, kind`, [now, limit]);
     return res.rows.map((r) => ({ guildId: r.guild_id, userId: r.user_id, kind: r.kind }));
+}
+export async function recordVisitedStadiumPg(pool, guildId, userId, stadiumName) {
+    await pool.query(`INSERT INTO user_stadiums (guild_id, user_id, stadium_name, matches_played, last_played_at) VALUES ($1, $2, $3, 1, $4)
+     ON CONFLICT (guild_id, user_id, stadium_name) DO UPDATE SET matches_played = user_stadiums.matches_played + 1, last_played_at = EXCLUDED.last_played_at`, [guildId, userId, stadiumName, Date.now()]);
+    return getVisitedStadiumsPg(pool, guildId, userId);
+}
+export async function getVisitedStadiumsPg(pool, guildId, userId) {
+    const res = await pool.query('SELECT stadium_name FROM user_stadiums WHERE guild_id = $1 AND user_id = $2 ORDER BY stadium_name ASC', [guildId, userId]);
+    return res.rows.map((r) => r.stadium_name);
 }

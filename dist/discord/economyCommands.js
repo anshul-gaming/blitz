@@ -1,4 +1,5 @@
 import { AttachmentBuilder, EmbedBuilder, MessageFlags } from 'discord.js';
+import { findHiddenBadgeDef } from '../engine/hiddenBadges.js';
 import { BADGE_DEFS, BSC_EMOJI, TOKEN_EMOJI, computePlayerCardRatings, computeUnlockedMilestoneBadgeIds, } from '../engine/shopCatalog.js';
 import { DAY_MS, MONTH_MS, WEEK_MS, evaluatePeriodClaim, evaluateVoteClaim } from '../storage/economyLogic.js';
 import { getOptionalImage } from './imageHelper.js';
@@ -102,7 +103,7 @@ export async function handlePlayerCardCommand(interaction, store) {
     const ratings = computePlayerCardRatings(stats);
     const allBadgeIds = [...new Set([...staffBadges, ...computeUnlockedMilestoneBadgeIds(stats)])];
     const badgeLabels = allBadgeIds
-        .map((id) => BADGE_DEFS.find((b) => b.id === id)?.label ?? id)
+        .map((id) => BADGE_DEFS.find((b) => b.id === id)?.label ?? findHiddenBadgeDef(id)?.label ?? id)
         .slice(0, 4);
     let avatarSrc = profile.avatarUrl || target.displayAvatarURL({ extension: 'png', size: 512 });
     if (avatarSrc.startsWith('asset://'))

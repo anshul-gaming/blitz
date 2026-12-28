@@ -2,6 +2,7 @@ import { formatShortClockMinute, getMatchAddedTime } from './clock.js';
 import { EXTRA_TIME_HALF_TURN, HALFTIME_TURN, SHOT_CATALOG, getSlotNumber, oppositeTeam } from './constants.js';
 import { FIVE_V_FIVE_DUAL_GK_SHOT_EXTRA, FIVE_V_FIVE_ET_HALF_TURN, FIVE_V_FIVE_HALFTIME_TURN, FIVE_V_FIVE_TOTAL_TURNS, } from './fiveVfiveTables.js';
 import { advanceExtraTimeHalftimeKickoff, handlePeriodCompletion } from './knockoutEngine.js';
+import { applyDynamicWeatherTick, getWeatherAdjustedShotOptions, isRainingMatch } from './weatherEngine.js';
 export const OPTION_META = {
     DRIBBLE: { label: 'Dribble', description: 'Carry forward / beat marker' },
     PASS_TO_ATK: { label: 'Pass to ATK', description: 'Pass to Attacker' },
@@ -168,7 +169,7 @@ export function enterShooting(match, context, shootingTeam, shooterRole, shooter
         match.formations?.[defendingTeam] === '2-1-2' &&
         match.teams[defendingTeam].defReturningTurns === 0 &&
         context !== 'PENALTY';
-    const baseOpts = SHOT_CATALOG[context];
+    const baseOpts = getWeatherAdjustedShotOptions(context, SHOT_CATALOG[context], isRainingMatch(match));
     const options = isDualGk && !baseOpts.includes(FIVE_V_FIVE_DUAL_GK_SHOT_EXTRA) && baseOpts.length < 10
         ? [...baseOpts, FIVE_V_FIVE_DUAL_GK_SHOT_EXTRA]
         : baseOpts;
@@ -203,6 +204,7 @@ export function finalizeTurnProgress(match, events, now, kickoffAfterGoalTeam = 
     const { firstHalf, secondHalf } = getMatchAddedTime(match);
     if (match.turn === htTurn && !match.halfTimeTriggered) {
         match.halfTimeTriggered = true;
+        match.halftimeScore = [match.teams[1].score, match.teams[2].score];
         match.status = 'HALFTIME';
         match.subPhase = null;
         match.duel = null;
@@ -221,6 +223,7 @@ export function finalizeTurnProgress(match, events, now, kickoffAfterGoalTeam = 
     else if (match.turn === ftTurn - 2) {
         pushEvent(match, events, `⏱️ **+${secondHalf}' Added Time** (90+${secondHalf}')`);
     }
+    applyDynamicWeatherTick(match, events);
     if (kickoffAfterGoalTeam !== null) {
         match.duel = null;
         match.teams[1].defReturningTurns = 0;

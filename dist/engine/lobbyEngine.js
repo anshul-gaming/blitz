@@ -2,12 +2,14 @@ import { HALFTIME_TURN, SLOT_MAPPING, TOTAL_TURNS, oppositeTeam } from './consta
 import { FIVE_V_FIVE_HALFTIME_TURN, FIVE_V_FIVE_TOTAL_TURNS } from './fiveVfiveTables.js';
 import { getNextSlotMeta5v5, getRequiredPlayerCount, is5v5Match } from './fiveVfiveEngine.js';
 import { pickRandomVenue } from './venueHelper.js';
+import { createWeatherCycleForVenue } from './weatherEngine.js';
 import { ensureStats, findPlayerSlot, getActorCaptainTeam, getPlayerCount, getSlot, getTeamCaptain, pushEvent, } from './matchUtils.js';
 export function createMatch(params) {
     const now = params.now ?? Date.now();
     const teamSize = params.teamSize ?? '3v3';
     const mode = params.mode ?? 'Classic';
     const matchType = params.matchType ?? (mode === 'Tournament' ? 'Tournament' : 'Casual');
+    const matchVenue = pickRandomVenue(Math.random, params.channelName);
     return {
         id: params.id,
         guildId: params.guildId,
@@ -47,7 +49,8 @@ export function createMatch(params) {
         lastPasserTeam: null,
         lastSidePassTeam: null,
         possessionTurns: { 1: 0, 2: 0 },
-        matchVenue: pickRandomVenue(Math.random, params.channelName),
+        matchVenue,
+        weatherCycle: createWeatherCycleForVenue(matchVenue, teamSize),
         subbedOutUserIds: [],
         stats: {},
         eventLog: [],

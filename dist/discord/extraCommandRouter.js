@@ -69,7 +69,7 @@ export async function routeExtraSlashCommand(interaction, store, ownerIds) {
     }
     return false;
 }
-export async function routeAutocomplete(interaction, store) {
+export async function routeAutocomplete(interaction, store, ownerIds) {
     try {
         if (interaction.commandName === 'gif')
             await handleGifAutocomplete(interaction);
@@ -80,7 +80,7 @@ export async function routeAutocomplete(interaction, store) {
         else if (interaction.commandName === 'buy')
             await handleShopAutocomplete(interaction, store);
         else if (interaction.commandName === 'badgeadmin')
-            await handleBadgeAutocomplete(interaction);
+            await handleBadgeAutocomplete(interaction, ownerIds);
         else if (interaction.commandName === 'tournament')
             await handleTournamentAutocomplete(interaction, store);
         else
