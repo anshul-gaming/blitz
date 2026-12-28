@@ -109,13 +109,6 @@ export const BOT_IMAGE_SPECS = [
         defaultFile: 'badges_vault_default.png',
     },
     {
-        key: 'playercard_cover',
-        label: 'Player Card Backdrop (/playercard)',
-        description: 'Outer backdrop behind the FUT-style /playercard graphic.',
-        defaultFolder: 'match',
-        defaultFile: 'playercard_default.png',
-    },
-    {
         key: 'default_profile_banner',
         label: 'Default Profile Banner (/profile)',
         description: 'Fallback profile banner when a player has not equipped a custom banner.',

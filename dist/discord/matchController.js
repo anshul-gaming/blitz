@@ -4,8 +4,9 @@ import { handleGifCommand, handleGifPickerSelect } from './adminCommands.js';
 import { handleBotAdminCommand } from './botAdminCommands.js';
 import { runBotAutoStep } from './botAutoPlay.js';
 import { handleDesignCommand } from './designCommands.js';
-import { buildHelpEmbed, buildLeaderboardEmbed } from './embeds.js';
+import { buildHelpEmbed } from './embeds.js';
 import { routeAutocomplete, routeExtraSlashCommand } from './extraCommandRouter.js';
+import { handleLeaderboardCommand, handleLeaderboardSelect } from './leaderboardCommands.js';
 import { handleRenameTeamModal } from './renameHandlers.js';
 import { resolveOwnerIds } from './gifHelper.js';
 import { buildForfeitNoticePayload } from './imageHelper.js';
@@ -230,13 +231,8 @@ export class MatchController {
             await interaction.editReply(cmd === 'tprofile' ? buildTournamentProfilePayload(params) : await buildProfileDisplayPayload(params));
             return;
         }
-        if (cmd === 'leaderboard') {
-            await interaction.deferReply();
-            const metric = (interaction.options.getString('metric') ?? 'impact');
-            const rows = await this.store.getLeaderboard(interaction.guildId, metric, 10);
-            await interaction.editReply({ embeds: [buildLeaderboardEmbed(metric, rows)] });
-            return;
-        }
+        if (cmd === 'leaderboard')
+            return handleLeaderboardCommand(interaction, this.store);
         if (!interaction.deferred && !interaction.replied) {
             try {
                 await interaction.deferReply();
@@ -261,6 +257,8 @@ export class MatchController {
     handleSelectMenu(interaction) {
         if (interaction.customId.startsWith('blitz_gif:'))
             return handleGifPickerSelect(interaction, this.store, this.ownerIds);
+        if (interaction.customId === 'blitz_lb:metric')
+            return handleLeaderboardSelect(interaction, this.store);
         return handleSelectMenuInteraction(this, interaction);
     }
     handleAutocomplete(interaction) {

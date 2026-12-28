@@ -1,9 +1,7 @@
-import { AttachmentBuilder, EmbedBuilder, MessageFlags } from 'discord.js';
-import { BADGE_DEFS, BSC_EMOJI, TOKEN_EMOJI, computePlayerCardRatings, computeUnlockedMilestoneBadgeIds, } from '../engine/shopCatalog.js';
+import { EmbedBuilder, MessageFlags } from 'discord.js';
+import { BSC_EMOJI, TOKEN_EMOJI } from '../engine/shopCatalog.js';
 import { DAY_MS, MONTH_MS, WEEK_MS, evaluatePeriodClaim, evaluateVoteClaim } from '../storage/economyLogic.js';
-import { getOptionalImage } from './imageHelper.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
-import { renderFutPlayerCard } from '../renderers/playerCardCanvas.js';
 export { handleQuestsCommand } from './questCommands.js';
 function formatPeriodCooldown(econ, kind, now) {
     const ev = evaluatePeriodClaim(econ, kind, now);
@@ -88,42 +86,4 @@ export async function handleBalanceOrClaimCommand(interaction, store) {
         `Balance: **${res.econ.cash.toLocaleString()}** ${BSC_EMOJI}` +
         (kind === 'daily' ? `\n🔥 Daily Streak: **${res.streak} day(s)**` : ''));
     await interaction.reply({ embeds: [embed] });
-}
-export async function handlePlayerCardCommand(interaction, store) {
-    await interaction.deferReply();
-    const target = interaction.options.getUser('player') ?? interaction.user;
-    const guildId = interaction.guildId;
-    const [stats, profile, staffBadges, cardCoverUrl] = await Promise.all([
-        store.getPlayerStats(guildId, target.id),
-        store.getProfile(guildId, target.id),
-        store.economy.getBadges(guildId, target.id),
-        getOptionalImage(store, guildId, 'playercard_cover'),
-    ]);
-    const ratings = computePlayerCardRatings(stats);
-    const unlockedSet = new Set([...staffBadges, ...computeUnlockedMilestoneBadgeIds(stats)]);
-    const allBadgeIds = BADGE_DEFS.filter((b) => unlockedSet.has(b.id)).map((b) => b.id);
-    const badgeLabels = BADGE_DEFS.filter((b) => unlockedSet.has(b.id))
-        .map((b) => b.label)
-        .slice(0, 4);
-    let avatarSrc = profile.avatarUrl || target.displayAvatarURL({ extension: 'png', size: 512 });
-    if (avatarSrc.startsWith('asset://'))
-        avatarSrc = `assets/profiles/${avatarSrc.slice('asset://'.length)}`;
-    else if (avatarSrc.startsWith('shop://'))
-        avatarSrc = `assets/shop/${avatarSrc.slice('shop://'.length)}`;
-    const safeName = resolveSafeDisplayName(target.displayName || target.globalName, target.username);
-    const png = await renderFutPlayerCard({
-        username: safeName,
-        avatarSrc,
-        ratings,
-        stats,
-        badgeIds: allBadgeIds,
-        badgeLabels,
-        coverUrl: cardCoverUrl,
-    });
-    const file = new AttachmentBuilder(png, { name: `playercard_${target.id}.png` });
-    const embed = new EmbedBuilder()
-        .setColor(ratings.tier === 'TOTY' ? 0x38bdf8 : ratings.tier === 'ICON' ? 0xf59e0b : 0xfacc15)
-        .setTitle(`🃏 ${safeName}'s Blitz Card (${ratings.tier})`)
-        .setImage(`attachment://playercard_${target.id}.png`);
-    await interaction.editReply({ embeds: [embed], files: [file] });
 }

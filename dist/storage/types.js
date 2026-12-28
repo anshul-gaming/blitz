@@ -36,6 +36,7 @@ export const METRIC_COLUMNS = {
     impact: 'impact_points',
     rank_points: 'rank_points',
     tournament_rank_points: 'tournament_rank_points',
+    matches_played: 'matches_played',
     goals: 'goals',
     assists: 'assists',
     saves: 'saves',
