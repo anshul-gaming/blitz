@@ -93,7 +93,7 @@ export async function applyCappedDailyMatchBscPg(pool, guildId, userId, dateKey,
 export async function resetGuildDataPg(pool, guildId, scope) {
     await withPgTransaction(pool, async (client) => {
         if (scope === 'economy' || scope === 'all') {
-            for (const tbl of ['user_economy', 'user_inventory', 'user_quest_progress', 'user_daily_earn', 'topgg_votes', 'fantasy_teams', 'prediction_entries', 'predictions', 'cooldown_reminders']) {
+            for (const tbl of ['user_economy', 'user_inventory', 'user_quest_progress', 'user_daily_earn', 'topgg_votes', 'fantasy_teams', 'prediction_entries', 'predictions', 'cooldown_reminders', 'rank_reward_claims']) {
                 await client.query(`DELETE FROM ${tbl} WHERE guild_id = $1`, [guildId]);
             }
         }
@@ -141,4 +141,29 @@ export async function recordVisitedStadiumPg(pool, guildId, userId, stadiumName)
 export async function getVisitedStadiumsPg(pool, guildId, userId) {
     const res = await pool.query('SELECT stadium_name FROM user_stadiums WHERE guild_id = $1 AND user_id = $2 ORDER BY stadium_name ASC', [guildId, userId]);
     return res.rows.map((r) => r.stadium_name);
+}
+export async function getClaimedRankRewardsPg(pool, guildId, userId) {
+    const res = await pool.query('SELECT track, tier_id FROM rank_reward_claims WHERE guild_id = $1 AND user_id = $2', [guildId, userId]);
+    return res.rows.map((r) => ({ track: r.track, tierId: r.tier_id }));
+}
+export async function claimRankRewardsPg(pool, guildId, userId, grants, now = Date.now()) {
+    return withPgTransaction(pool, async (client) => {
+        await client.query('INSERT INTO user_economy (guild_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [guildId, userId]);
+        const claimed = [];
+        let totalBsc = 0;
+        for (const g of grants) {
+            if (g.rewardBsc <= 0)
+                continue;
+            const ins = await client.query('INSERT INTO rank_reward_claims (guild_id, user_id, track, tier_id, claimed_at) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING tier_id', [guildId, userId, g.track, g.tierId, now]);
+            if (ins.rows.length > 0) {
+                claimed.push(g);
+                totalBsc += g.rewardBsc;
+            }
+        }
+        if (totalBsc > 0) {
+            await client.query('UPDATE user_economy SET cash = cash + $1 WHERE guild_id = $2 AND user_id = $3', [totalBsc, guildId, userId]);
+        }
+        const bal = await client.query('SELECT cash FROM user_economy WHERE guild_id = $1 AND user_id = $2', [guildId, userId]);
+        return { claimed, totalBsc, cash: Number(bal.rows[0]?.cash ?? 5000) };
+    });
 }

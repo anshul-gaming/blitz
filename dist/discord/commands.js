@@ -146,7 +146,7 @@ export const commandBuilders = [
         .setName('metric')
         .setDescription('Category')
         .setRequired(false)
-        .addChoices({ name: 'Total Impact', value: 'impact' }, { name: 'Goals', value: 'goals' }, { name: 'Assists', value: 'assists' }, { name: 'MVPs', value: 'mvps' }, { name: 'Saves', value: 'saves' }, { name: 'Wins', value: 'wins' }, { name: 'Interceptions', value: 'interceptions' }, { name: 'Tackles Won', value: 'tackles_won' }, { name: 'Tournament Goals', value: 'tournament_goals' }, { name: 'Tournament Assists', value: 'tournament_assists' }, { name: 'Tournament Saves', value: 'tournament_saves' })),
+        .addChoices({ name: 'Global Rank Points', value: 'rank_points' }, { name: 'Champions Rank Points', value: 'tournament_rank_points' }, { name: 'Total Impact', value: 'impact' }, { name: 'Goals', value: 'goals' }, { name: 'Assists', value: 'assists' }, { name: 'MVPs', value: 'mvps' }, { name: 'Saves', value: 'saves' }, { name: 'Wins', value: 'wins' }, { name: 'Interceptions', value: 'interceptions' }, { name: 'Tackles Won', value: 'tackles_won' }, { name: 'Tournament Goals', value: 'tournament_goals' }, { name: 'Tournament Assists', value: 'tournament_assists' }, { name: 'Tournament Saves', value: 'tournament_saves' })),
     new SlashCommandBuilder()
         .setName('gif')
         .setDescription('Configure interaction GIFs (Owner & GIF Managers)')

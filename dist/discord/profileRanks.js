@@ -1,21 +1,21 @@
+import { RANK_TIERS, RANK_TRACKS, getChampionsRankPoints, getGlobalRankPoints, resolveRankTier, } from '../engine/rankSystem.js';
 import { BADGE_DEFS, computeUnlockedMilestoneBadgeIds } from '../engine/shopCatalog.js';
-const RANK_TIERS = [
-    { id: 'legend', name: 'Legend', minScore: 600, label: '<:bs_rank_legend:1586836705481326692> **Legend**' },
-    { id: 'champion', name: 'Champion', minScore: 400, label: '<:bs_rank_champion:1586836702800908460> **Champion**' },
-    { id: 'elite', name: 'Elite', minScore: 260, label: '<:bs_rank_elite:1586837947896828054> **Elite**' },
-    { id: 'diamond', name: 'Diamond', minScore: 160, label: '<:bs_rank_diamond:1586836697235193988> **Diamond**' },
-    { id: 'platinum', name: 'Platinum', minScore: 90, label: '<:bs_rank_platinum:1586836694681002244> **Platinum**' },
-    { id: 'pro', name: 'Pro', minScore: 45, label: '<:bs_rank_pro:1586836691887591504> **Pro**' },
-    { id: 'silver', name: 'Silver', minScore: 20, label: '<:bs_rank_silver:1586836689131671562> **Silver**' },
-    { id: 'bronze', name: 'Bronze', minScore: 0, label: '<:bs_rank_bronze:1586836685696798830> **Bronze**' },
-];
 export function computeSeasonRankTier(stats) {
-    const rankScore = stats.wins * 3 + stats.draws + stats.goals + stats.mvps * 4 + Math.floor(stats.saves / 2);
-    return RANK_TIERS.find((tier) => rankScore >= tier.minScore) ?? RANK_TIERS[RANK_TIERS.length - 1];
+    const points = getGlobalRankPoints(stats);
+    const tier = resolveRankTier(points);
+    return { ...tier, label: `${tier.emoji} **${tier.name}** (${points})`, points };
+}
+export function computeTournamentRankTier(stats) {
+    const points = getChampionsRankPoints(stats);
+    const tier = resolveRankTier(points);
+    return { ...tier, label: `${tier.emoji} **${tier.name}** (${points})`, points };
 }
 export function computeSeasonRank(stats) {
-    return computeSeasonRankTier(stats).label;
+    const global = computeSeasonRankTier(stats);
+    const champ = computeTournamentRankTier(stats);
+    return `${RANK_TRACKS.global.icon} ${RANK_TRACKS.global.name}: ${global.label}\n${RANK_TRACKS.champions.icon} ${RANK_TRACKS.champions.name}: ${champ.label}`;
 }
+export { RANK_TIERS };
 export function computeBadges(stats, extraBadgeIds = []) {
     const unlockedSet = new Set([...extraBadgeIds, ...computeUnlockedMilestoneBadgeIds(stats)]);
     const badges = BADGE_DEFS.filter((b) => unlockedSet.has(b.id)).map((b) => `${b.emoji} ${b.label}`);

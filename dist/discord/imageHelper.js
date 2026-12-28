@@ -123,6 +123,13 @@ export const BOT_IMAGE_SPECS = [
         defaultFile: 'profile_banner_default.png',
     },
     {
+        key: 'rank_ladder',
+        label: 'Season Rank Ladder Banner (/rank)',
+        description: 'Bottom slanted rank progression banner shown in /rank.',
+        defaultFolder: 'ranks',
+        defaultFile: 'rank_ladder_banner.png',
+    },
+    {
         key: 'forfeit',
         label: 'Match Cancel Image (/yeet)',
         description: 'Optional image shown when a match is cancelled with /yeet.',

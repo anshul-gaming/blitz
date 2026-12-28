@@ -204,25 +204,29 @@ export function buildLeaderboardEmbed(metric, rows) {
     const lines = rows.map((r, i) => {
         const val = metric === 'impact'
             ? r.impactPoints.toFixed(2)
-            : metric === 'goals'
-                ? r.goals
-                : metric === 'assists'
-                    ? r.assists
-                    : metric === 'mvps'
-                        ? r.mvps
-                        : metric === 'saves'
-                            ? r.saves
-                            : metric === 'wins'
-                                ? r.wins
-                                : metric === 'interceptions'
-                                    ? r.interceptions
-                                    : metric === 'tournament_goals'
-                                        ? r.tournamentGoals
-                                        : metric === 'tournament_assists'
-                                            ? r.tournamentAssists
-                                            : metric === 'tournament_saves'
-                                                ? r.tournamentSaves
-                                                : r.tacklesWon;
+            : metric === 'rank_points'
+                ? (r.rankPoints ?? 0)
+                : metric === 'tournament_rank_points'
+                    ? (r.tournamentRankPoints ?? 0)
+                    : metric === 'goals'
+                        ? r.goals
+                        : metric === 'assists'
+                            ? r.assists
+                            : metric === 'mvps'
+                                ? r.mvps
+                                : metric === 'saves'
+                                    ? r.saves
+                                    : metric === 'wins'
+                                        ? r.wins
+                                        : metric === 'interceptions'
+                                            ? r.interceptions
+                                            : metric === 'tournament_goals'
+                                                ? r.tournamentGoals
+                                                : metric === 'tournament_assists'
+                                                    ? r.tournamentAssists
+                                                    : metric === 'tournament_saves'
+                                                        ? r.tournamentSaves
+                                                        : r.tacklesWon;
         return `**#${i + 1}** <@${r.userId}> — **${val}**`;
     });
     return new EmbedBuilder()
@@ -236,7 +240,7 @@ export function buildHelpEmbed() {
         .setTitle('⚡ Blitz Soccer Commands')
         .setDescription('**Match:** `/create` (Classic / Knockout • 3v3 / 5v5 • Casual / Tournament) `/join` `/leave` `/kick` `/lineup` `/livescore` `/formation` `/tl` `/ratings`\n' +
         '**Tactics:** `/swap` `/cc` `/ch` `/ctn` `/sub` `/toss` `/start` `/yeet` `/design`\n' +
-        '**Profile & Card:** `/profile` `/stats` `/tprofile` `/playercard` `/badges` `/leaderboard`\n' +
+        '**Profile & Card:** `/profile` `/rank` `/stats` `/tprofile` `/playercard` `/badges` `/leaderboard`\n' +
         '**Economy & Shop:** `/bal` `/cd` `/daily` `/weekly` `/monthly` `/vote` `/reminders` `/shop` `/buy` `/inv` `/celebration` `/quests`\n' +
         '**Community & Admin:** `/predict` `/fantasy` `/tournament` `/gif` `/image` `/shopadmin` `/econadmin` `/voteadmin` `/profileadmin` `/questadmin` `/badgeadmin` `/predictadmin` `/botadmin`');
 }

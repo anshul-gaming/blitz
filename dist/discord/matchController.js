@@ -13,6 +13,7 @@ import { dispatchPostTransitionEffects, handleButtonInteraction, handleSelectMen
 import { executeMatchCommand } from './matchCommands.js';
 import { handleFillBotsCommand, sendTurnOutcomeToChannel } from './matchPostEffects.js';
 import { MatchTimerManager, getPendingTurnUserIds } from './matchTimers.js';
+import { handleRankButton } from './rankCommands.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
 import { handleProfileAdminCommand, handleProfileCommand, } from './profileCommands.js';
 import { buildProfileDisplayPayload, buildTournamentProfilePayload } from './profileEmbeds.js';
@@ -247,6 +248,8 @@ export class MatchController {
     handleButton(interaction) {
         if (interaction.customId.startsWith('blitz_quest:'))
             return handleQuestTabButton(interaction, this.store);
+        if (interaction.customId.startsWith('blitz_rank:'))
+            return handleRankButton(interaction, this.store);
         return handleButtonInteraction(this, interaction);
     }
     handleModalSubmit(interaction) {

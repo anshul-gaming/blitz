@@ -188,4 +188,13 @@ export const ECONOMY_TABLES_DDL = `
     last_played_at BIGINT NOT NULL,
     PRIMARY KEY (guild_id, user_id, stadium_name)
   );
+
+  CREATE TABLE IF NOT EXISTS rank_reward_claims (
+    guild_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    track TEXT NOT NULL,
+    tier_id TEXT NOT NULL,
+    claimed_at BIGINT NOT NULL,
+    PRIMARY KEY (guild_id, user_id, track, tier_id)
+  );
 `;

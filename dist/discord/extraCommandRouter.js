@@ -9,6 +9,7 @@ import { handleShopAdminAutocomplete, handleShopAdminCommand } from './shopAdmin
 import { handleShopAndInventoryCommand, handleShopAutocomplete } from './shopCommands.js';
 import { handleVoteAdminCommand, handleVoteCommand } from './topggCommands.js';
 import { handleTournamentAutocomplete, handleTournamentCommand } from './tournamentCommands.js';
+import { handleRankCommand } from './rankCommands.js';
 export async function routeExtraSlashCommand(interaction, store, ownerIds) {
     const cmd = interaction.commandName;
     if (cmd === 'bal' || cmd === 'cd' || cmd === 'daily' || cmd === 'weekly' || cmd === 'monthly') {
@@ -21,6 +22,10 @@ export async function routeExtraSlashCommand(interaction, store, ownerIds) {
     }
     if (cmd === 'playercard') {
         await handlePlayerCardCommand(interaction, store);
+        return true;
+    }
+    if (cmd === 'rank') {
+        await handleRankCommand(interaction, store);
         return true;
     }
     if (cmd === 'shop' || cmd === 'buy' || cmd === 'inv' || cmd === 'celebration') {

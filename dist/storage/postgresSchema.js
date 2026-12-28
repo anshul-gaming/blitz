@@ -63,6 +63,8 @@ export const POSTGRES_DDL = `
     fouls_committed INTEGER NOT NULL DEFAULT 0,
     fouls_earned INTEGER NOT NULL DEFAULT 0,
     impact_points DOUBLE PRECISION NOT NULL DEFAULT 0,
+    rank_points INTEGER NOT NULL DEFAULT 0,
+    tournament_rank_points INTEGER NOT NULL DEFAULT 0,
     mvps INTEGER NOT NULL DEFAULT 0,
     penalties_won INTEGER NOT NULL DEFAULT 0,
     penalties_lost INTEGER NOT NULL DEFAULT 0,
@@ -148,6 +150,8 @@ const LEGACY_COLUMN_MIGRATIONS = [
     { table: 'player_career_stats', col: 'possession_lost', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS possession_lost INTEGER NOT NULL DEFAULT 0' },
     { table: 'player_career_stats', col: 'fouls_earned', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS fouls_earned INTEGER NOT NULL DEFAULT 0' },
     { table: 'player_career_stats', col: 'impact_points', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS impact_points DOUBLE PRECISION NOT NULL DEFAULT 0' },
+    { table: 'player_career_stats', col: 'rank_points', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS rank_points INTEGER NOT NULL DEFAULT 0' },
+    { table: 'player_career_stats', col: 'tournament_rank_points', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS tournament_rank_points INTEGER NOT NULL DEFAULT 0' },
     { table: 'player_career_stats', col: 'mvps', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS mvps INTEGER NOT NULL DEFAULT 0' },
     { table: 'player_career_stats', col: 'penalties_won', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS penalties_won INTEGER NOT NULL DEFAULT 0' },
     { table: 'player_career_stats', col: 'penalties_lost', sql: 'ALTER TABLE player_career_stats ADD COLUMN IF NOT EXISTS penalties_lost INTEGER NOT NULL DEFAULT 0' },
@@ -168,9 +172,13 @@ async function applyMissingLegacyColumns(pool) {
     if (res.rows.length === 0)
         return;
     const existing = new Set(res.rows.map((r) => `${r.table_name}.${r.column_name}`));
+    const hadRankPoints = existing.has('player_career_stats.rank_points');
     for (const m of LEGACY_COLUMN_MIGRATIONS) {
         if (!existing.has(`${m.table}.${m.col}`))
             await pool.query(m.sql);
+    }
+    if (!hadRankPoints) {
+        await pool.query('UPDATE player_career_stats SET rank_points = GREATEST(0, ROUND(impact_points / 10.0)::int) WHERE impact_points > 0');
     }
     await pool.query("ALTER TABLE player_profiles ALTER COLUMN profile_design SET DEFAULT 'legacy'");
     await pool.query("ALTER TABLE player_profiles ALTER COLUMN match_design SET DEFAULT 'legacy'");

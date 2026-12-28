@@ -2,7 +2,7 @@ import { evaluatePeriodClaim } from './economyLogic.js';
 import { PostgresCommunityStore } from './postgresCommunityStore.js';
 import { applyQuestIncrementsPg, clearDailyQuestOverridesPg, getOrInitDailyQuestsPg, getUserQuestsPg, setDailyQuestsPg, withPgTransaction, } from './postgresQuestHelper.js';
 import { claimTopggVoteRewardPg, getTopggSettingsPg, getTopggVotePg, setTopggReminderPg, updateTopggSettingsPg } from './topggStore.js';
-import { addBlacklistPg, addEconomyAdminPg, applyCappedDailyMatchBscPg, claimDueRemindersPg, getGuildSettingsPg, getReminderEnabledPg, getVisitedStadiumsPg, isBlacklistedPg, isEconomyAdminPg, listBlacklistPg, listEconomyAdminsPg, recordVisitedStadiumPg, removeBlacklistPg, removeEconomyAdminPg, resetGuildDataPg, scheduleReminderPg, setReminderEnabledPg, updateGuildSettingsPg, } from './governancePg.js';
+import { addBlacklistPg, addEconomyAdminPg, applyCappedDailyMatchBscPg, claimDueRemindersPg, claimRankRewardsPg, getClaimedRankRewardsPg, getGuildSettingsPg, getReminderEnabledPg, getVisitedStadiumsPg, isBlacklistedPg, isEconomyAdminPg, listBlacklistPg, listEconomyAdminsPg, recordVisitedStadiumPg, removeBlacklistPg, removeEconomyAdminPg, resetGuildDataPg, scheduleReminderPg, setReminderEnabledPg, updateGuildSettingsPg, } from './governancePg.js';
 import { clearCustomShopItemsPg, deleteCustomShopItemPg, listCustomShopItemsPg, upsertCustomShopItemPg, } from './customShopStore.js';
 export class PostgresEconomyStore extends PostgresCommunityStore {
     pgPool;
@@ -183,4 +183,8 @@ export class PostgresEconomyStore extends PostgresCommunityStore {
     clearCustomShopItems(g, scope) { return clearCustomShopItemsPg(this.pgPool, g, scope); }
     recordVisitedStadium(g, u, s) { return recordVisitedStadiumPg(this.pgPool, g, u, s); }
     getVisitedStadiums(g, u) { return getVisitedStadiumsPg(this.pgPool, g, u); }
+    getClaimedRankRewards(g, u) { return getClaimedRankRewardsPg(this.pgPool, g, u); }
+    claimRankRewards(g, u, grants, now = Date.now()) {
+        return claimRankRewardsPg(this.pgPool, g, u, grants, now);
+    }
 }

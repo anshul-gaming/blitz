@@ -34,6 +34,8 @@ export function normalizeBotPermissions(raw) {
 }
 export const METRIC_COLUMNS = {
     impact: 'impact_points',
+    rank_points: 'rank_points',
+    tournament_rank_points: 'tournament_rank_points',
     goals: 'goals',
     assists: 'assists',
     saves: 'saves',

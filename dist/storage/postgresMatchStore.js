@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 import { calculateImpactPoints, getMatchWinnerTeam, getParticipatingPlayerStats } from '../engine/matchStats.js';
 import { isOfficialTournamentMatch } from '../engine/matchVisibility.js';
+import { computeMatchRankDelta } from '../engine/rankSystem.js';
 import { PostgresAdminStore } from './postgresAdminStore.js';
 import { PostgresEconomyStore } from './postgresEconomyStore.js';
 import { PostgresProfileStore } from './postgresProfileStore.js';
@@ -14,7 +15,8 @@ const STATS_SELECT = `
   passes_completed as "passesCompleted", possession_won as "possessionWon",
   possession_lost as "possessionLost", saves, interceptions,
   tackles_won as "tacklesWon", fouls_committed as "foulsCommitted",
-  fouls_earned as "foulsEarned", impact_points as "impactPoints", mvps,
+  fouls_earned as "foulsEarned", impact_points as "impactPoints",
+  rank_points as "rankPoints", tournament_rank_points as "tournamentRankPoints", mvps,
   penalties_won as "penaltiesWon", penalties_lost as "penaltiesLost",
   penalty_goals as "penaltyGoals", penalty_saves as "penaltySaves",
   tournament_matches as "tournamentMatches", tournament_goals as "tournamentGoals",
@@ -81,52 +83,43 @@ export class PostgresMatchStore {
             const isTourney = isOfficialTournamentMatch(match);
             const rows = getParticipatingPlayerStats(match).filter((s) => !s.userId.startsWith('bot_'));
             if (rows.length > 0) {
-                await client.query(`INSERT INTO player_career_stats (
-            user_id, guild_id, username, matches_played, wins, draws, losses,
-            goals, assists, shots_taken, successful_dribbles, passes_completed,
-            possession_won, possession_lost, saves, interceptions, tackles_won,
-            fouls_committed, fouls_earned, impact_points, mvps,
-            penalties_won, penalties_lost, penalty_goals, penalty_saves,
-            tournament_matches, tournament_goals, tournament_assists, tournament_saves
-          )
-          SELECT * FROM UNNEST(
-            $1::text[], $2::text[], $3::text[], $4::int[], $5::int[], $6::int[], $7::int[],
-            $8::int[], $9::int[], $10::int[], $11::int[], $12::int[],
-            $13::int[], $14::int[], $15::int[], $16::int[], $17::int[],
-            $18::int[], $19::int[], $20::double precision[], $21::int[],
-            $22::int[], $23::int[], $24::int[], $25::int[],
-            $26::int[], $27::int[], $28::int[], $29::int[]
-          )
-          ON CONFLICT (user_id, guild_id) DO UPDATE SET
-            username = EXCLUDED.username,
-            matches_played = player_career_stats.matches_played + 1,
-            wins = player_career_stats.wins + EXCLUDED.wins,
-            draws = player_career_stats.draws + EXCLUDED.draws,
-            losses = player_career_stats.losses + EXCLUDED.losses,
-            goals = player_career_stats.goals + EXCLUDED.goals,
-            assists = player_career_stats.assists + EXCLUDED.assists,
-            shots_taken = player_career_stats.shots_taken + EXCLUDED.shots_taken,
-            successful_dribbles = player_career_stats.successful_dribbles + EXCLUDED.successful_dribbles,
-            passes_completed = player_career_stats.passes_completed + EXCLUDED.passes_completed,
-            possession_won = player_career_stats.possession_won + EXCLUDED.possession_won,
-            possession_lost = player_career_stats.possession_lost + EXCLUDED.possession_lost,
-            saves = player_career_stats.saves + EXCLUDED.saves,
-            interceptions = player_career_stats.interceptions + EXCLUDED.interceptions,
-            tackles_won = player_career_stats.tackles_won + EXCLUDED.tackles_won,
-            fouls_committed = player_career_stats.fouls_committed + EXCLUDED.fouls_committed,
-            fouls_earned = player_career_stats.fouls_earned + EXCLUDED.fouls_earned,
-            impact_points = player_career_stats.impact_points + EXCLUDED.impact_points,
-            mvps = player_career_stats.mvps + EXCLUDED.mvps,
-            penalties_won = player_career_stats.penalties_won + EXCLUDED.penalties_won,
-            penalties_lost = player_career_stats.penalties_lost + EXCLUDED.penalties_lost,
-            penalty_goals = player_career_stats.penalty_goals + EXCLUDED.penalty_goals,
-            penalty_saves = player_career_stats.penalty_saves + EXCLUDED.penalty_saves,
-            tournament_matches = player_career_stats.tournament_matches + EXCLUDED.tournament_matches,
-            tournament_goals = player_career_stats.tournament_goals + EXCLUDED.tournament_goals,
-            tournament_assists = player_career_stats.tournament_assists + EXCLUDED.tournament_assists,
-            tournament_saves = player_career_stats.tournament_saves + EXCLUDED.tournament_saves`, [
+                await client.query(`INSERT INTO player_career_stats (user_id, guild_id, username)
+           SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[])
+           ON CONFLICT (user_id, guild_id) DO NOTHING`, [rows.map((s) => s.userId), rows.map(() => match.guildId), rows.map((s) => s.username)]);
+                const impacts = rows.map((s) => calculateImpactPoints(s));
+                const rankDeltas = impacts.map((imp) => computeMatchRankDelta(imp));
+                await client.query(`UPDATE player_career_stats AS p SET
+             username = u.username,
+             matches_played = p.matches_played + 1,
+             wins = p.wins + u.wins, draws = p.draws + u.draws, losses = p.losses + u.losses,
+             goals = p.goals + u.goals, assists = p.assists + u.assists, shots_taken = p.shots_taken + u.shots_taken,
+             successful_dribbles = p.successful_dribbles + u.sd, passes_completed = p.passes_completed + u.passes,
+             possession_won = p.possession_won + u.pw, possession_lost = p.possession_lost + u.pl,
+             saves = p.saves + u.saves, interceptions = p.interceptions + u.ints, tackles_won = p.tackles_won + u.tackles,
+             fouls_committed = p.fouls_committed + u.fc, fouls_earned = p.fouls_earned + u.fe,
+             impact_points = p.impact_points + u.imp, mvps = p.mvps + u.mvp,
+             penalties_won = p.penalties_won + u.pen_w, penalties_lost = p.penalties_lost + u.pen_l,
+             penalty_goals = p.penalty_goals + u.pen_g, penalty_saves = p.penalty_saves + u.pen_s,
+             tournament_matches = p.tournament_matches + u.t_m, tournament_goals = p.tournament_goals + u.t_g,
+             tournament_assists = p.tournament_assists + u.t_a, tournament_saves = p.tournament_saves + u.t_s,
+             rank_points = GREATEST(0, p.rank_points + u.r_delta),
+             tournament_rank_points = GREATEST(0, p.tournament_rank_points + u.tr_delta)
+           FROM UNNEST(
+             $1::text[], $2::text[], $3::text[],
+             $4::int[], $5::int[], $6::int[], $7::int[], $8::int[], $9::int[],
+             $10::int[], $11::int[], $12::int[], $13::int[],
+             $14::int[], $15::int[], $16::int[], $17::int[], $18::int[],
+             $19::double precision[], $20::int[],
+             $21::int[], $22::int[], $23::int[], $24::int[],
+             $25::int[], $26::int[], $27::int[], $28::int[],
+             $29::int[], $30::int[]
+           ) AS u(
+             user_id, guild_id, username, wins, draws, losses, goals, assists, shots_taken,
+             sd, passes, pw, pl, saves, ints, tackles, fc, fe, imp, mvp,
+             pen_w, pen_l, pen_g, pen_s, t_m, t_g, t_a, t_s, r_delta, tr_delta
+           )
+           WHERE p.user_id = u.user_id AND p.guild_id = u.guild_id`, [
                     rows.map((s) => s.userId), rows.map(() => match.guildId), rows.map((s) => s.username),
-                    rows.map(() => 1),
                     rows.map((s) => (winnerTeam === s.team ? 1 : 0)),
                     rows.map(() => (winnerTeam === null ? 1 : 0)),
                     rows.map((s) => (winnerTeam !== null && winnerTeam !== s.team ? 1 : 0)),
@@ -135,11 +128,12 @@ export class PostgresMatchStore {
                     rows.map((s) => s.possessionWon), rows.map((s) => s.possessionLost),
                     rows.map((s) => s.saves), rows.map((s) => s.interceptions), rows.map((s) => s.tacklesWon),
                     rows.map((s) => s.foulsCommitted), rows.map((s) => s.foulsEarned),
-                    rows.map((s) => calculateImpactPoints(s)), rows.map((s) => (s.userId === mvpId ? 1 : 0)),
+                    impacts, rows.map((s) => (s.userId === mvpId ? 1 : 0)),
                     rows.map((s) => s.penaltiesWon), rows.map((s) => s.penaltiesLost),
                     rows.map((s) => s.penaltyGoals), rows.map((s) => s.penaltySaves),
                     rows.map(() => (isTourney ? 1 : 0)), rows.map((s) => (isTourney ? s.goals : 0)),
                     rows.map((s) => (isTourney ? s.assists : 0)), rows.map((s) => (isTourney ? s.saves : 0)),
+                    rankDeltas, rankDeltas.map((d) => (isTourney ? d : 0)),
                 ]);
             }
             await client.query('DELETE FROM active_matches WHERE channel_id = $1', [match.channelId]);

@@ -2,7 +2,7 @@ import { resolvePlayerQuestsForPeriod } from '../engine/matchRewards.js';
 import { evaluatePeriodClaim } from './economyLogic.js';
 import { SqliteCommunityStore } from './sqliteCommunityStore.js';
 import { claimTopggVoteRewardSqlite, getTopggSettingsSqlite, getTopggVoteSqlite, setTopggReminderSqlite, updateTopggSettingsSqlite } from './topggStore.js';
-import { addBlacklistSqlite, addEconomyAdminSqlite, applyCappedDailyMatchBscSqlite, claimDueRemindersSqlite, getGuildSettingsSqlite, getReminderEnabledSqlite, getVisitedStadiumsSqlite, isBlacklistedSqlite, isEconomyAdminSqlite, listBlacklistSqlite, listEconomyAdminsSqlite, recordVisitedStadiumSqlite, removeBlacklistSqlite, removeEconomyAdminSqlite, resetGuildDataSqlite, scheduleReminderSqlite, setReminderEnabledSqlite, updateGuildSettingsSqlite, } from './governanceSqlite.js';
+import { addBlacklistSqlite, addEconomyAdminSqlite, applyCappedDailyMatchBscSqlite, claimDueRemindersSqlite, claimRankRewardsSqlite, getClaimedRankRewardsSqlite, getGuildSettingsSqlite, getReminderEnabledSqlite, getVisitedStadiumsSqlite, isBlacklistedSqlite, isEconomyAdminSqlite, listBlacklistSqlite, listEconomyAdminsSqlite, recordVisitedStadiumSqlite, removeBlacklistSqlite, removeEconomyAdminSqlite, resetGuildDataSqlite, scheduleReminderSqlite, setReminderEnabledSqlite, updateGuildSettingsSqlite, } from './governanceSqlite.js';
 import { clearCustomShopItemsSqlite, deleteCustomShopItemSqlite, listCustomShopItemsSqlite, upsertCustomShopItemSqlite, } from './customShopStore.js';
 export class SqliteEconomyStore extends SqliteCommunityStore {
     sqliteDb;
@@ -204,4 +204,8 @@ export class SqliteEconomyStore extends SqliteCommunityStore {
     async clearCustomShopItems(g, scope) { return clearCustomShopItemsSqlite(this.sqliteDb, g, scope); }
     async recordVisitedStadium(g, u, s) { return recordVisitedStadiumSqlite(this.sqliteDb, g, u, s); }
     async getVisitedStadiums(g, u) { return getVisitedStadiumsSqlite(this.sqliteDb, g, u); }
+    async getClaimedRankRewards(g, u) { return getClaimedRankRewardsSqlite(this.sqliteDb, g, u); }
+    async claimRankRewards(g, u, grants, now = Date.now()) {
+        return claimRankRewardsSqlite(this.sqliteDb, g, u, grants, now);
+    }
 }
