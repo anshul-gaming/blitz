@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { calculateImpactPoints, getMatchWinnerTeam } from '../engine/matchStats.js';
+import { calculateImpactPoints, getMatchWinnerTeam, getParticipatingPlayerStats } from '../engine/matchStats.js';
 import { isOfficialTournamentMatch } from '../engine/matchVisibility.js';
 import { ECONOMY_TABLES_DDL } from './economySchema.js';
 import { SqliteAdminStore } from './sqliteAdminStore.js';
@@ -170,7 +170,7 @@ export class SqliteMatchStore {
           tournament_saves=tournament_saves+excluded.tournament_saves
       `);
             const isTourney = isOfficialTournamentMatch(match);
-            for (const s of Object.values(match.stats)) {
+            for (const s of getParticipatingPlayerStats(match)) {
                 if (s.userId.startsWith('bot_'))
                     continue;
                 upsert.run(s.userId, match.guildId, s.username, winnerTeam === s.team ? 1 : 0, winnerTeam === null ? 1 : 0, winnerTeam !== null && winnerTeam !== s.team ? 1 : 0, s.goals, s.assists, s.shotsTaken, s.successfulDribbles, s.passesCompleted, s.possessionWon, s.possessionLost, s.saves, s.interceptions, s.tacklesWon, s.foulsCommitted, s.foulsEarned, calculateImpactPoints(s), s.userId === mvpId ? 1 : 0, s.penaltiesWon, s.penaltiesLost, s.penaltyGoals, s.penaltySaves, isTourney ? 1 : 0, isTourney ? s.goals : 0, isTourney ? s.assists : 0, isTourney ? s.saves : 0);

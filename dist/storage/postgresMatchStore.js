@@ -1,5 +1,5 @@
 import { Pool } from 'pg';
-import { calculateImpactPoints, getMatchWinnerTeam } from '../engine/matchStats.js';
+import { calculateImpactPoints, getMatchWinnerTeam, getParticipatingPlayerStats } from '../engine/matchStats.js';
 import { isOfficialTournamentMatch } from '../engine/matchVisibility.js';
 import { PostgresAdminStore } from './postgresAdminStore.js';
 import { PostgresEconomyStore } from './postgresEconomyStore.js';
@@ -79,7 +79,7 @@ export class PostgresMatchStore {
                 s1, s2, winnerTeam, match.turn, match.startedAt, match.finishedAt ?? Date.now(), JSON.stringify(match.stats),
             ]);
             const isTourney = isOfficialTournamentMatch(match);
-            const rows = Object.values(match.stats).filter((s) => !s.userId.startsWith('bot_'));
+            const rows = getParticipatingPlayerStats(match).filter((s) => !s.userId.startsWith('bot_'));
             if (rows.length > 0) {
                 await client.query(`INSERT INTO player_career_stats (
             user_id, guild_id, username, matches_played, wins, draws, losses,

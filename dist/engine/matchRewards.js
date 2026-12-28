@@ -1,4 +1,4 @@
-import { getMatchWinnerTeam } from './matchStats.js';
+import { getMatchWinnerTeam, getParticipatingPlayerStats } from './matchStats.js';
 import { DAILY_QUEST_POOL, QUEST_SLOTS_COUNT, WEEKLY_QUEST_POOL, pickPlayerRandomQuests, resolvePlayerQuestsForPeriod, } from './questCatalog.js';
 export { DAILY_QUEST_POOL, WEEKLY_QUEST_POOL, QUEST_SLOTS_COUNT, pickPlayerRandomQuests, resolvePlayerQuestsForPeriod };
 /** Code-level lock for per-match BSC cash payouts. Set to true when re-enabling match cash. */
@@ -40,7 +40,7 @@ export const IST_DAY_MS = DAY_MS;
 export function computeMatchRewards(match, mvpUserId) {
     const winner = getMatchWinnerTeam(match);
     const payouts = [];
-    for (const s of Object.values(match.stats)) {
+    for (const s of getParticipatingPlayerStats(match)) {
         const isWin = winner !== null && s.team === winner;
         const isDraw = winner === null;
         const conceded = match.teams[s.team === 1 ? 2 : 1].score;
