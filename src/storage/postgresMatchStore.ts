@@ -1,6 +1,6 @@
 import { Pool } from 'pg';
 import type { Logger } from 'pino';
-import { calculateImpactPoints, getMatchWinnerTeam } from '../engine/matchStats.js';
+import { calculateImpactPoints, getMatchWinnerTeam, getParticipatingPlayerStats } from '../engine/matchStats.js';
 import { isOfficialTournamentMatch } from '../engine/matchVisibility.js';
 import type { BotImageKey, GifEventKey, MatchState } from '../types/match.js';
 import { PostgresAdminStore } from './postgresAdminStore.js';
@@ -109,7 +109,7 @@ export class PostgresMatchStore implements IMatchStore {
       );
 
       const isTourney = isOfficialTournamentMatch(match);
-      const rows = Object.values(match.stats).filter((s) => !s.userId.startsWith('bot_'));
+      const rows = getParticipatingPlayerStats(match).filter((s) => !s.userId.startsWith('bot_'));
       if (rows.length > 0) {
         await client.query(
           `INSERT INTO player_career_stats (

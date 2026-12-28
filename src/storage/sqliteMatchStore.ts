@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { calculateImpactPoints, getMatchWinnerTeam } from '../engine/matchStats.js';
+import { calculateImpactPoints, getMatchWinnerTeam, getParticipatingPlayerStats } from '../engine/matchStats.js';
 import { isOfficialTournamentMatch } from '../engine/matchVisibility.js';
 import type { BotImageKey, GifEventKey, MatchState } from '../types/match.js';
 import { ECONOMY_TABLES_DDL } from './economySchema.js';
@@ -179,7 +179,7 @@ export class SqliteMatchStore implements IMatchStore {
           tournament_saves=tournament_saves+excluded.tournament_saves
       `);
       const isTourney = isOfficialTournamentMatch(match);
-      for (const s of Object.values(match.stats)) {
+      for (const s of getParticipatingPlayerStats(match)) {
         if (s.userId.startsWith('bot_')) continue;
         upsert.run(
           s.userId, match.guildId, s.username,

@@ -1,4 +1,4 @@
-import { getMatchWinnerTeam } from './matchStats.js';
+import { getMatchWinnerTeam, getParticipatingPlayerStats } from './matchStats.js';
 import {
   DAILY_QUEST_POOL,
   QUEST_SLOTS_COUNT,
@@ -68,7 +68,7 @@ export function computeMatchRewards(match: MatchState, mvpUserId: string | null)
   const winner = getMatchWinnerTeam(match);
   const payouts: PlayerMatchPayout[] = [];
 
-  for (const s of Object.values(match.stats)) {
+  for (const s of getParticipatingPlayerStats(match)) {
     const isWin = winner !== null && s.team === winner;
     const isDraw = winner === null;
     const conceded = match.teams[s.team === 1 ? 2 : 1].score;

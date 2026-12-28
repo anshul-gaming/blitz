@@ -59,9 +59,29 @@ export function getMatchWinnerTeam(match: MatchState): 1 | 2 | null {
   return s1 > s2 ? 1 : s2 > s1 ? 2 : null;
 }
 
+export function getParticipatingPlayerStats(match: MatchState): PlayerMatchStats[] {
+  const participantIds = new Set<string>(match.subbedOutUserIds ?? []);
+  for (const sl of Object.values(match.slots)) {
+    if (sl?.userId) participantIds.add(sl.userId);
+  }
+  return participantIds.size > 0
+    ? Object.values(match.stats).filter((s) => participantIds.has(s.userId))
+    : Object.values(match.stats);
+}
+
+export function pruneNonSlotStats(match: MatchState): void {
+  const activeIds = new Set<string>(match.subbedOutUserIds ?? []);
+  for (const sl of Object.values(match.slots)) {
+    if (sl?.userId) activeIds.add(sl.userId);
+  }
+  for (const uid of Object.keys(match.stats)) {
+    if (!activeIds.has(uid)) delete match.stats[uid];
+  }
+}
+
 export function buildMatchPlayerReportEntries(match: MatchState): PlayerMatchReportEntry[] {
   const winnerTeam = getMatchWinnerTeam(match);
-  return Object.values(match.stats)
+  return getParticipatingPlayerStats(match)
     .map((stats) => {
       const impactPoints = calculateImpactPoints(stats);
       return { stats, impactPoints, rating: calculateMatchRating(impactPoints) };
