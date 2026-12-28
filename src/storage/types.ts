@@ -8,6 +8,7 @@ export type LeaderboardMetric =
   | 'impact'
   | 'rank_points'
   | 'tournament_rank_points'
+  | 'matches_played'
   | 'goals'
   | 'assists'
   | 'saves'
@@ -138,6 +139,7 @@ export const METRIC_COLUMNS: Record<LeaderboardMetric, string> = {
   impact: 'impact_points',
   rank_points: 'rank_points',
   tournament_rank_points: 'tournament_rank_points',
+  matches_played: 'matches_played',
   goals: 'goals',
   assists: 'assists',
   saves: 'saves',

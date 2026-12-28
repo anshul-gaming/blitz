@@ -116,11 +116,6 @@ export const extraCommandBuilders = [
     .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(false)),
 
   new SlashCommandBuilder()
-    .setName('playercard')
-    .setDescription('Generate a FUT-style Blitz Player Card with OVR & tier')
-    .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(false)),
-
-  new SlashCommandBuilder()
     .setName('badges')
     .setDescription('View Blitz Badges and earned milestones')
     .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(false)),

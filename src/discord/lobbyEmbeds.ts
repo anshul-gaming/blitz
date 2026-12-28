@@ -9,7 +9,7 @@ import {
 } from '../engine/stateMachine.js';
 import { computePossessionPercentages } from '../engine/venueHelper.js';
 import { renderLegacyScoreboardWebp, renderLegacyScoreboardWebpAsync } from '../renderers/legacyScoreboardCanvas.js';
-import type { CareerStatsRow, LeaderboardMetric } from '../storage/types.js';
+import type { CareerStatsRow } from '../storage/types.js';
 import type { MatchState, SlotNumber } from '../types/match.js';
 import { buildFulltimeReportPayload } from './matchReport.js';
 import { buildHalftimePayload } from './matchPreGameEmbeds.js';
@@ -241,42 +241,6 @@ export function buildStatsEmbed(username: string, row: CareerStatsRow | null): E
     );
 }
 
-export function buildLeaderboardEmbed(metric: LeaderboardMetric, rows: CareerStatsRow[]): EmbedBuilder {
-  const lines = rows.map((r, i) => {
-    const val =
-      metric === 'impact'
-        ? r.impactPoints.toFixed(2)
-        : metric === 'rank_points'
-          ? (r.rankPoints ?? 0)
-          : metric === 'tournament_rank_points'
-            ? (r.tournamentRankPoints ?? 0)
-        : metric === 'goals'
-          ? r.goals
-          : metric === 'assists'
-            ? r.assists
-            : metric === 'mvps'
-              ? r.mvps
-              : metric === 'saves'
-                ? r.saves
-              : metric === 'wins'
-                ? r.wins
-                : metric === 'interceptions'
-                  ? r.interceptions
-                  : metric === 'tournament_goals'
-                    ? r.tournamentGoals
-                    : metric === 'tournament_assists'
-                      ? r.tournamentAssists
-                      : metric === 'tournament_saves'
-                        ? r.tournamentSaves
-                        : r.tacklesWon;
-    return `**#${i + 1}** <@${r.userId}> — **${val}**`;
-  });
-  return new EmbedBuilder()
-    .setColor(0xfacc15)
-    .setTitle(`🏆 Leaderboard (${metric})`)
-    .setDescription(lines.join('\n') || 'No stats yet.');
-}
-
 export function buildHelpEmbed(): EmbedBuilder {
   return new EmbedBuilder()
     .setColor(0x0ea5e9)
@@ -284,7 +248,7 @@ export function buildHelpEmbed(): EmbedBuilder {
     .setDescription(
       '**Match:** `/create` (Classic / Knockout • 3v3 / 5v5 • Casual / Tournament) `/join` `/leave` `/kick` `/lineup` `/livescore` `/formation` `/tl` `/ratings`\n' +
         '**Tactics:** `/swap` `/cc` `/ch` `/ctn` `/sub` `/toss` `/start` `/yeet` `/twoleg` `/design`\n' +
-        '**Profile & Card:** `/profile` `/rank` `/stats` `/tprofile` `/playercard` `/badges` `/leaderboard`\n' +
+        '**Profile & Card:** `/profile` `/rank` `/stats` `/tprofile` `/badges` `/leaderboard`\n' +
         '**Economy & Shop:** `/bal` `/cd` `/daily` `/weekly` `/monthly` `/vote` `/reminders` `/shop` `/buy` `/inv` `/celebration` `/quests`\n' +
         '**Community & Admin:** `/predict` `/fantasy` `/tournament` `/gif` `/image` `/shopadmin` `/econadmin` `/voteadmin` `/profileadmin` `/questadmin` `/badgeadmin` `/predictadmin` `/botadmin`',
     );

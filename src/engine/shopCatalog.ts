@@ -1,5 +1,5 @@
 import type { CareerStatsRow } from '../storage/types.js';
-import type { CardTierId, ShopCatalogItem } from '../types/economy.js';
+import type { ShopCatalogItem } from '../types/economy.js';
 
 export const BSC_EMOJI = '<:bsc_coin:1586781491692830943>';
 export const TOKEN_EMOJI = '<:bs_token:1586412180306137252>';
@@ -88,48 +88,4 @@ export function computeUnlockedMilestoneBadgeIds(stats: CareerStatsRow | null): 
   if (stats.saves >= 300) unlocked.push('saves_300');
   if (stats.matchesPlayed >= 100) unlocked.push('veteran_100');
   return unlocked;
-}
-
-export interface PlayerCardRatings {
-  ovr: number;
-  tier: CardTierId;
-  pos: string;
-  pac: number;
-  sho: number;
-  pas: number;
-  dri: number;
-  def: number;
-  phy: number;
-}
-
-const clampStat = (v: number) => Math.max(45, Math.min(99, Math.round(v)));
-
-export function computePlayerCardRatings(stats: CareerStatsRow | null): PlayerCardRatings {
-  const mp = stats?.matchesPlayed ?? 0;
-  // Smooth small sample sizes (prior of 6 matches) so 1 match cannot inflate stats straight to 99
-  const denom = mp + 6;
-  const s = stats;
-  const gPer = (s?.goals ?? 0) / denom;
-  const aPer = (s?.assists ?? 0) / denom;
-  const svPer = (s?.saves ?? 0) / denom;
-  const driPer = (s?.successfulDribbles ?? 0) / denom;
-  const passPer = (s?.passesCompleted ?? 0) / denom;
-  const defPer = ((s?.interceptions ?? 0) + (s?.tacklesWon ?? 0)) / denom;
-  const pwPer = (s?.possessionWon ?? 0) / denom;
-  const winRate = (s?.wins ?? 0) / denom;
-
-  const pac = clampStat(60 + driPer * 11 + winRate * 12);
-  const sho = clampStat(58 + gPer * 24 + ((s?.shotsTaken ?? 0) / denom) * 5);
-  const pas = clampStat(59 + aPer * 20 + passPer * 8);
-  const dri = clampStat(60 + driPer * 14 + aPer * 6);
-  const def = clampStat(55 + defPer * 18 + svPer * 12);
-  const phy = clampStat(59 + pwPer * 9 + Math.min(18, mp * 0.15));
-
-  const ovr = clampStat((pac + sho + pas + dri + def + phy) / 6 + Math.min(6, (s?.mvps ?? 0) * 0.35));
-  const tier: CardTierId =
-    ovr >= 93 ? 'TOTY' : ovr >= 89 ? 'ICON' : ovr >= 85 ? 'HERO' : ovr >= 80 ? 'TOTW' : ovr >= 75 ? 'GOLD' : ovr >= 65 ? 'SILVER' : 'BRONZE';
-
-  const pos = svPer >= gPer && svPer >= aPer && mp > 0 && svPer >= 0.4 ? 'GK' : def > sho && def > pas ? 'DEF' : aPer >= gPer && pas > sho ? 'MID' : 'FW';
-
-  return { ovr, tier, pos, pac, sho, pas, dri, def, phy };
 }

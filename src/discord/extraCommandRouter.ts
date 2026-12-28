@@ -1,7 +1,7 @@
 import type { AutocompleteInteraction, ChatInputCommandInteraction } from 'discord.js';
 import type { IMatchStore } from '../storage/types.js';
 import { handleBadgeAutocomplete, handleBadgesCommand, handlePredictCommand } from './badgeAndPredictCommands.js';
-import { handleBalanceOrClaimCommand, handlePlayerCardCommand, handleQuestsCommand } from './economyCommands.js';
+import { handleBalanceOrClaimCommand, handleQuestsCommand } from './economyCommands.js';
 import { handleEconAdminCommand, handleRemindersCommand } from './econAdminCommands.js';
 import { handleFantasyCommand } from './fantasyCommands.js';
 import { handleGifAutocomplete } from './adminCommands.js';
@@ -26,10 +26,6 @@ export async function routeExtraSlashCommand(
   }
   if (cmd === 'quests' || cmd === 'questadmin') {
     await handleQuestsCommand(interaction, store, ownerIds);
-    return true;
-  }
-  if (cmd === 'playercard') {
-    await handlePlayerCardCommand(interaction, store);
     return true;
   }
   if (cmd === 'rank') {
