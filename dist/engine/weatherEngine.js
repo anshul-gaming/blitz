@@ -1,5 +1,13 @@
-import { BASE_FIVE_SHOTS, FIRST_TIME_SHOTS } from './constants.js';
 import { pushEvent } from './matchUtils.js';
+const RAIN_SHOT_CAPS = {
+    ATK_DRIBBLE: 8,
+    ATK_LONG_SHOT: 5,
+    ATK_TIMED_SHOT: 4,
+    MID_DRIBBLE: 5,
+    MID_LONG_SHOT: 4,
+    DEF_DRIBBLE: 5,
+    DEF_LONG_SHOT: 4,
+};
 export function isRainingMatch(match) {
     return match.matchVenue?.weather === 'Rain';
 }
@@ -24,20 +32,12 @@ export function createWeatherCycleForVenue(venue, teamSize = '3v3', randomFn = M
         rainOccurred: false,
     };
 }
-/** Adjusts shot placement menus while Rain is active: Dribble -2, Long Shot = 5, Timed Shot = 4. */
+/** Adjusts shot placement menus while Rain is active: ATK 8/5/4, MID 5/4, DEF 5/4. */
 export function getWeatherAdjustedShotOptions(context, baseOptions, isRain) {
     if (!isRain)
         return baseOptions;
-    if (context === 'ATK_DRIBBLE' || context === 'MID_DRIBBLE' || context === 'DEF_DRIBBLE') {
-        return baseOptions.slice(0, Math.max(2, baseOptions.length - 2));
-    }
-    if (context === 'ATK_LONG_SHOT' || context === 'MID_LONG_SHOT' || context === 'DEF_LONG_SHOT') {
-        return BASE_FIVE_SHOTS;
-    }
-    if (context === 'ATK_TIMED_SHOT') {
-        return FIRST_TIME_SHOTS;
-    }
-    return baseOptions;
+    const cap = RAIN_SHOT_CAPS[context];
+    return cap !== undefined ? baseOptions.slice(0, Math.min(cap, baseOptions.length)) : baseOptions;
 }
 /** Transitions match weather dynamically (Sunny -> Rain -> Sunny) as match turns progress. */
 export function applyDynamicWeatherTick(match, events) {
@@ -52,7 +52,7 @@ export function applyDynamicWeatherTick(match, events) {
         venue.weather = 'Rain';
         venue.tempC = Math.max(10, wc.initialTempC - 4);
         wc.rainOccurred = true;
-        pushEvent(match, events, '🌧️ **Weather Shift: Sunny → Rain!**\n*Wet pitch conditions — Dribble shots **-2**, Long Shot **5**, Timed Shot **4**.*');
+        pushEvent(match, events, '🌧️ **Weather Shift: Sunny → Rain!**\n*Wet pitch conditions — ATK: **8/5/4** • MID: **5/4** • DEF: **5/4** shot options.*');
         return;
     }
     if (wc.rainEndTurn !== null && match.turn >= wc.rainEndTurn && venue.weather === 'Rain') {
