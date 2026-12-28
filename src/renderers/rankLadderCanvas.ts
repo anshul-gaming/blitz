@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createCanvas, type Image } from '@napi-rs/canvas';
-import { RANK_TIERS_ASC, type RankTierDef, type SeasonRankId } from '../engine/rankSystem.js';
+import { getAscendingTiersForTrack, type RankTierDef, type RankTrackId, type SeasonRankId } from '../engine/rankSystem.js';
 import { drawRoundedRectPath, ensureCanvasFonts, loadCachedImage } from './avatarCache.js';
 
 const RANK_ASSETS_DIR = path.resolve(process.cwd(), 'assets', 'ranks');
@@ -143,8 +143,11 @@ function drawBotBrandLogo(
 export async function renderRankLadderCard(params: {
   globalTierId: SeasonRankId;
   championsTierId: SeasonRankId;
+  track?: RankTrackId;
   botIconUrl?: string | null;
 }): Promise<Buffer> {
+  const track = params.track ?? 'global';
+  const tiersAsc = getAscendingTiersForTrack(track);
   ensureCanvasFonts();
   const W = 1200;
   const H = 520;
@@ -175,7 +178,7 @@ export async function renderRankLadderCard(params: {
   // Top-left branding: BLITZ [Logo] / SOCCER
   const [botImg, crestImgs] = await Promise.all([
     loadCachedImage(params.botIconUrl ?? null),
-    Promise.all(RANK_TIERS_ASC.map((t) => loadCachedImage(`rank://${t.id}.png`))),
+    Promise.all(tiersAsc.map((t) => loadCachedImage(`rank://${t.id}.png`))),
   ]);
 
   ctx.textAlign = 'left';
@@ -189,7 +192,13 @@ export async function renderRankLadderCard(params: {
 
   ctx.fillStyle = '#7dd3fc';
   ctx.font = '800 13px sans-serif';
-  ctx.fillText('SEASON RANK LADDER  •  IMPACT / 10 PER MATCH', 46, 132);
+  ctx.fillText(
+    track === 'champions'
+      ? 'CHAMPIONS DIVISION  •  OFFICIAL TOURNAMENTS'
+      : 'GLOBAL DIVISION  •  ALL MATCHES RANKING',
+    46,
+    132,
+  );
 
   // Ascending staircase of 8 rank ribbons
   const x0 = 48;
@@ -199,7 +208,7 @@ export async function renderRankLadderCard(params: {
   const stepY = 22;
   const floorY = 486;
 
-  RANK_TIERS_ASC.forEach((tier, idx) => {
+  tiersAsc.forEach((tier, idx) => {
     const x = x0 + idx * dx;
     const cx = x + colW / 2 - 4;
     const cy = cy0 - idx * stepY;

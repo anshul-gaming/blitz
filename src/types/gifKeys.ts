@@ -96,5 +96,6 @@ export type BotImageKey =
   | 'playercard_cover'
   | 'default_profile_banner'
   | 'rank_ladder'
+  | 'rank_ladder_tournament'
   | 'forfeit';
 

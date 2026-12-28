@@ -279,15 +279,15 @@ describe('Player Profiles, Presets & Detailed Match Stats', () => {
     });
     expect(computeSeasonRank(mkStats(0))).toContain('Bronze');
     expect(computeSeasonRank(mkStats(0))).toContain('<:bs_rank_bronze:');
-    expect(computeSeasonRank(mkStats(20))).toContain('Silver');
-    expect(computeSeasonRank(mkStats(20))).toContain('<:bs_rank_silver:');
-    expect(computeSeasonRank(mkStats(50))).toContain('Pro');
-    expect(computeSeasonRank(mkStats(100))).toContain('Platinum');
-    expect(computeSeasonRank(mkStats(175))).toContain('Diamond');
-    expect(computeSeasonRank(mkStats(275))).toContain('Elite');
-    expect(computeSeasonRank(mkStats(400))).toContain('Champion');
-    expect(computeSeasonRank(mkStats(550))).toContain('Legend');
-    expect(computeSeasonRank(mkStats(550))).toContain('<:bs_rank_legend:');
+    expect(computeSeasonRank(mkStats(200))).toContain('Silver');
+    expect(computeSeasonRank(mkStats(200))).toContain('<:bs_rank_silver:');
+    expect(computeSeasonRank(mkStats(300))).toContain('Pro');
+    expect(computeSeasonRank(mkStats(500))).toContain('Platinum');
+    expect(computeSeasonRank(mkStats(700))).toContain('Diamond');
+    expect(computeSeasonRank(mkStats(1000))).toContain('Elite');
+    expect(computeSeasonRank(mkStats(1250))).toContain('Champion');
+    expect(computeSeasonRank(mkStats(1500))).toContain('Legend');
+    expect(computeSeasonRank(mkStats(1500))).toContain('<:bs_rank_legend:');
 
     await store.close();
   });
