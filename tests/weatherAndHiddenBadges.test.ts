@@ -12,9 +12,13 @@ import {
   finalizeTurnProgress,
   getWeatherAdjustedShotOptions,
   performToss,
+  pickSetPiecePlayer,
+  selectFreeKickMode,
   startMatch,
   submitDuelChoice,
   submitKickoff,
+  submitSaveAttempt,
+  submitShotChoice,
 } from '../src/engine/stateMachine.js';
 import { BADGE_DEFS } from '../src/engine/shopCatalog.js';
 import { renderBadgesVaultCard } from '../src/renderers/badgesCardCanvas.js';
@@ -22,23 +26,17 @@ import { SqliteMatchStore } from '../src/storage/matchStore.js';
 import { createFullMatch } from './helpers.js';
 
 describe('Dynamic Weather & Hidden Secret Badges', () => {
-  it('transitions Sunny -> Rain -> Sunny during a match and enforces Rain shot counts (ATK 8/5/4, MID 5/4, DEF 5/4)', () => {
-    // Pure shot option checks under Rain vs Sunny
-    expect(getWeatherAdjustedShotOptions('ATK_DRIBBLE', SHOT_CATALOG.ATK_DRIBBLE, false).length).toBe(10);
-    expect(getWeatherAdjustedShotOptions('ATK_DRIBBLE', SHOT_CATALOG.ATK_DRIBBLE, true).length).toBe(8);
-    expect(getWeatherAdjustedShotOptions('MID_DRIBBLE', SHOT_CATALOG.MID_DRIBBLE, true).length).toBe(5);
-    expect(getWeatherAdjustedShotOptions('DEF_DRIBBLE', SHOT_CATALOG.DEF_DRIBBLE, true).length).toBe(5);
-    expect(getWeatherAdjustedShotOptions('ATK_LONG_SHOT', SHOT_CATALOG.ATK_LONG_SHOT, false).length).toBe(7);
-    expect(getWeatherAdjustedShotOptions('ATK_LONG_SHOT', SHOT_CATALOG.ATK_LONG_SHOT, true).length).toBe(5);
-    expect(getWeatherAdjustedShotOptions('MID_LONG_SHOT', SHOT_CATALOG.MID_LONG_SHOT, true).length).toBe(4);
-    expect(getWeatherAdjustedShotOptions('DEF_LONG_SHOT', SHOT_CATALOG.DEF_LONG_SHOT, true).length).toBe(4);
-    expect(getWeatherAdjustedShotOptions('ATK_TIMED_SHOT', SHOT_CATALOG.ATK_TIMED_SHOT, false).length).toBe(5);
-    expect(getWeatherAdjustedShotOptions('ATK_TIMED_SHOT', SHOT_CATALOG.ATK_TIMED_SHOT, true).length).toBe(4);
+  it('transitions Sunny -> Rain -> Sunny without reducing shot options, and spills Try #2 saves (normal & Direct FK) to Corners during Rain', () => {
+    // Shot counts remain normal even during Rain
+    expect(getWeatherAdjustedShotOptions('ATK_DRIBBLE', SHOT_CATALOG.ATK_DRIBBLE, true).length).toBe(10);
+    expect(getWeatherAdjustedShotOptions('MID_DRIBBLE', SHOT_CATALOG.MID_DRIBBLE, true).length).toBe(6);
+    expect(getWeatherAdjustedShotOptions('DEF_DRIBBLE', SHOT_CATALOG.DEF_DRIBBLE, true).length).toBe(6);
+    expect(getWeatherAdjustedShotOptions('ATK_LONG_SHOT', SHOT_CATALOG.ATK_LONG_SHOT, true).length).toBe(7);
+    expect(getWeatherAdjustedShotOptions('ATK_TIMED_SHOT', SHOT_CATALOG.ATK_TIMED_SHOT, true).length).toBe(5);
 
-    // Full match dynamic lifecycle test
     const m = createFullMatch('u1');
     m.matchVenue = { stadium: 'Wembley Stadium, England', pitch: 'Lush', weather: 'Sunny', tempC: 27, referee: 'Taylor' };
-    m.weatherCycle = { initialWeather: 'Sunny', initialTempC: 27, rainStartTurn: 3, rainEndTurn: 5, rainOccurred: false };
+    m.weatherCycle = { initialWeather: 'Sunny', initialTempC: 27, rainStartTurn: 3, rainEndTurn: 6, rainOccurred: false };
     performToss(m, 'u1', () => 0.1);
     chooseTossOption(m, 'u1', 'CENTRE');
     startMatch(m, 'u1');
@@ -51,38 +49,66 @@ describe('Dynamic Weather & Hidden Secret Badges', () => {
     expect(m.turn).toBe(3);
     expect(m.matchVenue.weather).toBe('Rain');
     expect(m.weatherCycle.rainOccurred).toBe(true);
-    expect(rainEvents.join('\n')).toContain('Sunny → Rain');
+    expect(rainEvents.join('\n')).toContain('Slippery Gloves');
 
-    // Trigger ATK_DRIBBLE and verify 8 options + Rain indicator in shooting prompt
+    // Trigger ATK_DRIBBLE: keeps all 10 shots; Try #1 save still catches cleanly, Try #2 spills to Corner in Rain
     m.subPhase = 'DUEL';
     m.duel = { kind: 'ATK_VS_DEF', possessingTeam: 1, possessionRole: 'ATK', facingRole: 'DEF', keepUpgrade: null, possessionChoice: null, facingChoice: null };
     submitDuelChoice(m, 'u1', 'POSSESSION', 'DRIBBLE');
     submitDuelChoice(m, 'u6', 'FACING', 'PASS_BACK');
-    expect(m.shooting?.options.length).toBe(8);
-    const shotPrompt = buildActivePhasePayload(m, Math.floor(Date.now() / 1000) + 60);
-    expect(shotPrompt?.embeds[0]!.toJSON().description).toContain('🌧️ Rain');
+    expect(m.shooting?.options.length).toBe(10);
+    submitShotChoice(m, 'u1', 'Chip');
 
-    // Advance past turn 5 -> Rain clears back to Sunny -> ATK_TIMED_SHOT has 5 again, vs 4 during rain
-    m.subPhase = 'DUEL';
-    m.shooting = null;
-    m.duel = { kind: 'ATK_VS_DEF', possessingTeam: 1, possessionRole: 'ATK', facingRole: 'DEF', keepUpgrade: 'TIMED_SHOT', possessionChoice: null, facingChoice: null };
-    submitDuelChoice(m, 'u1', 'POSSESSION', 'TIMED_SHOT');
-    submitDuelChoice(m, 'u6', 'FACING', 'DRIBBLE');
-    expect(m.shooting?.options.length).toBe(4);
+    const savePrompt = buildActivePhasePayload(m, Math.floor(Date.now() / 1000) + 60);
+    expect(savePrompt?.embeds[0]!.toJSON().description).toContain('🌧️ Rain (Try #2+→Corner)');
 
-    m.turn = 4;
+    // Miss Try #1, Save on Try #2 during Rain -> Corner Kick!
+    expect(submitSaveAttempt(m, 'u6', 'Centre').phaseChanged).toBe(false);
+    const rainCornerRes = submitSaveAttempt(m, 'u6', 'Chip');
+    expect(rainCornerRes.phaseChanged).toBe(true);
+    expect(rainCornerRes.gifEvent).toBe('dribble_shot_corner');
+    expect(rainCornerRes.events.join('\n')).toContain('Slippery Gloves (#2)');
+    expect(m.subPhase).toBe('SET_PIECE_CAPTAIN_PICK');
+    expect(m.captainPick?.kind).toBe('CORNER_KICK');
+
+    // Direct Free Kick during Rain follows exact same rule: Try #2 save -> Corner Kick, Try #1 -> holds cleanly
+    m.captainPick = { kind: 'FREE_KICK', team: 1, reason: 'Foul' };
+    selectFreeKickMode(m, 'u1', 'DIRECT');
+    pickSetPiecePlayer(m, 'u1', 'ATK');
+    submitShotChoice(m, 'u1', 'Curve');
+    expect(submitSaveAttempt(m, 'u6', 'Power').phaseChanged).toBe(false);
+    const fkRainCorner = submitSaveAttempt(m, 'u6', 'Curve');
+    expect(fkRainCorner.phaseChanged).toBe(true);
+    expect(fkRainCorner.gifEvent).toBe('corner_save');
+    expect(m.captainPick?.kind).toBe('CORNER_KICK');
+
+    // Try #1 save during Rain still catches cleanly!
+    m.captainPick = { kind: 'FREE_KICK', team: 1, reason: 'Foul' };
+    selectFreeKickMode(m, 'u1', 'DIRECT');
+    pickSetPiecePlayer(m, 'u1', 'ATK');
+    submitShotChoice(m, 'u1', 'Knuckle');
+    const fkTry1Hold = submitSaveAttempt(m, 'u6', 'Knuckle');
+    expect(fkTry1Hold.gifEvent).toBe('free_kick_save');
+    expect(m.subPhase).toBe('DUEL');
+
+    // Advance past turn 6 -> Rain clears back to Sunny -> Try #2 catches cleanly again
+    m.turn = 5;
     const sunnyEvents: string[] = [];
     finalizeTurnProgress(m, sunnyEvents, Date.now());
-    expect(m.turn).toBe(5);
+    expect(m.turn).toBe(6);
     expect(m.matchVenue.weather).toBe('Sunny');
     expect(sunnyEvents.join('\n')).toContain('Rain → Sunny');
 
     m.subPhase = 'DUEL';
-    m.shooting = null;
     m.duel = { kind: 'ATK_VS_DEF', possessingTeam: 1, possessionRole: 'ATK', facingRole: 'DEF', keepUpgrade: null, possessionChoice: null, facingChoice: null };
     submitDuelChoice(m, 'u1', 'POSSESSION', 'LONG_SHOT');
     submitDuelChoice(m, 'u6', 'FACING', 'DRIBBLE');
     expect(m.shooting?.options.length).toBe(7);
+    submitShotChoice(m, 'u1', 'Top Right');
+    expect(submitSaveAttempt(m, 'u6', 'Centre').phaseChanged).toBe(false);
+    const drySave2 = submitSaveAttempt(m, 'u6', 'Top Right');
+    expect(drySave2.gifEvent).toBe('longshot_save');
+    expect(m.subPhase).toBe('DUEL');
   });
 
   it('tracks visited stadiums, evaluates all 6 Nano Banana hidden badges, and hides them from /badges vault', async () => {

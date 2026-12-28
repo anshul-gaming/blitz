@@ -30,8 +30,9 @@ function startAfterMidfieldFoul() {
 }
 
 describe('Direct & Indirect Free Kick Mechanism', () => {
-  it('presents Direct vs Indirect dropdown then taker dropdown, and resolves Direct 4-shot + 50% corner on save', () => {
+  it('presents Direct vs Indirect dropdown then taker dropdown, and resolves Direct 4-shot with standard Try #1/#2 save & Try #3 corner', () => {
     const mCorner = startAfterMidfieldFoul();
+    mCorner.matchVenue = { stadium: 'Wembley Stadium, England', pitch: 'Lush', weather: 'Sunny', tempC: 25, referee: 'Taylor' };
     expect(mCorner.subPhase).toBe('SET_PIECE_CAPTAIN_PICK');
     expect(mCorner.captainPick?.kind).toBe('FREE_KICK');
 
@@ -59,20 +60,24 @@ describe('Direct & Indirect Free Kick Mechanism', () => {
     expect(mCorner.shooting?.options.length).toBe(4);
     submitShotChoice(mCorner, 'u1', 'Curve');
 
-    // Save with rng < 0.5 -> 50% Corner Kick!
-    const cornerRes = submitSaveAttempt(mCorner, 'u6', 'Curve', Date.now(), () => 0.25);
+    // Miss Try #1 & #2, save on Try #3 (Sunny) -> Corner Kick!
+    expect(submitSaveAttempt(mCorner, 'u6', 'Knuckle').phaseChanged).toBe(false);
+    expect(submitSaveAttempt(mCorner, 'u6', 'Power').phaseChanged).toBe(false);
+    const cornerRes = submitSaveAttempt(mCorner, 'u6', 'Curve');
     expect(cornerRes.phaseChanged).toBe(true);
     expect(cornerRes.gifEvent).toBe('corner_save');
     expect(mCorner.subPhase).toBe('SET_PIECE_CAPTAIN_PICK');
     expect(mCorner.captainPick?.kind).toBe('CORNER_KICK');
     expect(mCorner.captainPick?.team).toBe(1);
 
-    // Save with rng >= 0.5 -> Defender holds cleanly!
+    // Save on Try #1 or Try #2 (Sunny) -> Defender holds cleanly with free_kick_save!
     const mSave = startAfterMidfieldFoul();
+    mSave.matchVenue = { stadium: 'Wembley Stadium, England', pitch: 'Lush', weather: 'Sunny', tempC: 25, referee: 'Taylor' };
     selectFreeKickMode(mSave, 'u1', 'DIRECT');
     pickSetPiecePlayer(mSave, 'u1', 'ATK');
     submitShotChoice(mSave, 'u1', 'Power');
-    const holdRes = submitSaveAttempt(mSave, 'u6', 'Power', Date.now(), () => 0.75);
+    expect(submitSaveAttempt(mSave, 'u6', 'Curve').phaseChanged).toBe(false);
+    const holdRes = submitSaveAttempt(mSave, 'u6', 'Power');
     expect(holdRes.phaseChanged).toBe(true);
     expect(holdRes.gifEvent).toBe('free_kick_save');
     expect(mSave.subPhase).toBe('DUEL');
