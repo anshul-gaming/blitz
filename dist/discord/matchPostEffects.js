@@ -2,7 +2,7 @@ import { MessageFlags } from 'discord.js';
 import { SHOOTOUT_WINDOW_SECONDS } from '../engine/constants.js';
 import { getRequiredPlayerCount } from '../engine/fiveVfiveEngine.js';
 import { BSC_EMOJI } from '../engine/shopCatalog.js';
-import { canShowLivescore, evaluateHiddenBadgeUnlocks, getBotTurnStepKey, joinMatch, prelockBotDuelSidesIfMixed } from '../engine/stateMachine.js';
+import { canShowLivescore, evaluateHiddenBadgeUnlocks, getBotTurnStepKey, isCasualBotLobbyMatch, isOfficialTournamentMatch, joinMatch, prelockBotDuelSidesIfMixed, } from '../engine/stateMachine.js';
 import { MATCH_CASH_PAYOUTS_ENABLED, computeMatchRewards, getIstDateKey, getIstWeekKey, getUtcDateKey } from '../engine/matchRewards.js';
 import { computeMvpUserId } from '../storage/types.js';
 import { buildTurnOutcomePayload } from './duelEmbeds.js';
@@ -99,7 +99,8 @@ export async function handleFillBotsCommand(ctx, interaction) {
         const added = fillLobbyWithPracticeBots(match);
         await ctx.persistAndReschedule(match);
         const lobbyImg = await getOptionalImage(ctx.store, interaction.guildId, resolveLobbyImageKey(match.mode, match.matchType));
-        const banner = `🤖 Added **${added}** practice bot(s)!`;
+        const note = !isOfficialTournamentMatch(match) ? '\n*Casual bot match: career stats & quests disabled.*' : '';
+        const banner = `🤖 Added **${added}** practice bot(s)!${note}`;
         const payload = canShowLivescore(match)
             ? await buildLivescorePayloadAsync(match, banner, await getScoreboardCoverUrl(ctx.store, match))
             : buildLobbyPayload(match, banner, lobbyImg);
@@ -159,6 +160,12 @@ export async function resolvePersonalizedCelebrationGif(store, match, res, fallb
     return fallbackGif;
 }
 export async function applyPostMatchEconomyAndRewards(store, channel, match) {
+    if (isCasualBotLobbyMatch(match)) {
+        await channel
+            .send({ content: '🤖 *Casual match with bots — career stats, rank points, and quests were not credited.*' })
+            .catch(() => { });
+        return;
+    }
     const mvpId = computeMvpUserId(match, null);
     const payouts = computeMatchRewards(match, mvpId);
     const now = Date.now();

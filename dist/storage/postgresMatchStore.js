@@ -1,6 +1,6 @@
 import { Pool } from 'pg';
 import { calculateImpactPoints, getMatchWinnerTeam, getParticipatingPlayerStats } from '../engine/matchStats.js';
-import { isOfficialTournamentMatch } from '../engine/matchVisibility.js';
+import { isCasualBotLobbyMatch, isOfficialTournamentMatch } from '../engine/matchVisibility.js';
 import { computeMatchRankDelta } from '../engine/rankSystem.js';
 import { PostgresAdminStore } from './postgresAdminStore.js';
 import { PostgresEconomyStore } from './postgresEconomyStore.js';
@@ -94,7 +94,9 @@ export class PostgresMatchStore {
                 s1, s2, winnerTeam, match.turn, match.startedAt, match.finishedAt ?? Date.now(), JSON.stringify(match.stats),
             ]);
             const isTourney = isOfficialTournamentMatch(match);
-            const rows = getParticipatingPlayerStats(match).filter((s) => !s.userId.startsWith('bot_'));
+            const rows = isCasualBotLobbyMatch(match)
+                ? []
+                : getParticipatingPlayerStats(match).filter((s) => !s.userId.startsWith('bot_'));
             if (rows.length > 0) {
                 await client.query(`INSERT INTO player_career_stats (user_id, guild_id, username)
            SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[])
