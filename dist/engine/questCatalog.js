@@ -46,7 +46,7 @@ export const DAILY_QUEST_POOL = [
     t('Gameday Grind', 'Complete 3 full matches today.', 'matches', 3, 6000),
     t('Pitch Regular', 'Complete 4 full matches today.', 'matches', 4, 7500),
     t('Matchday Marathon', 'Complete 5 full matches today.', 'matches', 5, 9000),
-    t('Iron Stamina', 'Complete 7 full matches today.', 'matches', 7, 11000),
+    t('Pitch Marathon', 'Complete 7 full matches today.', 'matches', 7, 11000),
     t('Taste of Victory', 'Win 1 match today.', 'wins', 1, 4500),
     t('Victory Lap', 'Win 2 matches today.', 'wins', 2, 6000),
     t('Winning Habit', 'Win 3 matches today.', 'wins', 3, 7500),

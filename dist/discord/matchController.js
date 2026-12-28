@@ -16,6 +16,7 @@ import { MatchTimerManager, getPendingTurnUserIds } from './matchTimers.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
 import { handleProfileAdminCommand, handleProfileCommand, } from './profileCommands.js';
 import { buildProfileDisplayPayload, buildTournamentProfilePayload } from './profileEmbeds.js';
+import { handleQuestTabButton } from './questCommands.js';
 export class MatchController {
     client;
     store;
@@ -244,6 +245,8 @@ export class MatchController {
         await this.enqueue(interaction.channelId, () => executeMatchCommand(this, interaction));
     }
     handleButton(interaction) {
+        if (interaction.customId.startsWith('blitz_quest:'))
+            return handleQuestTabButton(interaction, this.store);
         return handleButtonInteraction(this, interaction);
     }
     handleModalSubmit(interaction) {
