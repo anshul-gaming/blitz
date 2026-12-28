@@ -1,6 +1,6 @@
 import { MessageFlags, type ChatInputCommandInteraction } from 'discord.js';
 import { SHOOTOUT_WINDOW_SECONDS } from '../engine/constants.js';
-import { changeCaptain, changeHost, changeTeamName, kickPlayer, substitutePlayer, swapPlayers, type UserIdentity } from '../engine/stateMachine.js';
+import { changeCaptain, changeHost, changeTeamName, confirmSubstitution, kickPlayer, requestSubstitution, swapPlayers, type UserIdentity } from '../engine/stateMachine.js';
 import type { MatchState, Position, SlotNumber, TeamId } from '../types/match.js';
 import {
   buildActivePhasePromptAsync,
@@ -10,7 +10,7 @@ import {
   buildLobbyPayload,
   buildShootoutPromptPayload,
 } from './embeds.js';
-import { attachGifToPayload } from './gifHelper.js';
+import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
 import { getOptionalImage, getScoreboardCoverUrl, resolveLobbyImageKey } from './imageHelper.js';
 import type { ControllerContext } from './interactionHandlers.js';
 import { hasMatchAdminPower } from './matchPostEffects.js';
@@ -149,9 +149,13 @@ export async function handleTeamMatchCommand(
       await helpers.replyEphemeralError(interaction, '❌ No bots.');
       return true;
     }
+    if (!ctx.ownerIds?.has(targetUser.id) && (await ctx.store.economy.isBlacklisted(guildId, targetUser.id))) {
+      await helpers.replyEphemeralError(interaction, `🚫 **${targetUser.username}** is blacklisted and cannot sub in.`);
+      return true;
+    }
     const member = interaction.guild ? await interaction.guild.members.fetch(targetUser.id).catch(() => null) : null;
     const slotOpt = interaction.options.getInteger('slot') as SlotNumber | null;
-    const res = substitutePlayer(
+    const res = requestSubstitution(
       existing,
       interaction.user.id,
       interaction.options.getString('pos', true) as Position,
@@ -163,7 +167,20 @@ export async function handleTeamMatchCommand(
       return true;
     }
     await ctx.persistAndReschedule(existing);
-    const gifUrl = await ctx.store.getGif(guildId, 'sub');
+    await helpers.replySuccess(interaction, { content: res.events.join('\n') });
+    return true;
+  }
+
+  if (cmd === 'subconfirm') {
+    const member = interaction.guild ? await interaction.guild.members.fetch(interaction.user.id).catch(() => null) : null;
+    const identity = helpers.toUserIdentity(member?.user ? { ...member.user, displayName: member.displayName } : interaction.user);
+    const res = confirmSubstitution(existing, identity);
+    if (!res.ok) {
+      await helpers.replyEphemeralError(interaction, `❌ ${res.error}`);
+      return true;
+    }
+    await ctx.persistAndReschedule(existing);
+    const gifUrl = await resolveGifFromStore(ctx.store, guildId, 'sub');
     const sbCover = await getScoreboardCoverUrl(ctx.store, existing);
     await helpers.replySuccess(interaction, attachGifToPayload(await buildLivescorePayloadAsync(existing, res.events.join('\n'), sbCover), gifUrl));
     if (res.refreshActivePrompt) await refreshPromptAfterRosterChange(ctx, existing);

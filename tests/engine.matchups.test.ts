@@ -213,25 +213,31 @@ describe('Matchups, Keep Upgrades, Tackles & Interceptions', () => {
     expect(m2.duel?.kind).toBe('DEF_VS_ATK');
     expect(m2.duel?.possessingTeam).toBe(2);
 
-    // 3. DEF Dribble in attacking zone intercepted -> DEF_VS_DEF
+    // 3. DEF Dribble in attacking zone loses possession (interception OR tackle) -> winning DEF faces opp ATK (DEF_VS_ATK)
     const m3 = startAtKickoff('PASS_TO_DEF');
     submitDuelChoice(m3, 'u3', 'POSSESSION', 'DRIBBLE');
     submitDuelChoice(m3, 'u4', 'FACING', 'KEEP');
     submitDuelChoice(m3, 'u3', 'POSSESSION', 'DRIBBLE');
     submitDuelChoice(m3, 'u5', 'FACING', 'KEEP');
+    expect(m3.duel?.kind).toBe('DEF_ATTACKING_VS_DEF');
     submitDuelChoice(m3, 'u3', 'POSSESSION', 'DRIBBLE');
     submitDuelChoice(m3, 'u6', 'FACING', 'DRIBBLE');
-    expect(m3.duel?.kind).toBe('DEF_VS_DEF');
+    expect(m3.duel?.kind).toBe('DEF_VS_ATK');
     expect(m3.duel?.possessingTeam).toBe(2);
+    expect(getDuelOptionSet(m3).possessionSlot.userId).toBe('u6');
+    expect(getDuelOptionSet(m3).effectiveFacingSlot.userId).toBe('u1');
 
-    // Counter-tackle in DEF_VS_DEF keeps Team 1 DEF in DEF_ATTACKING_VS_DEF
-    submitDuelChoice(m3, 'u6', 'POSSESSION', 'DRIBBLE');
-    submitDuelChoice(m3, 'u3', 'FACING', 'TACKLE');
-    // Keep in DEF_ATTACKING_VS_DEF retains possession (does NOT pass to ATK)
-    submitDuelChoice(m3, 'u3', 'POSSESSION', 'KEEP');
-    submitDuelChoice(m3, 'u6', 'FACING', 'LONG_SHOT');
-    expect(m3.duel?.kind).toBe('DEF_ATTACKING_VS_DEF');
-    expect(m3.duel?.possessionRole).toBe('DEF');
+    const m3Tackle = startAtKickoff('PASS_TO_DEF');
+    submitDuelChoice(m3Tackle, 'u3', 'POSSESSION', 'DRIBBLE');
+    submitDuelChoice(m3Tackle, 'u4', 'FACING', 'KEEP');
+    submitDuelChoice(m3Tackle, 'u3', 'POSSESSION', 'DRIBBLE');
+    submitDuelChoice(m3Tackle, 'u5', 'FACING', 'KEEP');
+    submitDuelChoice(m3Tackle, 'u3', 'POSSESSION', 'DRIBBLE');
+    submitDuelChoice(m3Tackle, 'u6', 'FACING', 'TACKLE');
+    expect(m3Tackle.duel?.kind).toBe('DEF_VS_ATK');
+    expect(m3Tackle.duel?.possessingTeam).toBe(2);
+    expect(getDuelOptionSet(m3Tackle).possessionSlot.userId).toBe('u6');
+    expect(getDuelOptionSet(m3Tackle).effectiveFacingSlot.userId).toBe('u1');
   });
 
   it('clears prior passer on Free Kick fouls so direct Free Kick goals award zero assists', () => {

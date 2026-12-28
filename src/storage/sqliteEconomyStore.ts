@@ -12,6 +12,7 @@ import {
 import {
   clearCustomShopItemsSqlite, deleteCustomShopItemSqlite, listCustomShopItemsSqlite, upsertCustomShopItemSqlite,
 } from './customShopStore.js';
+import { tryTriggerLfmPingSqlite } from './lfmStore.js';
 import type {
   DailyQuestDef,
   GuildFeatureSettings,
@@ -235,6 +236,7 @@ export class SqliteEconomyStore extends SqliteCommunityStore implements IEconomy
   async listBlacklist(g: string) { return listBlacklistSqlite(this.sqliteDb, g); }
   async getGuildSettings(g: string) { return getGuildSettingsSqlite(this.sqliteDb, g); }
   async updateGuildSettings(g: string, p: Partial<Omit<GuildFeatureSettings, 'guildId'>>) { return updateGuildSettingsSqlite(this.sqliteDb, g, p); }
+  async tryTriggerLfmPing(g: string, now = Date.now()) { return tryTriggerLfmPingSqlite(this.sqliteDb, g, now); }
   async applyCappedDailyMatchBsc(g: string, u: string, dk: string, amt: number, cap: number) { return applyCappedDailyMatchBscSqlite(this.sqliteDb, g, u, dk, amt, cap); }
   async setEconomyBalance(guildId: string, userId: string, p: { cash?: number; tokens?: number }): Promise<UserEconomy> {
     await this.getEconomy(guildId, userId);

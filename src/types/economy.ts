@@ -125,6 +125,16 @@ export interface GuildFeatureSettings {
   dailyEarnCapBsc: number;
   giveLimitEnabled?: boolean;
   giveLimitAmount?: number;
+  lfmRoleId?: string | null;
+  lastLfmAt?: number;
+}
+
+export interface LfmTriggerResult {
+  ok: boolean;
+  roleId?: string | null;
+  missingRole?: boolean;
+  nextAt?: number;
+  error?: string;
 }
 
 export interface TransferCashResult {

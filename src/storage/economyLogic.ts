@@ -10,6 +10,7 @@ export const WEEK_MS = 7 * DAY_MS;
 export const MONTH_MS = 30 * DAY_MS;
 export const VOTE_COOLDOWN_MS = 12 * 60 * 60 * 1000;
 export const GIVE_COOLDOWN_MS = 10 * 60 * 1000;
+export const LFM_COOLDOWN_MS = 5 * 60 * 1000;
 export const DEFAULT_GIVE_LIMIT_BSC = 30_000;
 export const DEFAULT_VOTE_REWARD_BSC = 2500;
 
