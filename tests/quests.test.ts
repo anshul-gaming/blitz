@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getSlashCommandJson } from '../src/discord/commands.js';
-import { handleQuestsCommand } from '../src/discord/questCommands.js';
+import { handleQuestTabButton, handleQuestsCommand } from '../src/discord/questCommands.js';
 import {
   DAILY_QUEST_POOL,
   WEEKLY_QUEST_POOL,
@@ -91,13 +91,37 @@ describe('50+ Daily & 50+ Weekly Quests with IST Reset & Per-Player Random 5', (
     expect(u1Daily.map((q) => q.title)).not.toEqual(u2Daily.map((q) => q.title));
     expect(u1Weekly.map((q) => q.title)).not.toEqual(u2Weekly.map((q) => q.title));
 
-    // /quests renders both 5-quest Daily & Weekly embeds
+    // /quests defaults to Daily Quests with Daily/Weekly swap buttons
     const qReq = fakeQuestInteraction({ cmd: 'quests', userId: 'u1' });
     await handleQuestsCommand(qReq as never, store, new Set(['owner1']));
-    const resPayload = qReq.getPayload() as { embeds: Array<{ toJSON(): { title?: string; description?: string } }> };
-    expect(resPayload.embeds).toHaveLength(2);
+    const resPayload = qReq.getPayload() as {
+      embeds: Array<{ toJSON(): { title?: string; description?: string } }>;
+      components: Array<{ toJSON(): { components: Array<{ custom_id: string; disabled?: boolean }> } }>;
+    };
+    expect(resPayload.embeds).toHaveLength(1);
     expect(resPayload.embeds[0]!.toJSON().title).toContain('Daily Quests');
-    expect(resPayload.embeds[1]!.toJSON().title).toContain('Weekly Quests');
+    const tabBtns = resPayload.components[0]!.toJSON().components;
+    expect(tabBtns.map((b) => b.custom_id)).toEqual(['blitz_quest:u1:daily', 'blitz_quest:u1:weekly']);
+    expect(tabBtns[0]!.disabled).toBe(true);
+    expect(tabBtns[1]!.disabled).toBe(false);
+
+    // Clicking the Weekly button swaps in-place to Weekly Quests
+    let swapped: unknown = null;
+    await handleQuestTabButton(
+      {
+        customId: 'blitz_quest:u1:weekly',
+        guildId: 'g1',
+        user: { id: 'u1' },
+        deferUpdate: async () => {},
+        editReply: async (p: unknown) => { swapped = p; },
+        reply: async () => {},
+      } as never,
+      store,
+    );
+    const swappedRes = swapped as typeof resPayload;
+    expect(swappedRes.embeds).toHaveLength(1);
+    expect(swappedRes.embeds[0]!.toJSON().title).toContain('Weekly Quests');
+    expect(swappedRes.components[0]!.toJSON().components[1]!.disabled).toBe(true);
 
     // /questadmin set overrides ONLY slot 2 for everyone, keeping other 4 slots per-player random!
     const setReq = fakeQuestInteraction({

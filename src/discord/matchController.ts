@@ -37,6 +37,7 @@ import {
   handleProfileCommand,
 } from './profileCommands.js';
 import { buildProfileDisplayPayload, buildTournamentProfilePayload } from './profileEmbeds.js';
+import { handleQuestTabButton } from './questCommands.js';
 
 export class MatchController implements ControllerContext {
   readonly matches = new Map<string, MatchState>();
@@ -262,6 +263,7 @@ export class MatchController implements ControllerContext {
   }
 
   handleButton(interaction: ButtonInteraction): Promise<void> {
+    if (interaction.customId.startsWith('blitz_quest:')) return handleQuestTabButton(interaction, this.store);
     return handleButtonInteraction(this, interaction);
   }
   handleModalSubmit(interaction: ModalSubmitInteraction): Promise<void> {
