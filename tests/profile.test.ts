@@ -260,7 +260,7 @@ describe('Player Profiles, Presets & Detailed Match Stats', () => {
       stats: null,
       profile: defaultProfile,
     });
-    expect(legacyDefaultPayload.embeds[0].toJSON().description).toBe('I love playing Blitz Soccer!');
+    expect(legacyDefaultPayload.embeds[0].toJSON().description).toBe('I love playing Blitz Football!');
     expect(legacyDefaultPayload.embeds[0].toJSON().image?.url).toBe('attachment://profile_banner_default.png');
     expect(legacyDefaultPayload.files.some((f) => f.name === 'profile_banner_default.png')).toBe(true);
 
@@ -278,16 +278,16 @@ describe('Player Profiles, Presets & Detailed Match Stats', () => {
       tournamentMatches: 0, tournamentGoals: 0, tournamentAssists: 0, tournamentSaves: 0,
     });
     expect(computeSeasonRank(mkStats(0))).toContain('Bronze');
-    expect(computeSeasonRank(mkStats(0))).toContain('<:bs_rank_bronze:');
+    expect(computeSeasonRank(mkStats(0))).toContain('<:bf_rank_bronze:');
     expect(computeSeasonRank(mkStats(200))).toContain('Silver');
-    expect(computeSeasonRank(mkStats(200))).toContain('<:bs_rank_silver:');
+    expect(computeSeasonRank(mkStats(200))).toContain('<:bf_rank_silver:');
     expect(computeSeasonRank(mkStats(300))).toContain('Pro');
     expect(computeSeasonRank(mkStats(500))).toContain('Platinum');
     expect(computeSeasonRank(mkStats(700))).toContain('Diamond');
     expect(computeSeasonRank(mkStats(1000))).toContain('Elite');
     expect(computeSeasonRank(mkStats(1250))).toContain('Champion');
     expect(computeSeasonRank(mkStats(1500))).toContain('Legend');
-    expect(computeSeasonRank(mkStats(1500))).toContain('<:bs_rank_legend:');
+    expect(computeSeasonRank(mkStats(1500))).toContain('<:bf_rank_legend:');
 
     await store.close();
   });

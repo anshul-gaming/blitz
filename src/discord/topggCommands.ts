@@ -41,7 +41,7 @@ export async function handleVoteCommand(
       .setColor(0x64748b)
       .setTitle('🔒 Top.gg Voting Locked')
       .setDescription(
-        'Top.gg voting & rewards are **currently locked** while **Blitz Soccer** awaits Top.gg bot verification.\n\n' +
+        'Top.gg voting & rewards are **currently locked** while **Blitz Football** awaits Top.gg bot verification.\n\n' +
           `Once verified, you'll earn **${settings.rewardBsc.toLocaleString()}** ${BSC_EMOJI} every **12 hours**` +
           (settings.weekendBonus ? ' (**2x on Weekends!**)' : '') +
           ' and track your vote timer in `/cd`.',
@@ -89,7 +89,7 @@ export async function handleVoteCommand(
   if (action === 'status') {
     const embed = new EmbedBuilder()
       .setColor(0x0ea5e9)
-      .setTitle('🗳️ Vote for Blitz Soccer on Top.gg')
+      .setTitle('🗳️ Vote for Blitz Football on Top.gg')
       .setDescription(
         `✅ Your **12h Vote** is ready for **+${cd.amount.toLocaleString()}** ${BSC_EMOJI}${cd.isWeekend ? ' *(Weekend 2x!)*' : ''}!\n` +
           `🗳️ **Total Votes:** ${rec.totalVotes} • 🔥 **Streak:** ${rec.voteStreak}\n` +

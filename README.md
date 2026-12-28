@@ -1,6 +1,6 @@
-# ⚡ Blitz Soccer Bot
+# ⚡ Blitz Football Bot
 
-An interactive, turn-based tactical Discord soccer bot supporting **Classic (90m)** and **Knockout (ET + Penalties)** modes, **3v3** and **5v5**, **Casual (shots shown)** and **Tournament (shots hidden + `/tprofile` tracking)**, live `@napi-rs/canvas` cards, Economy/Shop/Quests, and **PostgreSQL (Aiven)** storage with automatic local `node:sqlite` fallback.
+An interactive, turn-based tactical Discord football bot supporting **Classic (90m)** and **Knockout (ET + Penalties)** modes, **3v3** and **5v5**, **Casual (shots shown)** and **Tournament (shots hidden + `/tprofile` tracking)**, live `@napi-rs/canvas` cards, Economy/Shop/Quests, and **PostgreSQL (Aiven)** storage with automatic local `node:sqlite` fallback.
 
 ---
 
@@ -35,7 +35,7 @@ The **`wispbyte`** branch is pre-configured for zero-build hosting on Wispbyte:
 3. Create `.env` in Wispbyte's **File Manager** (or configure panel Startup Env Variables) based on [`.env.example`](.env.example):
    - `DISCORD_TOKEN`
    - `DISCORD_CLIENT_ID`
-   - `DATABASE_URL` (recommended: your Aiven PostgreSQL URI; if left blank on Node >= 22.5, falls back to `./data/blitz-soccer.db`)
+   - `DATABASE_URL` (recommended: your Aiven PostgreSQL URI; if left blank on Node >= 22.5, falls back to `./data/blitz-football.db`)
    - `DATABASE_SSL_REJECT_UNAUTHORIZED=false`
    - `BOT_OWNER_ID` (optional override; auto-detects Discord app owner if blank)
 4. Start the server. Global slash commands deploy automatically on startup (`ClientReady`).

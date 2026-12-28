@@ -24,7 +24,7 @@ export async function handleDesignCommand(
     .setTitle(profileOpt ? '✅ Profile Design Updated' : '🎨 Your Profile Design Setting')
     .setDescription(
       'Choose between **Legacy (Classic — Default)** and **Modern (Neon Blitz)** for your `/profile` & `/stats` card.\n' +
-        'All `/create` match rooms now use one unified Blitz Soccer design.',
+        'All `/create` match rooms now use one unified Blitz Football design.',
     )
     .addFields(
       { name: '🪪 Profile & Stats (`/profile`, `/stats`)', value: formatDesignLabel(profile.profileDesign), inline: true },

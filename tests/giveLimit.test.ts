@@ -50,7 +50,7 @@ describe('/give Transfer Limit (Default 30k ON), 10m Cooldown & /econadmin limit
     expect(fresh.giveLimitEnabled).toBe(true);
     expect(fresh.giveLimitAmount).toBe(30_000);
 
-    // Fund sender u1 with 100,000 BSC
+    // Fund sender u1 with 100,000 BFC
     await store.economy.setEconomyBalance('g_new', 'u1', { cash: 100_000 });
 
     // > 30,000 blocked while default limit is ON

@@ -4,9 +4,9 @@ import type { IMatchStore } from '../storage/types.js';
 import type { ReminderKind } from '../types/economy.js';
 
 const LABELS: Record<ReminderKind, string> = {
-  daily: '☀️ your `/daily` BSC reward is ready to claim!',
-  weekly: '📅 your `/weekly` BSC reward is ready to claim!',
-  monthly: '🗓️ your `/monthly` BSC reward is ready to claim!',
+  daily: '☀️ your `/daily` BFC reward is ready to claim!',
+  weekly: '📅 your `/weekly` BFC reward is ready to claim!',
+  monthly: '🗓️ your `/monthly` BFC reward is ready to claim!',
   vote: '🗳️ your 12h Top.gg `/vote` is ready!',
 };
 
@@ -43,7 +43,7 @@ export class ReminderService {
         if (!label) continue;
         const user = await this.client.users.fetch(item.userId).catch(() => null);
         if (!user) continue;
-        await user.send(`🔔 **Blitz Soccer Reminder:** ${label}`).catch(() => {});
+        await user.send(`🔔 **Blitz Football Reminder:** ${label}`).catch(() => {});
       }
     } catch (err) {
       this.logger.warn({ err }, 'Reminder tick failed');

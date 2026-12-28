@@ -106,7 +106,7 @@ describe('Season Rank System (/rank, Impact / 10, Global 0-1500 vs Champions 0-5
     const swapped = tabEdits[0] as Awaited<ReturnType<typeof buildRankDisplayPayload>>;
     expect(swapped.embeds[0]!.toJSON().image?.url).toContain('rank_ladder_tournament.png');
 
-    // Click Rank Rewards then Claim Rewards (claims Champions Silver 2,000 BSC once)
+    // Click Rank Rewards then Claim Rewards (claims Champions Silver 2,000 BFC once)
     const btnEdits: unknown[] = [];
     const mkBtn = (id: string) => ({
       guildId: 'g1',

@@ -140,7 +140,7 @@ describe('50+ Daily & 50+ Weekly Quests with IST Reset & Per-Player Random 5', (
     expect(u1AfterSet[0]!.title).toBe(u1Daily[0]!.title);
     expect(u2AfterSet[0]!.title).toBe(u2Daily[0]!.title);
 
-    // Completing slot 2 grants 9999 BSC (plus any matching random goal quest if present)
+    // Completing slot 2 grants 9999 BFC (plus any matching random goal quest if present)
     const done = await store.economy.applyQuestIncrements('g1', 'u1', dailyKey, { goals: 2 });
     expect(done.some((d) => d.title === 'Special Derby')).toBe(true);
     const totalDoneBsc = done.reduce((sum, d) => sum + d.rewardBsc, 0);

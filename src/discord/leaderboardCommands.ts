@@ -93,7 +93,7 @@ export async function buildLeaderboardPayload(params: {
   const imgBuf = await renderLeaderboardCard({
     title: meta.label,
     subtitle: meta.subtitle,
-    guildName: params.guildName ?? 'Blitz Soccer',
+    guildName: params.guildName ?? 'Blitz Football',
     metric: params.metric,
     rows: renderRows,
   });
@@ -116,7 +116,7 @@ export async function buildLeaderboardPayload(params: {
     .setTitle(`${meta.emoji} ${meta.label} Leaderboard`)
     .setDescription(`${summaryLines}\n\n*Select any category below to switch leaderboards!*`)
     .setImage(`attachment://${fileName}`)
-    .setFooter({ text: `Blitz Soccer • ${meta.subtitle}`, iconURL: params.botIconUrl });
+    .setFooter({ text: `Blitz Football • ${meta.subtitle}`, iconURL: params.botIconUrl });
 
   return { embeds: [embed], files: [file], components: [buildLeaderboardDropdown(params.metric)] };
 }

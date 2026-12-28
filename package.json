@@ -1,7 +1,7 @@
 {
-  "name": "blitz-soccer-bot",
+  "name": "blitz-football-bot",
   "version": "1.0.0",
-  "description": "Blitz Soccer Bot - Classic Mode 3v3 interactive tactical Discord soccer game",
+  "description": "Blitz Football Bot - Interactive tactical Discord football game",
   "main": "dist/index.js",
   "type": "module",
   "engines": {

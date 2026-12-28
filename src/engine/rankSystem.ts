@@ -26,14 +26,14 @@ interface TierMeta {
 }
 
 const TIER_CATALOG: readonly TierMeta[] = [
-  { id: 'legend', name: 'Legend', globalMin: 1500, championsMin: 550, emoji: '<:bs_rank_legend:1586836705481326692>', rewardBsc: 50000, palette: ['#047857', '#064e3b'], accent: '#34d399' },
-  { id: 'champion', name: 'Champion', globalMin: 1250, championsMin: 400, emoji: '<:bs_rank_champion:1586836702800908460>', rewardBsc: 32000, palette: ['#dc2626', '#7f1d1d'], accent: '#f87171' },
-  { id: 'elite', name: 'Elite', globalMin: 1000, championsMin: 275, emoji: '<:bs_rank_elite:1586837947896828054>', rewardBsc: 20000, palette: ['#9333ea', '#4c1d95'], accent: '#c084fc' },
-  { id: 'diamond', name: 'Diamond', globalMin: 700, championsMin: 175, emoji: '<:bs_rank_diamond:1586836697235193988>', rewardBsc: 12500, palette: ['#2563eb', '#1e3a8a'], accent: '#60a5fa' },
-  { id: 'platinum', name: 'Platinum', globalMin: 500, championsMin: 100, emoji: '<:bs_rank_platinum:1586836694681002244>', rewardBsc: 8000, palette: ['#0d9488', '#134e4a'], accent: '#2dd4bf' },
-  { id: 'pro', name: 'Pro', globalMin: 300, championsMin: 50, emoji: '<:bs_rank_pro:1586836691887591504>', rewardBsc: 4500, palette: ['#d97706', '#78350f'], accent: '#fbbf24' },
-  { id: 'silver', name: 'Silver', globalMin: 200, championsMin: 20, emoji: '<:bs_rank_silver:1586836689131671562>', rewardBsc: 2000, palette: ['#64748b', '#334155'], accent: '#cbd5e1' },
-  { id: 'bronze', name: 'Bronze', globalMin: 0, championsMin: 0, emoji: '<:bs_rank_bronze:1586836685696798830>', rewardBsc: 0, palette: ['#9a5a3a', '#432818'], accent: '#fb923c' },
+  { id: 'legend', name: 'Legend', globalMin: 1500, championsMin: 550, emoji: '<:bf_rank_legend:1586836705481326692>', rewardBsc: 50000, palette: ['#047857', '#064e3b'], accent: '#34d399' },
+  { id: 'champion', name: 'Champion', globalMin: 1250, championsMin: 400, emoji: '<:bf_rank_champion:1586836702800908460>', rewardBsc: 32000, palette: ['#dc2626', '#7f1d1d'], accent: '#f87171' },
+  { id: 'elite', name: 'Elite', globalMin: 1000, championsMin: 275, emoji: '<:bf_rank_elite:1586837947896828054>', rewardBsc: 20000, palette: ['#9333ea', '#4c1d95'], accent: '#c084fc' },
+  { id: 'diamond', name: 'Diamond', globalMin: 700, championsMin: 175, emoji: '<:bf_rank_diamond:1586836697235193988>', rewardBsc: 12500, palette: ['#2563eb', '#1e3a8a'], accent: '#60a5fa' },
+  { id: 'platinum', name: 'Platinum', globalMin: 500, championsMin: 100, emoji: '<:bf_rank_platinum:1586836694681002244>', rewardBsc: 8000, palette: ['#0d9488', '#134e4a'], accent: '#2dd4bf' },
+  { id: 'pro', name: 'Pro', globalMin: 300, championsMin: 50, emoji: '<:bf_rank_pro:1586836691887591504>', rewardBsc: 4500, palette: ['#d97706', '#78350f'], accent: '#fbbf24' },
+  { id: 'silver', name: 'Silver', globalMin: 200, championsMin: 20, emoji: '<:bf_rank_silver:1586836689131671562>', rewardBsc: 2000, palette: ['#64748b', '#334155'], accent: '#cbd5e1' },
+  { id: 'bronze', name: 'Bronze', globalMin: 0, championsMin: 0, emoji: '<:bf_rank_bronze:1586836685696798830>', rewardBsc: 0, palette: ['#9a5a3a', '#432818'], accent: '#fb923c' },
 ] as const;
 
 function buildTrackTiers(track: RankTrackId): RankTierDef[] {

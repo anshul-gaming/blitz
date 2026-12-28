@@ -96,7 +96,7 @@ function makeCommand(params: {
 }
 
 describe('Visual Designs (/design), Legacy & Modern Renderers, and Room Snapshots', () => {
-  it('keeps room creation in unified Blitz Soccer mode while /design toggles /profile themes', async () => {
+  it('keeps room creation in unified Blitz Football mode while /design toggles /profile themes', async () => {
     const names = getSlashCommandJson().map((c) => c.name);
     expect(names).toEqual(expect.arrayContaining(['design', 'lineup', 'tprofile']));
 
