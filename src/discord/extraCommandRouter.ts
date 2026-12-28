@@ -20,7 +20,7 @@ export async function routeExtraSlashCommand(
   ownerIds: Set<string>,
 ): Promise<boolean> {
   const cmd = interaction.commandName;
-  if (cmd === 'bal' || cmd === 'cd' || cmd === 'daily' || cmd === 'weekly' || cmd === 'monthly') {
+  if (cmd === 'bal' || cmd === 'cd' || cmd === 'daily' || cmd === 'weekly' || cmd === 'monthly' || cmd === 'give') {
     await handleBalanceOrClaimCommand(interaction, store);
     return true;
   }

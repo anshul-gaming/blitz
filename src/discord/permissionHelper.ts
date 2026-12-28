@@ -10,7 +10,8 @@ export type BotAccessKey =
   | 'images'
   | 'community'
   | 'moderation'
-  | 'fillbots';
+  | 'fillbots'
+  | 'limit';
 
 export interface AccessPresetMeta {
   label: string;
@@ -27,6 +28,7 @@ export const PERMISSION_LABELS: Record<BotPermission, string> = {
   community: 'Community (/profileadmin, /badgeadmin, /questadmin, /predictadmin, /voteadmin, /fantasy)',
   moderation: 'Moderation (Limits, 5v5, Yeet, CH, Kick)',
   fillbots: 'Fillbots (/botadmin fillbots)',
+  limit: 'Give Limit Control (/econadmin limit)',
 };
 
 export const ACCESS_PRESETS: Record<BotAccessKey, AccessPresetMeta> = {
@@ -72,13 +74,18 @@ export const ACCESS_PRESETS: Record<BotAccessKey, AccessPresetMeta> = {
   },
   moderation: {
     label: 'Moderation (Limits/5v5/Yeet/CH/Kick/Fillbots)',
-    permissions: ['moderation', 'fillbots'],
-    summary: 'Toggle earn limits & 5v5, force-manage lobbies & fillbots',
+    permissions: ['moderation', 'fillbots', 'limit'],
+    summary: 'Toggle 5v5/give limit, force-manage lobbies & fillbots',
   },
   fillbots: {
     label: 'Fillbots Only (/botadmin fillbots)',
     permissions: ['fillbots'],
     summary: 'Fill open lobby slots with practice bots',
+  },
+  limit: {
+    label: 'Give Limit Only (/econadmin limit)',
+    permissions: ['limit'],
+    summary: 'Toggle /give 30k transfer limit ON or OFF',
   },
 };
 
@@ -146,6 +153,7 @@ export function resolveRoleTitle(perms: readonly BotPermission[]): string {
       community: '🏅 Community Admin',
       moderation: '⚖️ Moderator',
       fillbots: '🤖 Fillbots Staff',
+      limit: '🚦 Limit Manager',
     };
     return single[norm[0]!];
   }
@@ -163,6 +171,7 @@ export function formatPermissionTags(perms: readonly BotPermission[]): string {
     community: 'Community',
     moderation: 'Moderation',
     fillbots: 'Fillbots',
+    limit: 'Limit',
   };
   return normalizeBotPermissions(perms)
     .map((p) => `\`${short[p]}\``)

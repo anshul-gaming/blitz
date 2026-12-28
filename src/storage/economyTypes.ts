@@ -15,6 +15,7 @@ import type {
   ShopItemKind,
   TopggSettings,
   TopggVoteRecord,
+  TransferCashResult,
   UserEconomy,
   UserQuestView,
 } from '../types/economy.js';
@@ -36,6 +37,7 @@ export interface PurchaseResult {
 
 export interface IEconomyStore {
   getEconomy(guildId: string, userId: string, now?: number): Promise<UserEconomy>;
+  transferCash(guildId: string, fromUserId: string, toUserId: string, amount: number, now?: number): Promise<TransferCashResult>;
   getCelebrationUrls(guildId: string, userId: string): Promise<CelebrationUrls>;
   addCash(guildId: string, userId: string, deltaCash: number, deltaTokens?: number): Promise<UserEconomy>;
   purchaseShopItem(guildId: string, userId: string, kind: ShopItemKind, key: string, priceBsc: number, now?: number): Promise<PurchaseResult>;

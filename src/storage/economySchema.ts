@@ -10,6 +10,7 @@ export const ECONOMY_TABLES_DDL = `
     last_daily_at BIGINT NOT NULL DEFAULT 0,
     last_weekly_at BIGINT NOT NULL DEFAULT 0,
     last_monthly_at BIGINT NOT NULL DEFAULT 0,
+    last_give_at BIGINT NOT NULL DEFAULT 0,
     goal_celeb_url TEXT,
     hattrick_celeb_url TEXT,
     save_celeb_url TEXT,
@@ -133,7 +134,9 @@ export const ECONOMY_TABLES_DDL = `
     guild_id TEXT PRIMARY KEY,
     five_v_five_enabled INTEGER NOT NULL DEFAULT 0,
     earn_limit_enabled INTEGER NOT NULL DEFAULT 0,
-    daily_earn_cap_bfc INTEGER NOT NULL DEFAULT 25000
+    daily_earn_cap_bfc INTEGER NOT NULL DEFAULT 25000,
+    give_limit_enabled INTEGER NOT NULL DEFAULT 1,
+    give_limit_amount INTEGER NOT NULL DEFAULT 30000
   );
 
   CREATE TABLE IF NOT EXISTS user_daily_earn (

@@ -174,12 +174,15 @@ const LEGACY_COLUMN_MIGRATIONS: ReadonlyArray<{ table: string; col: string; sql:
   { table: 'player_profiles', col: 'match_design', sql: "ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS match_design TEXT NOT NULL DEFAULT 'legacy'" },
   { table: 'player_profiles', col: 'view_mode', sql: "ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS view_mode TEXT NOT NULL DEFAULT 'pc'" },
   { table: 'player_profiles', col: 'badge_limit', sql: 'ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS badge_limit INTEGER NOT NULL DEFAULT 5' },
+  { table: 'user_economy', col: 'last_give_at', sql: 'ALTER TABLE user_economy ADD COLUMN IF NOT EXISTS last_give_at BIGINT NOT NULL DEFAULT 0' },
+  { table: 'guild_feature_settings', col: 'give_limit_enabled', sql: 'ALTER TABLE guild_feature_settings ADD COLUMN IF NOT EXISTS give_limit_enabled INTEGER NOT NULL DEFAULT 1' },
+  { table: 'guild_feature_settings', col: 'give_limit_amount', sql: 'ALTER TABLE guild_feature_settings ADD COLUMN IF NOT EXISTS give_limit_amount INTEGER NOT NULL DEFAULT 30000' },
 ];
 
 async function applyMissingLegacyColumns(pool: Pool): Promise<void> {
   const res = await pool.query<{ table_name: string; column_name: string }>(
     `SELECT table_name, column_name FROM information_schema.columns
-     WHERE table_schema = 'public' AND table_name IN ('player_career_stats', 'player_profiles')`,
+     WHERE table_schema = 'public' AND table_name IN ('player_career_stats', 'player_profiles', 'user_economy', 'guild_feature_settings')`,
   );
   if (res.rows.length === 0) return;
   const existing = new Set(res.rows.map((r) => `${r.table_name}.${r.column_name}`));
