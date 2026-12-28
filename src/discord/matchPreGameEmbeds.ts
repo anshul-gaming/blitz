@@ -86,7 +86,7 @@ export function buildVenueMatchPayload(match: MatchState, stadiumImageUrl?: stri
         match.tournamentName ? `🏆 **Tournament:** ${match.tournamentName}` : null,
         '',
         `🌱 **Pitch:** ${v.pitch}`,
-        `☀️ **Weather:** ${v.weather}`,
+        `${v.weather === 'Rain' ? '🌧️' : v.weather === 'Clear Night' ? '🌙' : '☀️'} **Weather:** ${v.weather}`,
         `🌡️ **Temp:** ${v.tempC}°C`,
         `🕴️ **Referee:** ${v.referee}`,
         `🏟️ **Stadium:** ${v.stadium}`,

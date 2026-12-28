@@ -167,10 +167,11 @@ export function buildActivePhasePayload(match: MatchState, timeoutUnixSec: numbe
   if (match.subPhase === 'SHOOTING' && match.shooting) {
     const sh = match.shooting;
     const shooter = resolveSlotByNumberOrPos(match, sh.shootingTeam, sh.shooterRole, sh.shooterSlot);
+    const rainNote = match.matchVenue?.weather === 'Rain' ? '🌧️ Rain • ' : '';
     const embed = new EmbedBuilder()
       .setColor(isLegacy ? 0x5865f2 : 0xf97316)
       .setTitle(`👟 Shot (${clockLabel})`)
-      .setDescription(`${formatPlayerMention(match, shooter.userId)} pick placement (${sh.options.length}) • ${tag}`);
+      .setDescription(`${formatPlayerMention(match, shooter.userId)} ${rainNote}pick placement (${sh.options.length}) • ${tag}`);
     const menu = new StringSelectMenuBuilder()
       .setCustomId(`blitz:${match.id}:shoot`)
       .setPlaceholder(`${shooter.displayName} — Shot`)

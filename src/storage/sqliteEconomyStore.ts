@@ -6,8 +6,8 @@ import { SqliteCommunityStore } from './sqliteCommunityStore.js';
 import { claimTopggVoteRewardSqlite, getTopggSettingsSqlite, getTopggVoteSqlite, setTopggReminderSqlite, updateTopggSettingsSqlite } from './topggStore.js';
 import {
   addBlacklistSqlite, addEconomyAdminSqlite, applyCappedDailyMatchBscSqlite, claimDueRemindersSqlite, getGuildSettingsSqlite,
-  getReminderEnabledSqlite, isBlacklistedSqlite, isEconomyAdminSqlite, listBlacklistSqlite, listEconomyAdminsSqlite,
-  removeBlacklistSqlite, removeEconomyAdminSqlite, resetGuildDataSqlite, scheduleReminderSqlite, setReminderEnabledSqlite, updateGuildSettingsSqlite,
+  getReminderEnabledSqlite, getVisitedStadiumsSqlite, isBlacklistedSqlite, isEconomyAdminSqlite, listBlacklistSqlite, listEconomyAdminsSqlite,
+  recordVisitedStadiumSqlite, removeBlacklistSqlite, removeEconomyAdminSqlite, resetGuildDataSqlite, scheduleReminderSqlite, setReminderEnabledSqlite, updateGuildSettingsSqlite,
 } from './governanceSqlite.js';
 import {
   clearCustomShopItemsSqlite, deleteCustomShopItemSqlite, listCustomShopItemsSqlite, upsertCustomShopItemSqlite,
@@ -246,4 +246,6 @@ export class SqliteEconomyStore extends SqliteCommunityStore implements IEconomy
   async upsertCustomShopItem(g: string, item: ShopCatalogItem, by: string) { upsertCustomShopItemSqlite(this.sqliteDb, g, item, by); }
   async deleteCustomShopItem(g: string, k: string) { return deleteCustomShopItemSqlite(this.sqliteDb, g, k); }
   async clearCustomShopItems(g: string, scope: 'avatar' | 'banner' | 'all') { return clearCustomShopItemsSqlite(this.sqliteDb, g, scope); }
+  async recordVisitedStadium(g: string, u: string, s: string) { return recordVisitedStadiumSqlite(this.sqliteDb, g, u, s); }
+  async getVisitedStadiums(g: string, u: string) { return getVisitedStadiumsSqlite(this.sqliteDb, g, u); }
 }

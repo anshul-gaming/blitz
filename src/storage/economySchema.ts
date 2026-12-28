@@ -179,4 +179,13 @@ export const ECONOMY_TABLES_DDL = `
     ON fantasy_teams (guild_id, total_points DESC);
   CREATE INDEX IF NOT EXISTS idx_cooldown_reminders_due
     ON cooldown_reminders (notify_at, sent);
+
+  CREATE TABLE IF NOT EXISTS user_stadiums (
+    guild_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    stadium_name TEXT NOT NULL,
+    matches_played INTEGER NOT NULL DEFAULT 1,
+    last_played_at BIGINT NOT NULL,
+    PRIMARY KEY (guild_id, user_id, stadium_name)
+  );
 `;

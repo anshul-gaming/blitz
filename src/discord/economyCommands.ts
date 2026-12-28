@@ -1,4 +1,5 @@
 import { AttachmentBuilder, EmbedBuilder, MessageFlags, type ChatInputCommandInteraction } from 'discord.js';
+import { findHiddenBadgeDef } from '../engine/hiddenBadges.js';
 import {
   BADGE_DEFS,
   BSC_EMOJI,
@@ -127,7 +128,7 @@ export async function handlePlayerCardCommand(
   const ratings = computePlayerCardRatings(stats);
   const allBadgeIds = [...new Set([...staffBadges, ...computeUnlockedMilestoneBadgeIds(stats)])];
   const badgeLabels = allBadgeIds
-    .map((id) => BADGE_DEFS.find((b) => b.id === id)?.label ?? id)
+    .map((id) => BADGE_DEFS.find((b) => b.id === id)?.label ?? findHiddenBadgeDef(id)?.label ?? id)
     .slice(0, 4);
 
   let avatarSrc = profile.avatarUrl || target.displayAvatarURL({ extension: 'png', size: 512 });

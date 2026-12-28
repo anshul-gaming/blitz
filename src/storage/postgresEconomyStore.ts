@@ -13,8 +13,8 @@ import {
 import { claimTopggVoteRewardPg, getTopggSettingsPg, getTopggVotePg, setTopggReminderPg, updateTopggSettingsPg } from './topggStore.js';
 import {
   addBlacklistPg, addEconomyAdminPg, applyCappedDailyMatchBscPg, claimDueRemindersPg, getGuildSettingsPg,
-  getReminderEnabledPg, isBlacklistedPg, isEconomyAdminPg, listBlacklistPg, listEconomyAdminsPg,
-  removeBlacklistPg, removeEconomyAdminPg, resetGuildDataPg, scheduleReminderPg, setReminderEnabledPg, updateGuildSettingsPg,
+  getReminderEnabledPg, getVisitedStadiumsPg, isBlacklistedPg, isEconomyAdminPg, listBlacklistPg, listEconomyAdminsPg,
+  recordVisitedStadiumPg, removeBlacklistPg, removeEconomyAdminPg, resetGuildDataPg, scheduleReminderPg, setReminderEnabledPg, updateGuildSettingsPg,
 } from './governancePg.js';
 import {
   clearCustomShopItemsPg, deleteCustomShopItemPg, listCustomShopItemsPg, upsertCustomShopItemPg,
@@ -250,4 +250,6 @@ export class PostgresEconomyStore extends PostgresCommunityStore implements IEco
   upsertCustomShopItem(g: string, item: ShopCatalogItem, by: string) { return upsertCustomShopItemPg(this.pgPool, g, item, by); }
   deleteCustomShopItem(g: string, k: string) { return deleteCustomShopItemPg(this.pgPool, g, k); }
   clearCustomShopItems(g: string, scope: 'avatar' | 'banner' | 'all') { return clearCustomShopItemsPg(this.pgPool, g, scope); }
+  recordVisitedStadium(g: string, u: string, s: string) { return recordVisitedStadiumPg(this.pgPool, g, u, s); }
+  getVisitedStadiums(g: string, u: string) { return getVisitedStadiumsPg(this.pgPool, g, u); }
 }

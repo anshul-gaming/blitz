@@ -103,6 +103,7 @@ export function resetGuildDataSqlite(db: DatabaseSync, guildId: string, scope: '
     if (scope === 'stats' || scope === 'all') {
       db.prepare('DELETE FROM player_career_stats WHERE guild_id = ?').run(guildId);
       db.prepare('DELETE FROM match_history WHERE guild_id = ?').run(guildId);
+      db.prepare('DELETE FROM user_stadiums WHERE guild_id = ?').run(guildId);
     }
     db.exec('COMMIT');
   } catch (err) {
@@ -143,4 +144,17 @@ export function claimDueRemindersSqlite(db: DatabaseSync, now = Date.now(), limi
     db.exec('ROLLBACK');
     throw err;
   }
+}
+
+export function recordVisitedStadiumSqlite(db: DatabaseSync, guildId: string, userId: string, stadiumName: string): string[] {
+  db.prepare(
+    `INSERT INTO user_stadiums (guild_id, user_id, stadium_name, matches_played, last_played_at) VALUES (?, ?, ?, 1, ?)
+     ON CONFLICT(guild_id, user_id, stadium_name) DO UPDATE SET matches_played = user_stadiums.matches_played + 1, last_played_at = excluded.last_played_at`,
+  ).run(guildId, userId, stadiumName, Date.now());
+  return getVisitedStadiumsSqlite(db, guildId, userId);
+}
+
+export function getVisitedStadiumsSqlite(db: DatabaseSync, guildId: string, userId: string): string[] {
+  const rows = db.prepare('SELECT stadium_name FROM user_stadiums WHERE guild_id = ? AND user_id = ? ORDER BY stadium_name ASC').all(guildId, userId) as Array<{ stadium_name: string }>;
+  return rows.map((r) => r.stadium_name);
 }

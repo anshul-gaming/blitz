@@ -46,10 +46,11 @@ export async function renderBadgesVaultCard(params: {
   const safeUser = resolveSafeDisplayName(params.username, params.username).toUpperCase();
   ctx.fillText(truncateCanvasText(ctx, `BLITZ BADGE VAULT  •  ${safeUser}`, W - 260), 30, 44);
 
+  const visibleUnlockedCount = BADGE_DEFS.filter((b) => params.unlockedIds.has(b.id)).length;
   ctx.textAlign = 'right';
   ctx.fillStyle = '#94a3b8';
   ctx.font = '800 15px sans-serif';
-  ctx.fillText(`${params.unlockedIds.size} / ${BADGE_DEFS.length} UNLOCKED`, W - 30, 44);
+  ctx.fillText(`${visibleUnlockedCount} / ${BADGE_DEFS.length} UNLOCKED`, W - 30, 44);
 
   const imgs = await Promise.all(BADGE_DEFS.map((b) => loadCachedImage(`badge://${b.id}.png`)));
 

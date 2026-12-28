@@ -116,4 +116,6 @@ export interface IEconomyStore {
   upsertCustomShopItem(guildId: string, item: ShopCatalogItem, createdBy: string): Promise<void>;
   deleteCustomShopItem(guildId: string, key: string): Promise<boolean>;
   clearCustomShopItems(guildId: string, scope: 'avatar' | 'banner' | 'all'): Promise<number>;
+  recordVisitedStadium(guildId: string, userId: string, stadiumName: string): Promise<string[]>;
+  getVisitedStadiums(guildId: string, userId: string): Promise<string[]>;
 }
