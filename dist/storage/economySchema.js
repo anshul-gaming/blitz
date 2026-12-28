@@ -136,7 +136,9 @@ export const ECONOMY_TABLES_DDL = `
     earn_limit_enabled INTEGER NOT NULL DEFAULT 0,
     daily_earn_cap_bfc INTEGER NOT NULL DEFAULT 25000,
     give_limit_enabled INTEGER NOT NULL DEFAULT 1,
-    give_limit_amount INTEGER NOT NULL DEFAULT 30000
+    give_limit_amount INTEGER NOT NULL DEFAULT 30000,
+    lfm_role_id TEXT,
+    last_lfm_at BIGINT NOT NULL DEFAULT 0
   );
 
   CREATE TABLE IF NOT EXISTS user_daily_earn (

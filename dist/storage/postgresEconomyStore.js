@@ -4,6 +4,7 @@ import { applyQuestIncrementsPg, clearDailyQuestOverridesPg, getOrInitDailyQuest
 import { claimTopggVoteRewardPg, getTopggSettingsPg, getTopggVotePg, setTopggReminderPg, updateTopggSettingsPg } from './topggStore.js';
 import { addBlacklistPg, addEconomyAdminPg, applyCappedDailyMatchBscPg, claimDueRemindersPg, claimRankRewardsPg, getClaimedRankRewardsPg, getGuildSettingsPg, getReminderEnabledPg, getVisitedStadiumsPg, isBlacklistedPg, isEconomyAdminPg, listBlacklistPg, listEconomyAdminsPg, recordVisitedStadiumPg, removeBlacklistPg, removeEconomyAdminPg, resetGuildDataPg, scheduleReminderPg, setReminderEnabledPg, transferCashPg, updateGuildSettingsPg, } from './governancePg.js';
 import { clearCustomShopItemsPg, deleteCustomShopItemPg, listCustomShopItemsPg, upsertCustomShopItemPg, } from './customShopStore.js';
+import { tryTriggerLfmPingPg } from './lfmStore.js';
 export class PostgresEconomyStore extends PostgresCommunityStore {
     pgPool;
     celebCache = new Map();
@@ -157,6 +158,7 @@ export class PostgresEconomyStore extends PostgresCommunityStore {
     listBlacklist(g) { return listBlacklistPg(this.pgPool, g); }
     getGuildSettings(g) { return getGuildSettingsPg(this.pgPool, g); }
     updateGuildSettings(g, p) { return updateGuildSettingsPg(this.pgPool, g, p); }
+    tryTriggerLfmPing(g, now = Date.now()) { return tryTriggerLfmPingPg(this.pgPool, g, now); }
     applyCappedDailyMatchBsc(g, u, dk, amt, cap) { return applyCappedDailyMatchBscPg(this.pgPool, g, u, dk, amt, cap); }
     async setEconomyBalance(guildId, userId, p) {
         await this.getEconomy(guildId, userId);

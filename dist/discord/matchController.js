@@ -7,6 +7,7 @@ import { handleDesignCommand } from './designCommands.js';
 import { buildHelpEmbed } from './embeds.js';
 import { routeAutocomplete, routeExtraSlashCommand } from './extraCommandRouter.js';
 import { handleLeaderboardCommand, handleLeaderboardSelect } from './leaderboardCommands.js';
+import { handleLfmCommand } from './lfmCommands.js';
 import { handleRenameTeamModal } from './renameHandlers.js';
 import { resolveOwnerIds } from './gifHelper.js';
 import { buildForfeitNoticePayload } from './imageHelper.js';
@@ -198,6 +199,8 @@ export class MatchController {
         }
         if (cmd === 'gif')
             return handleGifCommand(interaction, this.store, this.ownerIds);
+        if (cmd === 'lfm' || cmd === 'lfmadmin')
+            return handleLfmCommand(this, interaction);
         if (cmd === 'twoleg')
             return this.enqueue(interaction.channelId, () => handleTwoLegCommand(this, interaction));
         if (cmd === 'botadmin') {

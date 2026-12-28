@@ -135,7 +135,7 @@ export function pushEvent(match, events, text) {
     events.push(text);
     match.eventLog = [text];
 }
-const DUEL_ROLES = {
+export const DUEL_ROLES = {
     MID_VS_MID: { pos: 'MID', fac: 'MID' },
     MID_VS_DEF: { pos: 'MID', fac: 'DEF' },
     ATK_VS_DEF: { pos: 'ATK', fac: 'DEF' },

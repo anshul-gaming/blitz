@@ -3,7 +3,7 @@ import { oppositeTeam } from './constants.js';
 import { DUEL_CONFIG, SHOT_TRIGGER_MAP, formatFacingGuessNote, getPossessionOptionIds, getSuccessTransition, resolvePossessionForfeitTimeout, resolveTakeoverDuelKind, validateFacingChoices } from './duelTables.js';
 import { FIVE_V_FIVE_OPTION_META } from './fiveVfiveTables.js';
 import { apply5v5SpecialOutcome, format5v5OptionDefs, get5v5DuelPossessionIds, is5v5Match, resolve5v5DuelTransitionSlots, } from './fiveVfiveEngine.js';
-import { OPTION_META, enterShooting, finalizeTurnProgress, getSlot, pushEvent, resolveSlotByNumberOrPos, toOptionDefs, transitionToDuel, } from './matchUtils.js';
+import { DUEL_ROLES, OPTION_META, enterShooting, finalizeTurnProgress, getSlot, pushEvent, resolveSlotByNumberOrPos, toOptionDefs, transitionToDuel, } from './matchUtils.js';
 export function getDuelOptionSet(match) {
     const duel = match.duel;
     if (!duel)
@@ -108,7 +108,8 @@ function resolveDuel(match, optSet, posSlot, facSlot, now, markerAfkForfeit = fa
             match.lastPasserUserId = null;
             match.lastPasserTeam = null;
             const nextKind = resolveTakeoverDuelKind(duel.kind, optSet.zone === 'DEFENSIVE' ? 'MIDFIELD' : optSet.zone, optSet.effectiveFacingRole, optSet.isEmergencyCover);
-            transitionToDuel(match, nextKind, defTeam, null, facSlot.slot, posSlot.slot);
+            const keepPosAsFacing = posSlot.position === DUEL_ROLES[nextKind].fac;
+            transitionToDuel(match, nextKind, defTeam, null, facSlot.slot, keepPosAsFacing ? posSlot.slot : undefined);
             pushEvent(match, events, `🦶 (${min}) **${facSlot.displayName}** tackles **${posSlot.displayName}**!`);
             return { ...finalizeTurnProgress(match, events, now, null, null, 'tackle_win'), actorUserId: facSlot.userId };
         }
@@ -146,9 +147,6 @@ function resolveDuel(match, optSet, posSlot, facSlot, now, markerAfkForfeit = fa
             match.teams[possTeam].defReturningTurns = 2;
             skipDec = possTeam;
             nextKind = optSet.isEmergencyCover ? 'MID_DEFENSE_RECOVERY' : 'DEF_VS_ATK';
-        }
-        else if (duel.kind === 'DEF_ATTACKING_VS_DEF' && posChoice === 'DRIBBLE') {
-            nextKind = 'DEF_VS_DEF';
         }
         else if (optSet.isEmergencyCover || (optSet.effectiveFacingRole === 'MID' && optSet.zone === 'DEFENSIVE')) {
             nextKind = 'MID_DEFENSE_RECOVERY';

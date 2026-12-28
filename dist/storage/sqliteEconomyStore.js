@@ -4,6 +4,7 @@ import { SqliteCommunityStore } from './sqliteCommunityStore.js';
 import { claimTopggVoteRewardSqlite, getTopggSettingsSqlite, getTopggVoteSqlite, setTopggReminderSqlite, updateTopggSettingsSqlite } from './topggStore.js';
 import { addBlacklistSqlite, addEconomyAdminSqlite, applyCappedDailyMatchBscSqlite, claimDueRemindersSqlite, claimRankRewardsSqlite, getClaimedRankRewardsSqlite, getGuildSettingsSqlite, getReminderEnabledSqlite, getVisitedStadiumsSqlite, isBlacklistedSqlite, isEconomyAdminSqlite, listBlacklistSqlite, listEconomyAdminsSqlite, recordVisitedStadiumSqlite, removeBlacklistSqlite, removeEconomyAdminSqlite, resetGuildDataSqlite, scheduleReminderSqlite, setReminderEnabledSqlite, transferCashSqlite, updateGuildSettingsSqlite, } from './governanceSqlite.js';
 import { clearCustomShopItemsSqlite, deleteCustomShopItemSqlite, listCustomShopItemsSqlite, upsertCustomShopItemSqlite, } from './customShopStore.js';
+import { tryTriggerLfmPingSqlite } from './lfmStore.js';
 export class SqliteEconomyStore extends SqliteCommunityStore {
     sqliteDb;
     constructor(sqliteDb) {
@@ -188,6 +189,7 @@ export class SqliteEconomyStore extends SqliteCommunityStore {
     async listBlacklist(g) { return listBlacklistSqlite(this.sqliteDb, g); }
     async getGuildSettings(g) { return getGuildSettingsSqlite(this.sqliteDb, g); }
     async updateGuildSettings(g, p) { return updateGuildSettingsSqlite(this.sqliteDb, g, p); }
+    async tryTriggerLfmPing(g, now = Date.now()) { return tryTriggerLfmPingSqlite(this.sqliteDb, g, now); }
     async applyCappedDailyMatchBsc(g, u, dk, amt, cap) { return applyCappedDailyMatchBscSqlite(this.sqliteDb, g, u, dk, amt, cap); }
     async setEconomyBalance(guildId, userId, p) {
         await this.getEconomy(guildId, userId);

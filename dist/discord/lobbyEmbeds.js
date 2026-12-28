@@ -206,9 +206,9 @@ export function buildHelpEmbed() {
     return new EmbedBuilder()
         .setColor(0x0ea5e9)
         .setTitle('⚡ Blitz Soccer Commands')
-        .setDescription('**Match:** `/create` (Classic / Knockout • 3v3 / 5v5 • Casual / Tournament) `/join` `/leave` `/kick` `/lineup` `/livescore` `/formation` `/tl` `/ratings`\n' +
-        '**Tactics:** `/swap` `/cc` `/ch` `/ctn` `/sub` `/toss` `/start` `/yeet` `/twoleg` `/design`\n' +
+        .setDescription('**Match:** `/create` (Classic / Knockout • 3v3 / 5v5 • Casual / Tournament) `/join` `/leave` `/kick` `/lfm` `/lineup` `/livescore` `/formation` `/tl` `/ratings`\n' +
+        '**Tactics:** `/swap` `/cc` `/ch` `/ctn` `/sub` `/subconfirm` `/toss` `/start` `/yeet` `/twoleg` `/design`\n' +
         '**Profile & Card:** `/profile` `/rank` `/stats` `/tprofile` `/badges` `/leaderboard`\n' +
         '**Economy & Shop:** `/bal` `/give` `/cd` `/daily` `/weekly` `/monthly` `/vote` `/reminders` `/shop` `/buy` `/inv` `/celebration` `/quests`\n' +
-        '**Community & Admin:** `/predict` `/fantasy` `/tournament` `/gif` `/image` `/shopadmin` `/econadmin` `/voteadmin` `/profileadmin` `/questadmin` `/badgeadmin` `/predictadmin` `/botadmin`');
+        '**Community & Admin:** `/predict` `/fantasy` `/tournament` `/lfmadmin` `/gif` `/image` `/shopadmin` `/econadmin` `/voteadmin` `/profileadmin` `/questadmin` `/badgeadmin` `/predictadmin` `/botadmin`');
 }
