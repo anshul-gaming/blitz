@@ -30,7 +30,7 @@ export const botadminCommandBuilder = new SlashCommandBuilder()
     .setName('clear')
     .setDescription('Clear all delegated permissions in this server (Owner only)')
     .addStringOption((o) => o.setName('confirm').setDescription('Type exact CONFIRM to clear all staff').setRequired(true)))
-    .addSubcommand((sub) => sub.setName('fillbots').setDescription('Fill open lobby slots with practice bots (Host / Mod)'));
+    .addSubcommand((sub) => sub.setName('fillbots').setDescription('Fill open lobby slots with practice bots (Owner / Granted Fillbots Staff)'));
 /** Handle `/botadmin` hierarchy grant, revoke, list, and clear subcommands. */
 export async function handleBotAdminCommand(interaction, store, ownerIds) {
     const guildId = interaction.guildId;
