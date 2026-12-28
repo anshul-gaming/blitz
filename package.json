@@ -1,0 +1,35 @@
+{
+  "name": "blitz-soccer-bot",
+  "version": "1.0.0",
+  "description": "Blitz Soccer Bot - Classic Mode 3v3 interactive tactical Discord soccer game",
+  "main": "dist/index.js",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts",
+    "deploy-commands": "tsx src/deployCommands.ts",
+    "test": "vitest run",
+    "loc": "node scripts/loc.mjs"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.0.5",
+    "dejavu-fonts-ttf": "^2.37.3",
+    "discord.js": "^14.27.0",
+    "dotenv": "^17.4.2",
+    "pg": "^8.23.1",
+    "pino": "^10.3.1",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.8",
+    "typescript": "^5.8.3",
+    "vitest": "^4.1.10"
+  }
+}

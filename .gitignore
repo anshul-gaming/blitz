@@ -1,0 +1,14 @@
+node_modules/
+dist/
+data/
+coverage/
+.env
+.env.*
+!.env.example
+.blitz-soccer.lock
+*.db
+*.db-shm
+*.db-wal
+*.log
+.DS_Store
+Thumbs.db

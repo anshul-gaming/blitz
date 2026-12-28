@@ -1,0 +1,295 @@
+import {
+  EXTRA_TIME_HALF_TURN,
+  TOTAL_EXTRA_TIME_TURNS,
+  TOTAL_TURNS,
+  oppositeTeam,
+} from './constants.js';
+import {
+  FIVE_V_FIVE_ET_HALF_TURN,
+  FIVE_V_FIVE_TOTAL_ET_TURNS,
+  FIVE_V_FIVE_TOTAL_TURNS,
+} from './fiveVfiveTables.js';
+import { getSlot, getTeamCaptain, pushEvent, resolveSlotByNumberOrPos } from './matchUtils.js';
+import { isTournamentMatch } from './matchVisibility.js';
+import type {
+  EngineResult,
+  GifEventKey,
+  MatchState,
+  Position,
+  ShootoutDirection,
+  ShootoutKickRecord,
+  ShootoutState,
+  SlotNumber,
+  TeamId,
+} from '../types/match.js';
+
+const ALL_ROLES: readonly Position[] = ['ATK', 'MID', 'DEF'];
+
+function startExtraTime(match: MatchState, events: string[]): EngineResult {
+  const koTeam: TeamId = match.toss.firstHalfKickoffTeam ?? 1;
+  const regTotal = match.teamSize === '5v5' ? FIVE_V_FIVE_TOTAL_TURNS : TOTAL_TURNS;
+  const etTotal = match.teamSize === '5v5' ? FIVE_V_FIVE_TOTAL_ET_TURNS : TOTAL_EXTRA_TIME_TURNS;
+  match.extraTime = true;
+  match.maxTurns = etTotal;
+  match.turn = regTotal + 1;
+  match.duel = null;
+  match.teams[1].defReturningTurns = 0;
+  match.teams[2].defReturningTurns = 0;
+  match.lastPasserUserId = null;
+  match.lastPasserTeam = null;
+  match.kickoffTeam = koTeam;
+  match.subPhase = 'KICKOFF';
+  pushEvent(
+    match,
+    events,
+    `⏱️ **90' Tie (${match.teams[1].score}-${match.teams[2].score})!** Entering **Extra Time (91'–120')** — Kick-Off: **${match.teams[koTeam].name}**!`,
+  );
+  return { ok: true, events, gifEvent: 'kickoff', triggeredExtraTime: true, phaseChanged: true };
+}
+
+function startPenaltyShootout(match: MatchState, events: string[]): EngineResult {
+  const firstTeam: TeamId = match.toss.firstHalfKickoffTeam ?? 1;
+  match.status = 'PENALTY_SHOOTOUT';
+  match.subPhase = null;
+  match.duel = null;
+  match.captainPick = null;
+  match.shooting = null;
+  match.saving = null;
+  match.cornerPass = null;
+  match.cornerIntercept = null;
+  match.shootout = {
+    round: 1,
+    kicksInRound: 0,
+    firstTeam,
+    kickingTeam: firstTeam,
+    stage: 'CAPTAIN_PICK',
+    shooterRole: null,
+    shooterUserId: null,
+    chosenDirection: null,
+    usedRolesThisCycle: { 1: [], 2: [] },
+    scores: { 1: 0, 2: 0 },
+    kicksTaken: { 1: 0, 2: 0 },
+    history: [],
+    winnerTeam: null,
+  };
+  pushEvent(
+    match,
+    events,
+    `🥅 **120' AET Tie (${match.teams[1].score}-${match.teams[2].score})!** Entering **3v3 Penalty Shootout** — **${match.teams[firstTeam].name}** shoots first!`,
+  );
+  return { ok: true, events, gifEvent: 'penalty', triggeredShootout: true, phaseChanged: true };
+}
+
+export function handlePeriodCompletion(
+  match: MatchState,
+  events: string[],
+  now: number,
+  actionGifEvent?: GifEventKey,
+): EngineResult {
+  const regTotal = match.teamSize === '5v5' ? FIVE_V_FIVE_TOTAL_TURNS : TOTAL_TURNS;
+  const etTotal = match.teamSize === '5v5' ? FIVE_V_FIVE_TOTAL_ET_TURNS : TOTAL_EXTRA_TIME_TURNS;
+  const tied = match.teams[1].score === match.teams[2].score;
+  if (match.mode === 'Knockout' && tied) {
+    if (!match.extraTime && match.turn === regTotal) return startExtraTime(match, events);
+    if (match.extraTime && match.turn >= etTotal) return startPenaltyShootout(match, events);
+  }
+
+  match.status = 'FINISHED';
+  match.subPhase = null;
+  match.duel = null;
+  match.finishedAt = now;
+  const label = match.extraTime ? "🏁 **Full Time (120' AET)**" : "🏁 **Full Time (90')**";
+  pushEvent(match, events, `${label} • **${match.teams[1].name} ${match.teams[1].score} - ${match.teams[2].score} ${match.teams[2].name}**`);
+  return { ok: true, events, gifEvent: actionGifEvent ?? 'fulltime', triggeredFulltime: true, phaseChanged: true };
+}
+
+export function advanceExtraTimeHalftimeKickoff(match: MatchState, events: string[], koAfterGoal: TeamId | null): EngineResult {
+  const koTeam: TeamId = koAfterGoal ?? oppositeTeam(match.toss.firstHalfKickoffTeam ?? 1);
+  match.turn = (match.teamSize === '5v5' ? FIVE_V_FIVE_ET_HALF_TURN : EXTRA_TIME_HALF_TURN) + 1;
+  match.duel = null;
+  match.teams[1].defReturningTurns = 0;
+  match.teams[2].defReturningTurns = 0;
+  match.lastPasserUserId = null;
+  match.lastPasserTeam = null;
+  match.kickoffTeam = koTeam;
+  match.subPhase = 'KICKOFF';
+  pushEvent(match, events, `📣 **ET 2nd Half (106')** • Kick-Off: **${match.teams[koTeam].name}**`);
+  return { ok: true, events, gifEvent: 'kickoff', phaseChanged: true };
+}
+
+export function getEligibleShootoutRoles(match: MatchState, teamId: TeamId): Position[] {
+  const used = match.shootout?.usedRolesThisCycle[teamId] ?? [];
+  const available = ALL_ROLES.filter((r) => !used.includes(r));
+  return available.length > 0 ? available : [...ALL_ROLES];
+}
+
+export function getEligibleShootoutSlots(match: MatchState, teamId: TeamId): SlotNumber[] {
+  const start = teamId === 1 ? 1 : 6;
+  const all = [0, 1, 2, 3, 4].map((i) => (start + i) as SlotNumber).filter((s) => Boolean(match.slots[s]));
+  const used = match.shootout?.usedSlotsThisCycle?.[teamId] ?? [];
+  const avail = all.filter((s) => !used.includes(s));
+  return avail.length > 0 ? avail : all;
+}
+
+export function pickShootoutTaker(match: MatchState, actorId: string, roleOrSlot: Position | `SLOT:${SlotNumber}`): EngineResult {
+  const so = match.shootout;
+  if (match.status !== 'PENALTY_SHOOTOUT' || !so || so.stage !== 'CAPTAIN_PICK') {
+    return { ok: false, error: 'Shootout captain selection is not active.', events: [] };
+  }
+  const captain = getTeamCaptain(match, so.kickingTeam);
+  if (actorId !== captain.userId) return { ok: false, error: `Only **${captain.displayName}** can pick.`, events: [] };
+
+  let taker;
+  if (match.teamSize === '5v5') {
+    const eligibleSlots = getEligibleShootoutSlots(match, so.kickingTeam);
+    const chosenNum = roleOrSlot.startsWith('SLOT:')
+      ? (Number(roleOrSlot.slice(5)) as SlotNumber)
+      : (eligibleSlots.find((sn) => match.slots[sn]?.position === roleOrSlot) ?? eligibleSlots[0]!);
+    if (!eligibleSlots.includes(chosenNum)) return { ok: false, error: 'That player already kicked in this cycle.', events: [] };
+    taker = match.slots[chosenNum]!;
+  } else {
+    const eligible = getEligibleShootoutRoles(match, so.kickingTeam);
+    if (!eligible.includes(roleOrSlot as Position)) return { ok: false, error: `${roleOrSlot} already kicked in this cycle.`, events: [] };
+    taker = getSlot(match, so.kickingTeam, roleOrSlot as Position);
+  }
+
+  so.shooterRole = taker.position;
+  so.shooterSlot = taker.slot;
+  so.shooterUserId = taker.userId;
+  so.chosenDirection = null;
+  so.stage = 'STRIKER_PICK';
+  const events: string[] = [];
+  pushEvent(match, events, `🥅 **${taker.displayName}** (${taker.role5v5 ?? taker.position}) steps up (Round ${so.round}) — **30s** to shoot!`);
+  return { ok: true, events, gifEvent: 'shootout_kick', actorUserId: taker.userId, phaseChanged: true };
+}
+
+export function submitShootoutShot(match: MatchState, actorId: string, direction: ShootoutDirection): EngineResult {
+  const so = match.shootout;
+  if (match.status !== 'PENALTY_SHOOTOUT' || !so || so.stage !== 'STRIKER_PICK' || !so.shooterUserId) {
+    return { ok: false, error: 'Shootout shot selection is not active.', events: [] };
+  }
+  if (actorId !== so.shooterUserId) return { ok: false, error: 'Only the selected taker can shoot.', events: [] };
+
+  const shooter = resolveSlotByNumberOrPos(match, so.kickingTeam, so.shooterRole!, so.shooterSlot ?? undefined);
+  const saver = getSlot(match, oppositeTeam(so.kickingTeam), 'DEF');
+  so.chosenDirection = direction;
+  so.stage = 'DEF_PICK';
+  const events: string[] = [];
+  pushEvent(match, events, `🎯 **${shooter.displayName}** locked their kick! 🧤 **${saver.displayName}** has **30s** to pick **Left / Right / Centre**.`);
+  return { ok: true, events, gifEvent: 'kicking', actorUserId: shooter.userId, phaseChanged: true };
+}
+
+function resolveWinner(so: ShootoutState): TeamId | null {
+  if (so.round <= 3) {
+    const rem1 = Math.max(0, 3 - so.kicksTaken[1]);
+    const rem2 = Math.max(0, 3 - so.kicksTaken[2]);
+    if (so.scores[1] > so.scores[2] + rem2) return 1;
+    if (so.scores[2] > so.scores[1] + rem1) return 2;
+    if (so.kicksTaken[1] >= 3 && so.kicksTaken[2] >= 3 && so.scores[1] !== so.scores[2]) {
+      return so.scores[1] > so.scores[2] ? 1 : 2;
+    }
+    return null;
+  }
+  if (so.kicksTaken[1] === so.kicksTaken[2] && so.scores[1] !== so.scores[2]) {
+    return so.scores[1] > so.scores[2] ? 1 : 2;
+  }
+  return null;
+}
+
+export function submitShootoutSave(match: MatchState, actorId: string, diveDir: ShootoutDirection, now = Date.now()): EngineResult {
+  const so = match.shootout;
+  if (match.status !== 'PENALTY_SHOOTOUT' || !so || so.stage !== 'DEF_PICK' || !so.chosenDirection) {
+    return { ok: false, error: 'Defender dive is not active.', events: [] };
+  }
+  const defTeam = oppositeTeam(so.kickingTeam);
+  const saver = getSlot(match, defTeam, 'DEF');
+  if (actorId !== saver.userId) return { ok: false, error: `Only **${saver.displayName}** (DEF) can dive.`, events: [] };
+
+  const shooter = resolveSlotByNumberOrPos(match, so.kickingTeam, so.shooterRole!, so.shooterSlot ?? undefined);
+  const scored = diveDir !== so.chosenDirection;
+  so.kicksTaken[so.kickingTeam] += 1;
+  if (scored) {
+    so.scores[so.kickingTeam] += 1;
+    match.stats[shooter.userId]!.penaltyGoals += 1;
+  } else {
+    match.stats[shooter.userId]!.penaltiesLost += 1;
+    match.stats[saver.userId]!.penaltySaves += 1;
+    match.stats[saver.userId]!.saves += 1;
+  }
+
+  const used = so.usedRolesThisCycle[so.kickingTeam];
+  const nextUsed = [...used, so.shooterRole!];
+  so.usedRolesThisCycle[so.kickingTeam] = nextUsed.length >= 3 ? [] : nextUsed;
+  so.usedSlotsThisCycle ??= { 1: [], 2: [] };
+  const nextUsedSlots = [...so.usedSlotsThisCycle[so.kickingTeam], shooter.slot];
+  so.usedSlotsThisCycle[so.kickingTeam] = nextUsedSlots.length >= (match.teamSize === '5v5' ? 5 : 3) ? [] : nextUsedSlots;
+
+  const rec: ShootoutKickRecord = {
+    round: so.round, team: so.kickingTeam, shooterId: shooter.userId, shooterName: shooter.displayName,
+    saverId: saver.userId, scored, shotDir: so.chosenDirection, diveDir,
+  };
+  so.history.push(rec);
+
+  const isTourney = isTournamentMatch(match);
+  const events: string[] = [];
+  const label = isTourney
+    ? scored
+      ? `⚽ **SCORED!** **${shooter.displayName}** converts the penalty!`
+      : `🧤 **SAVED!** **${saver.displayName}** saves the penalty!`
+    : scored
+      ? `⚽ **SCORED!** **${shooter.displayName}** placed **${so.chosenDirection}** (GK dived **${diveDir}**)!`
+      : `🧤 **SAVED!** **${saver.displayName}** saved **${so.chosenDirection}** (GK dived **${diveDir}**)!`;
+  pushEvent(match, events, `${label} • Pens: **${match.teams[1].name} ${so.scores[1]} - ${so.scores[2]} ${match.teams[2].name}**`);
+
+  const winner = resolveWinner(so);
+  const dirGif = (
+    isTourney
+      ? scored
+        ? 'shootout_goal'
+        : 'shootout_save'
+      : `shootout_${so.chosenDirection.toLowerCase()}_${scored ? 'goal' : 'miss'}`
+  ) as GifEventKey;
+  if (winner) {
+    so.winnerTeam = winner;
+    match.status = 'FINISHED';
+    match.finishedAt = now;
+    pushEvent(match, events, `🏆 **${match.teams[winner].name} wins the Penalty Shootout (${so.scores[1]}-${so.scores[2]})!**`);
+    return {
+      ok: true, events, gifEvent: dirGif,
+      actorUserId: scored ? shooter.userId : saver.userId, shootoutKickResult: rec, triggeredFulltime: true, phaseChanged: true,
+    };
+  }
+
+  if (so.kicksInRound === 0) {
+    so.kicksInRound = 1;
+    so.kickingTeam = defTeam;
+  } else {
+    so.kicksInRound = 0;
+    so.round += 1;
+    so.kickingTeam = so.firstTeam;
+  }
+  so.stage = 'CAPTAIN_PICK';
+  so.shooterRole = null;
+  so.shooterSlot = null;
+  so.shooterUserId = null;
+  so.chosenDirection = null;
+
+  return {
+    ok: true, events, gifEvent: dirGif,
+    actorUserId: scored ? shooter.userId : saver.userId, shootoutKickResult: rec, phaseChanged: true,
+  };
+}
+
+export function forceResolveShootoutTimeout(match: MatchState, now = Date.now()): EngineResult {
+  const so = match.shootout;
+  if (match.status !== 'PENALTY_SHOOTOUT' || !so) return { ok: false, error: 'Shootout not active.', events: [] };
+  if (so.stage === 'CAPTAIN_PICK') {
+    const cap = getTeamCaptain(match, so.kickingTeam);
+    if (match.teamSize === '5v5') {
+      return pickShootoutTaker(match, cap.userId, `SLOT:${getEligibleShootoutSlots(match, so.kickingTeam)[0]!}`);
+    }
+    return pickShootoutTaker(match, cap.userId, getEligibleShootoutRoles(match, so.kickingTeam)[0]!);
+  }
+  if (so.stage === 'STRIKER_PICK') return submitShootoutShot(match, so.shooterUserId!, 'CENTRE');
+  return submitShootoutSave(match, getSlot(match, oppositeTeam(so.kickingTeam), 'DEF').userId, 'CENTRE', now);
+}

@@ -1,0 +1,161 @@
+import { EmbedBuilder, MessageFlags, SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js';
+import {
+  getIstDateKey,
+  getIstWeekKey,
+  getNextIstDailyResetUnix,
+  getNextIstWeeklyResetUnix,
+} from '../engine/matchRewards.js';
+import { BSC_EMOJI } from '../engine/shopCatalog.js';
+import type { IMatchStore } from '../storage/types.js';
+import type { DailyQuestDef, QuestStatType, UserQuestView } from '../types/economy.js';
+import { hasBotPermission } from './permissionHelper.js';
+
+const QUEST_SLOT_CHOICES = [1, 2, 3, 4, 5].map((n) => ({ name: `Slot ${n}`, value: n }));
+const QUEST_PERIOD_CHOICES = [
+  { name: 'Daily (00:00 AM IST Reset)', value: 'daily' },
+  { name: 'Weekly (Sun 00:00 AM – Sat 23:59 PM IST)', value: 'weekly' },
+];
+const QUEST_STAT_CHOICES = [
+  { name: 'Goals', value: 'goals' },
+  { name: 'Assists', value: 'assists' },
+  { name: 'Saves', value: 'saves' },
+  { name: 'Dribbles', value: 'dribbles' },
+  { name: 'Passes', value: 'passes' },
+  { name: 'Shots', value: 'shots' },
+  { name: 'Possession Won', value: 'possession_won' },
+  { name: 'Matches Played', value: 'matches' },
+  { name: 'Wins', value: 'wins' },
+  { name: 'Clean Sheets', value: 'clean_sheets' },
+];
+
+export const questsCommandBuilder = new SlashCommandBuilder()
+  .setName('quests')
+  .setDescription('View your 5 Daily & 5 Weekly Quests (IST resets)')
+  .addStringOption((o) =>
+    o
+      .setName('type')
+      .setDescription('View Daily, Weekly, or Both (default: Both)')
+      .setRequired(false)
+      .addChoices(
+        { name: 'Daily & Weekly (All 10)', value: 'all' },
+        { name: 'Daily Quests (5)', value: 'daily' },
+        { name: 'Weekly Quests (5)', value: 'weekly' },
+      ),
+  );
+
+export const questadminCommandBuilder = new SlashCommandBuilder()
+  .setName('questadmin')
+  .setDescription('Customize or clear a Daily/Weekly Quest slot (Owner / Community Admin)')
+  .addSubcommand((s) =>
+    s
+      .setName('set')
+      .setDescription('Override a quest slot for the whole server this day/week')
+      .addStringOption((o) => o.setName('period').setDescription('Daily or Weekly').setRequired(true).addChoices(...QUEST_PERIOD_CHOICES))
+      .addIntegerOption((o) => o.setName('slot').setDescription('Quest slot 1-5').setRequired(true).addChoices(...QUEST_SLOT_CHOICES))
+      .addStringOption((o) => o.setName('title').setDescription('Quest title').setRequired(true))
+      .addStringOption((o) => o.setName('description').setDescription('Task description').setRequired(true))
+      .addStringOption((o) => o.setName('stat').setDescription('Tracked stat').setRequired(true).addChoices(...QUEST_STAT_CHOICES))
+      .addIntegerOption((o) => o.setName('target').setDescription('Numerical target').setRequired(true).setMinValue(1))
+      .addIntegerOption((o) => o.setName('reward').setDescription('BSC reward (default 6000 daily / 20000 weekly)').setRequired(false).setMinValue(500)),
+  )
+  .addSubcommand((s) =>
+    s
+      .setName('clear')
+      .setDescription('Clear custom overrides to restore per-player random quests')
+      .addStringOption((o) => o.setName('period').setDescription('Daily or Weekly').setRequired(true).addChoices(...QUEST_PERIOD_CHOICES))
+      .addIntegerOption((o) => o.setName('slot').setDescription('Specific slot 1-5 (omit to clear all slots)').setRequired(false).addChoices(...QUEST_SLOT_CHOICES)),
+  );
+
+function renderQuestBar(progress: number, target: number): string {
+  const filled = Math.min(10, Math.round((progress / Math.max(1, target)) * 10));
+  return '🟩'.repeat(filled) + '⬛'.repeat(10 - filled);
+}
+
+function formatQuestLines(quests: readonly UserQuestView[]): string {
+  return quests
+    .map(
+      (q, idx) =>
+        `**${idx + 1}. ${q.title} — ${q.rewardBsc.toLocaleString()}** ${BSC_EMOJI} ${q.claimed ? '✅' : ''}\n` +
+        `${q.description}\n\`${q.progress} / ${q.targetValue}\` ${renderQuestBar(q.progress, q.targetValue)}`,
+    )
+    .join('\n\n');
+}
+
+/** Handle `/quests` (5 Daily + 5 Weekly IST quests) and `/questadmin`. */
+export async function handleQuestsCommand(
+  interaction: ChatInputCommandInteraction,
+  store: IMatchStore,
+  ownerIds: Set<string>,
+): Promise<void> {
+  const guildId = interaction.guildId!;
+  const now = Date.now();
+  const dailyKey = getIstDateKey(now);
+  const weeklyKey = getIstWeekKey(now);
+
+  if (interaction.commandName === 'quests') {
+    const viewType = interaction.options.getString('type') ?? 'all';
+    const [dailyQuests, weeklyQuests] = await Promise.all([
+      viewType === 'weekly' ? Promise.resolve([]) : store.economy.getUserQuests(guildId, interaction.user.id, dailyKey),
+      viewType === 'daily' ? Promise.resolve([]) : store.economy.getUserQuests(guildId, interaction.user.id, weeklyKey),
+    ]);
+
+    const embeds: EmbedBuilder[] = [];
+    if (dailyQuests.length > 0) {
+      const nextDailyUnix = getNextIstDailyResetUnix(now);
+      embeds.push(
+        new EmbedBuilder()
+          .setColor(0x36ff00)
+          .setTitle(`☀️ Daily Quests (${dailyKey.slice(2)} • IST)`)
+          .setDescription(`⏰ Resets at **00:00 AM IST** (<t:${nextDailyUnix}:R>)\n\n${formatQuestLines(dailyQuests)}`),
+      );
+    }
+    if (weeklyQuests.length > 0) {
+      const nextWeeklyUnix = getNextIstWeeklyResetUnix(now);
+      embeds.push(
+        new EmbedBuilder()
+          .setColor(0x0ea5e9)
+          .setTitle(`🗓️ Weekly Quests (Week of ${weeklyKey.slice(2)} • IST)`)
+          .setDescription(`⏰ Runs **Sun 00:00 AM – Sat 23:59 PM IST** (Resets <t:${nextWeeklyUnix}:R>)\n\n${formatQuestLines(weeklyQuests)}`),
+      );
+    }
+    await interaction.reply({ embeds });
+    return;
+  }
+
+  // /questadmin
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  if (!(await hasBotPermission(guildId, interaction.user.id, 'community', store, ownerIds))) {
+    await interaction.editReply('❌ Only the **Bot Owner** or **Community Admins** can edit Daily or Weekly Quests.');
+    return;
+  }
+
+  const sub = interaction.options.getSubcommand(false) ?? 'set';
+  const period = interaction.options.getString('period') ?? 'daily';
+  const periodKey = period === 'weekly' ? weeklyKey : dailyKey;
+  const periodLabel = period === 'weekly' ? 'Weekly' : 'Daily';
+
+  if (sub === 'clear') {
+    const slot = interaction.options.getInteger('slot') ?? undefined;
+    await store.economy.clearDailyQuestOverrides(guildId, periodKey, slot);
+    await interaction.editReply(
+      slot
+        ? `🧹 Cleared custom **${periodLabel}** Quest override on **Slot #${slot}** (restored per-player random quest).`
+        : `🧹 Cleared all custom **${periodLabel}** Quest overrides (restored per-player random quests).`,
+    );
+    return;
+  }
+
+  const slotIndex = interaction.options.getInteger('slot', true) as DailyQuestDef['slotIndex'];
+  const title = interaction.options.getString('title', true);
+  const description = interaction.options.getString('description', true);
+  const statType = interaction.options.getString('stat', true) as QuestStatType;
+  const targetValue = interaction.options.getInteger('target', true);
+  const rewardBsc = interaction.options.getInteger('reward') ?? (period === 'weekly' ? 20000 : 6000);
+
+  await store.economy.setDailyQuests([
+    { guildId, questDate: periodKey, slotIndex, title, description, statType, targetValue, rewardBsc },
+  ]);
+  await interaction.editReply(
+    `✅ Set **${periodLabel}** Quest **Slot #${slotIndex}**: **${title}** (${statType} >= ${targetValue} → **${rewardBsc.toLocaleString()} BSC**).`,
+  );
+}

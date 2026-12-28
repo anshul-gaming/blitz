@@ -1,0 +1,243 @@
+import type { Pool } from 'pg';
+import type { BotImageKey, GifEventKey } from '../types/match.js';
+import {
+  ALL_BOT_PERMISSIONS,
+  normalizeBotPermissions,
+  normalizeTournamentName,
+  type BotPermission,
+  type BotPermissionRecord,
+} from './types.js';
+
+const IMAGE_KEY_PREFIX = 'img:';
+
+export class PostgresAdminStore {
+  private readonly gifCache = new Map<string, Record<string, string>>();
+  private readonly permCache = new Map<string, Map<string, BotPermissionRecord>>();
+  private readonly tournCache = new Map<string, Map<string, string>>();
+
+  constructor(private readonly pool: Pool) {}
+
+  private async setAssetKey(guildId: string, rawKey: string, url: string, updatedBy: string): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO bot_gifs (guild_id, event_key, url, updated_by, updated_at)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (guild_id, event_key) DO UPDATE SET
+         url = EXCLUDED.url,
+         updated_by = EXCLUDED.updated_by,
+         updated_at = EXCLUDED.updated_at`,
+      [guildId, rawKey, url, updatedBy, Date.now()],
+    );
+    const cached = this.gifCache.get(guildId);
+    if (cached) cached[rawKey] = url;
+  }
+
+  private async deleteAssetKey(guildId: string, rawKey: string): Promise<boolean> {
+    const res = await this.pool.query(
+      'DELETE FROM bot_gifs WHERE guild_id = $1 AND event_key = $2 RETURNING event_key',
+      [guildId, rawKey],
+    );
+    const cached = this.gifCache.get(guildId);
+    if (cached) delete cached[rawKey];
+    return res.rows.length > 0;
+  }
+
+  private async ensureAssetMap(guildId: string): Promise<Record<string, string>> {
+    const cached = this.gifCache.get(guildId);
+    if (cached) return cached;
+
+    const res = await this.pool.query<{ event_key: string; url: string }>(
+      'SELECT event_key, url FROM bot_gifs WHERE guild_id = $1',
+      [guildId],
+    );
+    const map: Record<string, string> = {};
+    for (const r of res.rows) map[r.event_key] = r.url;
+    this.gifCache.set(guildId, map);
+    return map;
+  }
+
+  setGif(guildId: string, eventKey: GifEventKey, url: string, updatedBy: string): Promise<void> {
+    return this.setAssetKey(guildId, eventKey, url, updatedBy);
+  }
+
+  deleteGif(guildId: string, eventKey: GifEventKey): Promise<boolean> {
+    return this.deleteAssetKey(guildId, eventKey);
+  }
+
+  async listGifs(guildId: string): Promise<Record<string, string>> {
+    const all = await this.ensureAssetMap(guildId);
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(all)) {
+      if (!k.startsWith(IMAGE_KEY_PREFIX)) out[k] = v;
+    }
+    return out;
+  }
+
+  async getGif(guildId: string, eventKey: GifEventKey): Promise<string | null> {
+    const map = await this.ensureAssetMap(guildId);
+    return map[eventKey] ?? null;
+  }
+
+  setImage(guildId: string, imageKey: BotImageKey, url: string, updatedBy: string): Promise<void> {
+    return this.setAssetKey(guildId, `${IMAGE_KEY_PREFIX}${imageKey}`, url, updatedBy);
+  }
+
+  deleteImage(guildId: string, imageKey: BotImageKey): Promise<boolean> {
+    return this.deleteAssetKey(guildId, `${IMAGE_KEY_PREFIX}${imageKey}`);
+  }
+
+  async getImage(guildId: string, imageKey: BotImageKey): Promise<string | null> {
+    const map = await this.ensureAssetMap(guildId);
+    return map[`${IMAGE_KEY_PREFIX}${imageKey}`] ?? null;
+  }
+
+  async listImages(guildId: string): Promise<Record<string, string>> {
+    const all = await this.ensureAssetMap(guildId);
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(all)) {
+      if (k.startsWith(IMAGE_KEY_PREFIX)) out[k.slice(IMAGE_KEY_PREFIX.length)] = v;
+    }
+    return out;
+  }
+
+  async getUserPermissions(guildId: string, userId: string): Promise<BotPermission[]> {
+    const map = await this.getPermMap(guildId);
+    return [...(map.get(userId)?.permissions ?? [])];
+  }
+
+  async setUserPermissions(
+    guildId: string,
+    userId: string,
+    permissions: BotPermission[],
+    updatedBy: string,
+  ): Promise<void> {
+    const clean = normalizeBotPermissions(permissions);
+    const map = await this.getPermMap(guildId);
+    if (clean.length === 0) {
+      await this.pool.query('DELETE FROM bot_permissions WHERE guild_id = $1 AND user_id = $2', [guildId, userId]);
+      map.delete(userId);
+      return;
+    }
+    const now = Date.now();
+    await this.pool.query(
+      `INSERT INTO bot_permissions (guild_id, user_id, permissions_json, updated_by, updated_at)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (guild_id, user_id) DO UPDATE SET
+         permissions_json = EXCLUDED.permissions_json,
+         updated_by = EXCLUDED.updated_by,
+         updated_at = EXCLUDED.updated_at`,
+      [guildId, userId, JSON.stringify(clean), updatedBy, now],
+    );
+    map.set(userId, { guildId, userId, permissions: clean, updatedBy, updatedAt: now });
+  }
+
+  async listUserPermissions(guildId: string): Promise<BotPermissionRecord[]> {
+    const map = await this.getPermMap(guildId);
+    return [...map.values()].map((r) => ({ ...r, permissions: [...r.permissions] }));
+  }
+
+  async clearAllUserPermissions(guildId: string): Promise<number> {
+    const res = await this.pool.query(
+      'DELETE FROM bot_permissions WHERE guild_id = $1 RETURNING user_id',
+      [guildId],
+    );
+    this.permCache.set(guildId, new Map());
+    return res.rows.length;
+  }
+
+  async addBotAdmin(guildId: string, userId: string, addedBy: string): Promise<void> {
+    await this.setUserPermissions(guildId, userId, [...ALL_BOT_PERMISSIONS], addedBy);
+  }
+
+  async removeBotAdmin(guildId: string, userId: string): Promise<boolean> {
+    const map = await this.getPermMap(guildId);
+    const existed = map.has(userId);
+    await this.setUserPermissions(guildId, userId, [], 'system');
+    return existed;
+  }
+
+  async listBotAdmins(guildId: string): Promise<string[]> {
+    const map = await this.getPermMap(guildId);
+    return [...map.values()]
+      .filter((r) => ALL_BOT_PERMISSIONS.every((p) => r.permissions.includes(p)))
+      .map((r) => r.userId);
+  }
+
+  async isBotAdmin(guildId: string, userId: string): Promise<boolean> {
+    const perms = await this.getUserPermissions(guildId, userId);
+    return ALL_BOT_PERMISSIONS.every((p) => perms.includes(p));
+  }
+
+  private async getPermMap(guildId: string): Promise<Map<string, BotPermissionRecord>> {
+    const cached = this.permCache.get(guildId);
+    if (cached) return cached;
+
+    const res = await this.pool.query<{
+      user_id: string;
+      permissions_json: string;
+      updated_by: string;
+      updated_at: string | number;
+    }>('SELECT user_id, permissions_json, updated_by, updated_at FROM bot_permissions WHERE guild_id = $1', [guildId]);
+
+    const map = new Map<string, BotPermissionRecord>();
+    for (const r of res.rows) {
+      const permissions = normalizeBotPermissions(r.permissions_json);
+      if (permissions.length > 0) {
+        map.set(r.user_id, {
+          guildId,
+          userId: r.user_id,
+          permissions,
+          updatedBy: r.updated_by,
+          updatedAt: Number(r.updated_at),
+        });
+      }
+    }
+    this.permCache.set(guildId, map);
+    return map;
+  }
+
+  private async ensureTournamentMap(guildId: string): Promise<Map<string, string>> {
+    const cached = this.tournCache.get(guildId);
+    if (cached) return cached;
+    const res = await this.pool.query<{ name_key: string; name: string }>(
+      'SELECT name_key, name FROM server_tournaments WHERE guild_id = $1 ORDER BY name ASC',
+      [guildId],
+    );
+    const map = new Map(res.rows.map((r) => [r.name_key, r.name]));
+    this.tournCache.set(guildId, map);
+    return map;
+  }
+
+  async listTournaments(guildId: string): Promise<string[]> {
+    const map = await this.ensureTournamentMap(guildId);
+    return [...map.values()].sort((a, b) => a.localeCompare(b));
+  }
+
+  async addTournament(guildId: string, rawName: string, addedBy: string): Promise<{ ok: boolean; name: string; error?: string }> {
+    const { key, name } = normalizeTournamentName(rawName);
+    if (name.length < 2 || name.length > 60) {
+      return { ok: false, name, error: 'Tournament name must be 2–60 characters.' };
+    }
+    const map = await this.ensureTournamentMap(guildId);
+    if (!map.has(key) && map.size >= 25) {
+      return { ok: false, name, error: 'Maximum 25 tournaments per server reached. Remove an old one first.' };
+    }
+    await this.pool.query(
+      `INSERT INTO server_tournaments (guild_id, name_key, name, created_by, created_at)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (guild_id, name_key) DO UPDATE SET name = EXCLUDED.name, created_by = EXCLUDED.created_by, created_at = EXCLUDED.created_at`,
+      [guildId, key, name, addedBy, Date.now()],
+    );
+    map.set(key, name);
+    return { ok: true, name };
+  }
+
+  async removeTournament(guildId: string, rawName: string): Promise<boolean> {
+    const { key } = normalizeTournamentName(rawName);
+    const res = await this.pool.query(
+      'DELETE FROM server_tournaments WHERE guild_id = $1 AND name_key = $2 RETURNING name_key',
+      [guildId, key],
+    );
+    this.tournCache.get(guildId)?.delete(key);
+    return res.rows.length > 0;
+  }
+}

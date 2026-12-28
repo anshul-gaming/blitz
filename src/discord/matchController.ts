@@ -1,0 +1,277 @@
+import {
+  MessageFlags,
+  type AutocompleteInteraction,
+  type ButtonInteraction,
+  type ChatInputCommandInteraction,
+  type Client,
+  type ModalSubmitInteraction,
+  type StringSelectMenuInteraction,
+  type TextBasedChannel,
+} from 'discord.js';
+import type { Logger } from 'pino';
+import type { AppConfig } from '../config.js';
+import { canShowLivescore, forceResolveActivePhaseTimeout, forceResolveShootoutTimeout, maybeAutoPickBotToss, resumeSecondHalf, yeetMatch } from '../engine/stateMachine.js';
+import type { IMatchStore, LeaderboardMetric } from '../storage/types.js';
+import type { MatchState } from '../types/match.js';
+import { handleGifCommand, handleGifPickerSelect } from './adminCommands.js';
+import { handleBotAdminCommand } from './botAdminCommands.js';
+import { runBotAutoStep } from './botAutoPlay.js';
+import { handleDesignCommand } from './designCommands.js';
+import { buildHelpEmbed, buildLeaderboardEmbed } from './embeds.js';
+import { routeAutocomplete, routeExtraSlashCommand } from './extraCommandRouter.js';
+import { handleRenameTeamModal } from './renameHandlers.js';
+import { resolveOwnerIds } from './gifHelper.js';
+import { buildForfeitNoticePayload } from './imageHelper.js';
+import {
+  dispatchPostTransitionEffects,
+  handleButtonInteraction,
+  handleSelectMenuInteraction,
+  type ControllerContext,
+} from './interactionHandlers.js';
+import { executeMatchCommand } from './matchCommands.js';
+import { handleFillBotsCommand, sendTurnOutcomeToChannel } from './matchPostEffects.js';
+import { MatchTimerManager, getPendingTurnUserIds } from './matchTimers.js';
+import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
+import {
+  handleProfileAdminCommand,
+  handleProfileCommand,
+} from './profileCommands.js';
+import { buildProfileDisplayPayload, buildTournamentProfilePayload } from './profileEmbeds.js';
+
+export class MatchController implements ControllerContext {
+  readonly matches = new Map<string, MatchState>();
+  private readonly channelQueues = new Map<string, Promise<void>>();
+  private readonly timerMgr: MatchTimerManager;
+  ownerIds = new Set<string>();
+
+  constructor(
+    private readonly client: Client,
+    readonly store: IMatchStore,
+    readonly config: AppConfig,
+    private readonly logger: Logger,
+  ) {
+    this.timerMgr = new MatchTimerManager(config, {
+      enqueue: (ch, work) => this.enqueue(ch, work),
+      onBotTurn: (ch, id, key) => runBotAutoStep(this, ch, id, key),
+      onTurnWarning: (ch, id, turn, sub, rem) => this.handleTurnWarning(ch, id, turn, sub, rem),
+      onPhaseTimeout: (ch, id) => this.handlePhaseTimeout(ch, id),
+      onHalftimeExpiry: (ch, id) => this.handleHalftimeExpiry(ch, id),
+      onShootoutTimeout: (ch, id) => this.handleShootoutTimeout(ch, id),
+      onLobbyWarning: (ch, id) => this.handleLobbyInactivityWarning(ch, id),
+      onLobbyTimeout: (ch, id) => this.handleLobbyTimeout(ch, id),
+    });
+  }
+
+  refreshOwnerIds(): void {
+    this.ownerIds = resolveOwnerIds(this.config, this.client);
+    this.logger.info({ owners: [...this.ownerIds] }, 'Resolved bot owner IDs');
+  }
+
+  async restoreMatches(): Promise<void> {
+    const saved = await this.store.loadAllActiveMatches();
+    for (const m of saved) {
+      if (m.status === 'FINISHED' || m.status === 'YEETED') {
+        await this.store.deleteActiveMatch(m.channelId);
+        continue;
+      }
+      if (maybeAutoPickBotToss(m)) await this.store.saveActiveMatch(m);
+      this.matches.set(m.channelId, m);
+      this.scheduleTimersForMatch(m);
+    }
+    if (saved.length > 0) this.logger.info({ restored: this.matches.size }, 'Restored active matches');
+  }
+
+  enqueue(channelId: string, work: () => Promise<void>): Promise<void> {
+    const prev = this.channelQueues.get(channelId) ?? Promise.resolve();
+    const next = prev
+      .then(work)
+      .catch((err) => this.logger.error({ err, channelId }, 'Match queue failed'))
+      .finally(() => { if (this.channelQueues.get(channelId) === next) this.channelQueues.delete(channelId); });
+    this.channelQueues.set(channelId, next);
+    return next;
+  }
+
+  scheduleTimersForMatch(match: MatchState): void {
+    this.timerMgr.schedule(match);
+  }
+
+  clearAllTimers(): void {
+    this.timerMgr.clearAll();
+  }
+
+  private async handleTurnWarning(
+    channelId: string,
+    matchId: string,
+    expectedTurn: number,
+    expectedSub: string | null,
+    remainingSec: number,
+  ): Promise<void> {
+    const match = this.matches.get(channelId);
+    if (!match || match.id !== matchId || match.turn !== expectedTurn) return;
+    const curSub = match.status === 'PENALTY_SHOOTOUT' ? (match.shootout?.stage ?? null) : match.subPhase;
+    if ((match.status !== 'IN_PROGRESS' && match.status !== 'PENALTY_SHOOTOUT') || curSub !== expectedSub) return;
+    const pendingIds = getPendingTurnUserIds(match);
+    if (pendingIds.length === 0) return;
+    const channel = await this.getSendableChannel(channelId);
+    if (channel) {
+      await channel.send({
+        content: `⏰ ${pendingIds.map((id) => `<@${id}>`).join(' ')} **${remainingSec}s left** before auto-turn / possession forfeit!`,
+      }).catch(() => {});
+    }
+  }
+
+  private async handleLobbyInactivityWarning(channelId: string, matchId: string): Promise<void> {
+    const match = this.matches.get(channelId);
+    if (!match || match.id !== matchId || (match.status !== 'LOBBY' && match.status !== 'READY')) return;
+    match.lobbyWarnedAt = Date.now();
+    await this.store.saveActiveMatch(match);
+    const channel = await this.getSendableChannel(channelId);
+    if (channel) {
+      await channel.send({ content: `⚠️ <@${match.hostId}> **Lobby will close in 3 minutes due to inactivity.**` }).catch(() => {});
+    }
+    this.scheduleTimersForMatch(match);
+  }
+
+  private async handleLobbyTimeout(channelId: string, matchId: string): Promise<void> {
+    const match = this.matches.get(channelId);
+    if (!match || match.id !== matchId || (match.status !== 'LOBBY' && match.status !== 'READY')) return;
+    yeetMatch(match, match.hostId, true);
+    await this.saveMatchState(match);
+    const channel = await this.getSendableChannel(channelId);
+    if (channel) {
+      await channel.send(await buildForfeitNoticePayload(this.store, match.guildId, '⌛ **Lobby Deleted:** closed automatically after 16 minutes of inactivity.')).catch(() => {});
+    }
+  }
+
+  async getSendableChannel(channelId: string): Promise<(TextBasedChannel & { send: Function }) | null> {
+    const cached =
+      this.client.channels.cache.get(channelId) ?? (await this.client.channels.fetch(channelId).catch(() => null));
+    if (!cached || !cached.isTextBased() || !('send' in cached)) return null;
+    return cached as TextBasedChannel & { send: Function };
+  }
+
+  private async finishTimerTransition(channelId: string, match: MatchState, res: ReturnType<typeof forceResolveActivePhaseTimeout>, showOutcome: boolean): Promise<void> {
+    await this.saveMatchState(match);
+    const channel = await this.getSendableChannel(channelId);
+    if (channel) {
+      if (showOutcome) await sendTurnOutcomeToChannel(this.store, channel, match, res, true);
+      else if (!res.triggeredFulltime) await channel.send({ content: res.events.join('\n') });
+      await dispatchPostTransitionEffects(this, channel, match, res);
+    }
+    this.scheduleTimersForMatch(match);
+  }
+
+  private async handlePhaseTimeout(channelId: string, matchId: string): Promise<void> {
+    const match = this.matches.get(channelId);
+    if (!match || match.id !== matchId || match.status !== 'IN_PROGRESS') return;
+    const res = forceResolveActivePhaseTimeout(match);
+    if (res.ok) await this.finishTimerTransition(channelId, match, res, true);
+  }
+
+  private async handleHalftimeExpiry(channelId: string, matchId: string): Promise<void> {
+    const match = this.matches.get(channelId);
+    if (!match || match.id !== matchId || match.status !== 'HALFTIME') return;
+    const res = resumeSecondHalf(match);
+    if (res.ok) await this.finishTimerTransition(channelId, match, res, true);
+  }
+
+  private async handleShootoutTimeout(channelId: string, matchId: string): Promise<void> {
+    const match = this.matches.get(channelId);
+    if (!match || match.id !== matchId || match.status !== 'PENALTY_SHOOTOUT') return;
+    const res = forceResolveShootoutTimeout(match);
+    if (res.ok) await this.finishTimerTransition(channelId, match, res, false);
+  }
+
+  async saveMatchState(match: MatchState): Promise<void> {
+    this.timerMgr.clearTimer(match.channelId);
+    if (match.status === 'FINISHED') {
+      await this.store.recordCompletedMatch(match);
+      this.matches.delete(match.channelId);
+    } else if (match.status === 'YEETED') {
+      await this.store.deleteActiveMatch(match.channelId);
+      this.matches.delete(match.channelId);
+    } else {
+      await this.store.saveActiveMatch(match);
+    }
+  }
+
+  async persistAndReschedule(match: MatchState): Promise<void> {
+    await this.saveMatchState(match);
+    this.scheduleTimersForMatch(match);
+  }
+
+  async handleSlashCommand(interaction: ChatInputCommandInteraction): Promise<void> {
+    if (!interaction.guildId) {
+      await interaction.reply({ content: 'Server channels only.', flags: MessageFlags.Ephemeral });
+      return;
+    }
+    const cmd = interaction.commandName;
+    if (cmd === 'help') {
+      await interaction.reply({ embeds: [buildHelpEmbed()], flags: MessageFlags.Ephemeral });
+      return;
+    }
+    if (!this.ownerIds.has(interaction.user.id)) {
+      if (await this.store.economy.isBlacklisted(interaction.guildId, interaction.user.id)) {
+        await interaction.reply({ content: '🚫 You are blacklisted from Blitz Soccer in this server.', flags: MessageFlags.Ephemeral });
+        return;
+      }
+    }
+    if (cmd === 'gif') return handleGifCommand(interaction, this.store, this.ownerIds);
+    if (cmd === 'botadmin') {
+      if (interaction.options.getSubcommand() === 'fillbots') return handleFillBotsCommand(this, interaction);
+      return handleBotAdminCommand(interaction, this.store, this.ownerIds);
+    }
+    if (await routeExtraSlashCommand(interaction, this.store, this.ownerIds)) return;
+    if (cmd === 'design') return handleDesignCommand(interaction, this.store);
+    if (cmd === 'profile') return handleProfileCommand(interaction, this.store);
+    if (cmd === 'profileadmin') return handleProfileAdminCommand(interaction, this.store, this.ownerIds);
+    if (cmd === 'stats' || cmd === 'tprofile') {
+      await interaction.deferReply();
+      const target = interaction.options.getUser('player') ?? interaction.user;
+      const [stats, profile, badgeIds] = await Promise.all([
+        this.store.getPlayerStats(interaction.guildId, target.id),
+        this.store.getProfile(interaction.guildId, target.id),
+        this.store.economy.getBadges(interaction.guildId, target.id),
+      ]);
+      const params = {
+        guildId: interaction.guildId, userId: target.id,
+        username: resolveSafeDisplayName(target.displayName || target.globalName, target.username),
+        discordAvatarUrl: target.displayAvatarURL({ size: 512 }),
+        botIconUrl: this.client.user?.displayAvatarURL({ size: 256 }),
+        stats, profile, badgeIds,
+      };
+      await interaction.editReply(cmd === 'tprofile' ? buildTournamentProfilePayload(params) : await buildProfileDisplayPayload(params));
+      return;
+    }
+    if (cmd === 'leaderboard') {
+      await interaction.deferReply();
+      const metric = (interaction.options.getString('metric') ?? 'impact') as LeaderboardMetric;
+      const rows = await this.store.getLeaderboard(interaction.guildId, metric, 10);
+      await interaction.editReply({ embeds: [buildLeaderboardEmbed(metric, rows)] });
+      return;
+    }
+    if (!interaction.deferred && !interaction.replied) {
+      try {
+        await interaction.deferReply();
+      } catch (err) {
+        this.logger.warn({ err, cmd, channelId: interaction.channelId }, 'Failed to acknowledge interaction before queueing');
+        return;
+      }
+    }
+    await this.enqueue(interaction.channelId, () => executeMatchCommand(this, interaction));
+  }
+
+  handleButton(interaction: ButtonInteraction): Promise<void> {
+    return handleButtonInteraction(this, interaction);
+  }
+  handleModalSubmit(interaction: ModalSubmitInteraction): Promise<void> {
+    return handleRenameTeamModal(this, interaction);
+  }
+  handleSelectMenu(interaction: StringSelectMenuInteraction): Promise<void> {
+    if (interaction.customId.startsWith('blitz_gif:')) return handleGifPickerSelect(interaction, this.store, this.ownerIds);
+    return handleSelectMenuInteraction(this, interaction);
+  }
+  handleAutocomplete(interaction: AutocompleteInteraction): Promise<void> {
+    return routeAutocomplete(interaction, this.store);
+  }
+}

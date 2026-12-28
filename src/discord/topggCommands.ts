@@ -1,0 +1,222 @@
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, type ChatInputCommandInteraction } from 'discord.js';
+import { BSC_EMOJI } from '../engine/shopCatalog.js';
+import { VOTE_COOLDOWN_MS, evaluateVoteClaim } from '../storage/economyLogic.js';
+import type { IMatchStore } from '../storage/types.js';
+import { isValidHttpUrl } from './gifHelper.js';
+import { hasBotPermission } from './permissionHelper.js';
+
+function resolveVotePageUrl(interaction: ChatInputCommandInteraction, configuredUrl: string | null): string {
+  if (configuredUrl && isValidHttpUrl(configuredUrl)) return configuredUrl;
+  const envUrl = process.env.TOPGG_VOTE_URL?.trim();
+  if (envUrl && isValidHttpUrl(envUrl)) return envUrl;
+  const botId = interaction.client.user?.id || process.env.DISCORD_CLIENT_ID || '1586304512287707168';
+  return `https://top.gg/bot/${botId}/vote`;
+}
+
+async function checkTopggApiVoted(botId: string, userId: string, token: string): Promise<{ ok: boolean; voted: boolean; error?: string }> {
+  try {
+    const res = await fetch(`https://top.gg/api/bots/${botId}/check?userId=${userId}`, {
+      headers: { Authorization: token },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return { ok: false, voted: false, error: `Top.gg API returned HTTP ${res.status}.` };
+    const data = (await res.json()) as { voted?: number };
+    return { ok: true, voted: Number(data?.voted) === 1 };
+  } catch {
+    return { ok: false, voted: false, error: 'Could not reach Top.gg API right now.' };
+  }
+}
+
+export async function handleVoteCommand(
+  interaction: ChatInputCommandInteraction,
+  store: IMatchStore,
+): Promise<void> {
+  const guildId = interaction.guildId!;
+  const userId = interaction.user.id;
+  const settings = await store.economy.getTopggSettings(guildId);
+  const voteUrl = resolveVotePageUrl(interaction, settings.voteUrl);
+
+  if (!settings.unlocked) {
+    const embed = new EmbedBuilder()
+      .setColor(0x64748b)
+      .setTitle('🔒 Top.gg Voting Locked')
+      .setDescription(
+        'Top.gg voting & rewards are **currently locked** while **Blitz Soccer** awaits Top.gg bot verification.\n\n' +
+          `Once verified, you'll earn **${settings.rewardBsc.toLocaleString()}** ${BSC_EMOJI} every **12 hours**` +
+          (settings.weekendBonus ? ' (**2x on Weekends!**)' : '') +
+          ' and track your vote timer in `/cd`.',
+      )
+      .setFooter({ text: 'Admins can run /voteadmin unlock once Top.gg verification completes.' });
+    await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+    return;
+  }
+
+  const now = Date.now();
+  const rec = await store.economy.getTopggVote(guildId, userId);
+  const action = interaction.options.getString('action') ?? 'claim';
+
+  if (action === 'reminder') {
+    const updated = await store.economy.setTopggReminder(guildId, userId, !rec.reminderOptIn);
+    await store.economy.setReminderEnabled(guildId, userId, updated.reminderOptIn).catch(() => {});
+    if (updated.reminderOptIn && rec.lastVoteAt > 0 && rec.lastVoteAt + VOTE_COOLDOWN_MS > now) {
+      await store.economy.scheduleReminder(guildId, userId, 'vote', rec.lastVoteAt + VOTE_COOLDOWN_MS).catch(() => {});
+    }
+    await interaction.reply({
+      content: updated.reminderOptIn ? '🔔 **12h Top.gg Vote Reminder** enabled!' : '🔕 **12h Top.gg Vote Reminder** disabled.',
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
+  const linkRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setLabel('Vote on Top.gg').setStyle(ButtonStyle.Link).setURL(voteUrl),
+  );
+  const cd = evaluateVoteClaim(rec.lastVoteAt, rec.voteStreak, settings.rewardBsc, settings.weekendBonus, now);
+
+  if (!cd.ok) {
+    const nextUnix = Math.floor((cd.nextAt ?? now) / 1000);
+    const embed = new EmbedBuilder()
+      .setColor(0xf59e0b)
+      .setTitle('⏳ Top.gg Vote Cooldown')
+      .setDescription(
+        `You can vote & claim again <t:${nextUnix}:R> (<t:${nextUnix}:t>).\n` +
+          `🗳️ **Total Votes:** ${rec.totalVotes} • 🔥 **Vote Streak:** ${rec.voteStreak}`,
+      );
+    await interaction.reply({ embeds: [embed], components: [linkRow], flags: MessageFlags.Ephemeral });
+    return;
+  }
+
+  if (action === 'status') {
+    const embed = new EmbedBuilder()
+      .setColor(0x0ea5e9)
+      .setTitle('🗳️ Vote for Blitz Soccer on Top.gg')
+      .setDescription(
+        `✅ Your **12h Vote** is ready for **+${cd.amount.toLocaleString()}** ${BSC_EMOJI}${cd.isWeekend ? ' *(Weekend 2x!)*' : ''}!\n` +
+          `🗳️ **Total Votes:** ${rec.totalVotes} • 🔥 **Streak:** ${rec.voteStreak}\n` +
+          'Click below to vote, then run `/vote` to claim.',
+      );
+    await interaction.reply({ embeds: [embed], components: [linkRow] });
+    return;
+  }
+
+  const token = process.env.TOPGG_TOKEN?.trim() ?? '';
+  if (!token) {
+    await interaction.reply({
+      embeds: [
+        new EmbedBuilder()
+          .setColor(0xf59e0b)
+          .setTitle('⚠️ Top.gg Token Not Configured')
+          .setDescription('Voting is unlocked, but `TOPGG_TOKEN` is missing in `.env` so votes cannot be verified automatically yet.'),
+      ],
+      components: [linkRow],
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const botId = interaction.client.user?.id || process.env.DISCORD_CLIENT_ID || '';
+  const apiRes = await checkTopggApiVoted(botId, userId, token);
+  if (!apiRes.ok) {
+    await interaction.editReply({ content: `⚠️ ${apiRes.error}`, components: [linkRow] });
+    return;
+  }
+  if (!apiRes.voted) {
+    await interaction.editReply({
+      content: `🗳️ No recent Top.gg vote detected yet! Vote using the button below, then run \`/vote\` again to claim **+${cd.amount.toLocaleString()}** ${BSC_EMOJI}.`,
+      components: [linkRow],
+    });
+    return;
+  }
+
+  const claim = await store.economy.claimTopggVoteReward(guildId, userId, now);
+  if (!claim.ok) {
+    await interaction.editReply({ content: `❌ ${claim.error}` });
+    return;
+  }
+  void store.economy.scheduleReminder(guildId, userId, 'vote', now + VOTE_COOLDOWN_MS).catch(() => {});
+  const nextUnix = Math.floor((now + VOTE_COOLDOWN_MS) / 1000);
+  await interaction.editReply({
+    embeds: [
+      new EmbedBuilder()
+        .setColor(0x22c55e)
+        .setTitle('🗳️ Vote Claimed!')
+        .setDescription(
+          `**+${claim.amount!.toLocaleString()}** ${BSC_EMOJI} added!${claim.isWeekend ? ' *(Weekend 2x Bonus!)*' : ''}\n` +
+            `🗳️ **Total Votes:** ${claim.record.totalVotes} • 🔥 **Streak:** ${claim.record.voteStreak}\n` +
+            `Next vote <t:${nextUnix}:R>.`,
+        ),
+    ],
+  });
+}
+
+export async function handleVoteAdminCommand(
+  interaction: ChatInputCommandInteraction,
+  store: IMatchStore,
+  ownerIds: Set<string>,
+): Promise<void> {
+  const guildId = interaction.guildId!;
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  if (!(await hasBotPermission(guildId, interaction.user.id, 'community', store, ownerIds))) {
+    await interaction.editReply('❌ Only the **Bot Owner** or **Community Admins** can manage Top.gg settings.');
+    return;
+  }
+
+  const sub = interaction.options.getSubcommand(true);
+  const hasToken = Boolean(process.env.TOPGG_TOKEN?.trim());
+
+  if (sub === 'status') {
+    const s = await store.economy.getTopggSettings(guildId);
+    const url = resolveVotePageUrl(interaction, s.voteUrl);
+    await interaction.editReply({
+      embeds: [
+        new EmbedBuilder()
+          .setColor(s.unlocked ? 0x22c55e : 0x64748b)
+          .setTitle('🗳️ Top.gg Integration Status')
+          .setDescription(
+            `• **State:** ${s.unlocked ? '🟢 Unlocked' : '🔒 Locked (Pending verification)'}\n` +
+              `• **Reward:** **${s.rewardBsc.toLocaleString()}** ${BSC_EMOJI} (Weekend 2x: ${s.weekendBonus ? 'ON' : 'OFF'})\n` +
+              `• **TOPGG_TOKEN:** ${hasToken ? '✅ Configured' : '❌ Missing in `.env`'}\n` +
+              `• **Vote URL:** ${url}`,
+          ),
+      ],
+    });
+    return;
+  }
+
+  if (sub === 'lock') {
+    await store.economy.updateTopggSettings(guildId, { unlocked: false });
+    await interaction.editReply('🔒 **Top.gg Voting locked.** Users running `/vote` or `/cd` will see it as pending verification.');
+    return;
+  }
+
+  if (sub === 'test_claim') {
+    const target = interaction.options.getUser('player') ?? interaction.user;
+    const claim = await store.economy.claimTopggVoteReward(guildId, target.id);
+    await interaction.editReply(
+      claim.ok
+        ? `✅ Granted test Top.gg vote claim to <@${target.id}> (**+${claim.amount!.toLocaleString()}** ${BSC_EMOJI}).`
+        : `❌ ${claim.error}`,
+    );
+    return;
+  }
+
+  const url = interaction.options.getString('url')?.trim();
+  if (url && !isValidHttpUrl(url)) {
+    await interaction.editReply('❌ Provide a valid `https://` Top.gg URL.');
+    return;
+  }
+  const reward = interaction.options.getInteger('reward') ?? undefined;
+  const weekendBonus = interaction.options.getBoolean('weekend_bonus') ?? undefined;
+  const next = await store.economy.updateTopggSettings(guildId, {
+    ...(sub === 'unlock' ? { unlocked: true } : {}),
+    ...(reward !== undefined ? { rewardBsc: reward } : {}),
+    ...(weekendBonus !== undefined ? { weekendBonus } : {}),
+    ...(url ? { voteUrl: url } : {}),
+  });
+  await interaction.editReply(
+    `${next.unlocked ? '🟢 **Top.gg Voting UNLOCKED!**' : '✅ **Top.gg Settings Updated**'}\n` +
+      `Reward: **${next.rewardBsc.toLocaleString()}** ${BSC_EMOJI} • Weekend 2x: ${next.weekendBonus ? 'ON' : 'OFF'}` +
+      (!hasToken && next.unlocked ? '\n⚠️ Add `TOPGG_TOKEN=...` to `.env` before live player claims.' : ''),
+  );
+}
