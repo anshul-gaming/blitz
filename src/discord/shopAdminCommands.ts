@@ -39,13 +39,13 @@ export const shopadminCommandBuilder = new SlashCommandBuilder()
   .addSubcommand((s) =>
     s
       .setName('remove')
-      .setDescription('Remove an item from the server shop')
+      .setDescription('Remove an item from the global shop')
       .addStringOption((o) => o.setName('key').setDescription('Shop item key').setRequired(true).setAutocomplete(true)),
   )
   .addSubcommand((s) =>
     s
       .setName('list')
-      .setDescription('List all custom avatars and banners in this server shop')
+      .setDescription('List all custom avatars and banners in the global shop')
       .addStringOption((o) =>
         o
           .setName('type')
@@ -57,7 +57,7 @@ export const shopadminCommandBuilder = new SlashCommandBuilder()
   .addSubcommand((s) =>
     s
       .setName('clear')
-      .setDescription('Clear all custom avatars and/or banners from this server shop')
+      .setDescription('Clear all custom avatars and/or banners from the global shop')
       .addStringOption((o) =>
         o
           .setName('type')
@@ -184,7 +184,7 @@ async function handleRemoveShopItem(
   const removed = await store.economy.deleteCustomShopItem(guildId, key);
   await interaction.editReply(
     removed
-      ? `🗑️ Removed \`${key}\` from the server shop.`
+      ? `🗑️ Removed \`${key}\` from the global shop.`
       : `❌ No custom shop item found with key \`${key}\`.`,
   );
 }
@@ -197,7 +197,7 @@ async function handleClearShopItems(
   const scope = (interaction.options.getString('type') as 'avatar' | 'banner' | 'all' | null) ?? 'all';
   const count = await store.economy.clearCustomShopItems(guildId, scope);
   const label = scope === 'all' ? 'avatar/banner' : scope;
-  await interaction.editReply(`🧹 Cleared **${count}** custom ${label} item(s) from this server's shop.`);
+  await interaction.editReply(`🧹 Cleared **${count}** custom ${label} item(s) from the global shop.`);
 }
 
 async function handleListShopItems(
@@ -214,7 +214,7 @@ async function handleListShopItems(
 
   const embed = new EmbedBuilder()
     .setColor(0x0ea5e9)
-    .setTitle(`🛒 Server Custom Shop (${items.length} items)`)
+    .setTitle(`🛒 Global Custom Shop (${items.length} items)`)
     .setFooter({ text: 'Use /shopadmin add, /shopadmin remove, or /shopadmin clear' });
   if (!filter || filter === 'avatar') embed.addFields({ name: '🖼️ Avatars', value: avatars.slice(0, 1024), inline: false });
   if (!filter || filter === 'banner') embed.addFields({ name: '🏞️ Banners', value: banners.slice(0, 1024), inline: false });

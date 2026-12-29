@@ -208,20 +208,14 @@ export function resolveStadiumImageKey(stadiumName?: string): BotImageKey {
 
 export async function getOptionalImage(
   store: { getImage: IMatchStore['getImage']; setImage?: IMatchStore['setImage'] } | undefined,
-  guildId: string,
+  _guildId: string,
   key: BotImageKey,
 ): Promise<string | null> {
   if (!store) return null;
   try {
-    const guildImg = await store.getImage(guildId, key);
-    if (guildImg) {
-      return await resolveHealthyMediaUrl(guildImg, {
-        onPersist: store.setImage ? (next) => store.setImage!(guildId, key, next, 'auto-refresh') : undefined,
-      });
-    }
-    const globalImg = guildId === GLOBAL_ASSET_GUILD_ID ? null : await store.getImage(GLOBAL_ASSET_GUILD_ID, key);
-    if (!globalImg) return null;
-    return await resolveHealthyMediaUrl(globalImg, {
+    const img = await store.getImage(GLOBAL_ASSET_GUILD_ID, key);
+    if (!img) return null;
+    return await resolveHealthyMediaUrl(img, {
       onPersist: store.setImage ? (next) => store.setImage!(GLOBAL_ASSET_GUILD_ID, key, next, 'auto-refresh') : undefined,
     });
   } catch {

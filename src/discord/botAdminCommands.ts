@@ -61,7 +61,7 @@ export const botadminCommandBuilder = new SlashCommandBuilder()
   .addSubcommand((sub) =>
     sub
       .setName('clear')
-      .setDescription('Clear all delegated permissions in this server (Owner only)')
+      .setDescription('Clear all global delegated permissions (Owner only)')
       .addStringOption((o) =>
         o.setName('confirm').setDescription('Type exact CONFIRM to clear all staff').setRequired(true),
       ),

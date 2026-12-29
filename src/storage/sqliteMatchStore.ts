@@ -6,13 +6,16 @@ import { isCasualBotLobbyMatch, isOfficialTournamentMatch } from '../engine/matc
 import { computeMatchRankDelta } from '../engine/rankSystem.js';
 import type { BotImageKey, GifEventKey, MatchState } from '../types/match.js';
 import { ECONOMY_TABLES_DDL } from './economySchema.js';
+import { migrateSqliteToGlobal } from './globalMigration.js';
 import { SqliteAdminStore } from './sqliteAdminStore.js';
 import { SqliteEconomyStore } from './sqliteEconomyStore.js';
 import { SqliteProfileStore } from './sqliteProfileStore.js';
 import type { BotPermission, BotPermissionRecord, CareerStatsRow, IMatchStore, LeaderboardMetric, ProfileField, ProfilePresetKind, TournamentStatsUpdate } from './types.js';
 import {
+  GLOBAL_SCOPE_ID,
   METRIC_COLUMNS,
   computeMvpUserId,
+  toGlobalScope,
 } from './types.js';
 
 const STATS_SELECT = `
@@ -139,6 +142,7 @@ export class SqliteMatchStore implements IMatchStore {
       CREATE INDEX IF NOT EXISTS idx_player_career_stats_guild ON player_career_stats (guild_id);
       CREATE INDEX IF NOT EXISTS idx_match_history_guild_fin ON match_history (guild_id, finished_at DESC);
     `);
+    await migrateSqliteToGlobal(this.db);
   }
 
   async saveActiveMatch(match: MatchState): Promise<void> {
@@ -162,27 +166,27 @@ export class SqliteMatchStore implements IMatchStore {
       .prepare(
         `SELECT id, guild_id as guildId, channel_id as channelId, team1_name as team1Name, team2_name as team2Name,
                 team1_score as team1Score, team2_score as team2Score, winner_team as winnerTeam, finished_at as finishedAt
-         FROM match_history WHERE guild_id = ? AND LOWER(id) = LOWER(?) LIMIT 1`,
+         FROM match_history WHERE LOWER(id) = LOWER(?) ORDER BY (guild_id = ?) DESC, finished_at DESC LIMIT 1`,
       )
-      .get(guildId, matchId.trim()) as import('../types/twoLeg.js').MatchHistoryRecord | undefined;
+      .get(matchId.trim(), guildId) as import('../types/twoLeg.js').MatchHistoryRecord | undefined;
     return row ?? null;
   }
 
   async getMatchStatsById(guildId: string, matchId: string) {
     const row = this.db
-      .prepare('SELECT summary_json FROM match_history WHERE guild_id = ? AND LOWER(id) = LOWER(?) LIMIT 1')
-      .get(guildId, matchId.trim()) as { summary_json: string } | undefined;
+      .prepare('SELECT summary_json FROM match_history WHERE LOWER(id) = LOWER(?) ORDER BY (guild_id = ?) DESC, finished_at DESC LIMIT 1')
+      .get(matchId.trim(), guildId) as { summary_json: string } | undefined;
     return row?.summary_json ? (JSON.parse(row.summary_json) as Record<string, import('../types/match.js').PlayerMatchStats>) : null;
   }
 
-  async listRecentMatches(guildId: string, limit = 25) {
+  async listRecentMatches(_guildId: string, limit = 25) {
     return this.db
       .prepare(
         `SELECT id, guild_id as guildId, channel_id as channelId, team1_name as team1Name, team2_name as team2Name,
                 team1_score as team1Score, team2_score as team2Score, winner_team as winnerTeam, finished_at as finishedAt
-         FROM match_history WHERE guild_id = ? ORDER BY finished_at DESC LIMIT ?`,
+         FROM match_history ORDER BY finished_at DESC LIMIT ?`,
       )
-      .all(guildId, limit) as unknown as import('../types/twoLeg.js').MatchHistoryRecord[];
+      .all(limit) as unknown as import('../types/twoLeg.js').MatchHistoryRecord[];
   }
 
   async recordCompletedMatch(match: MatchState): Promise<void> {
@@ -218,7 +222,7 @@ export class SqliteMatchStore implements IMatchStore {
           if (s.userId.startsWith('bot_')) continue;
           const impact = calculateImpactPoints(s);
           const delta = computeMatchRankDelta(impact);
-          ensure.run(s.userId, match.guildId, s.username);
+          ensure.run(s.userId, GLOBAL_SCOPE_ID, s.username);
           update.run(
             s.username, winnerTeam === s.team ? 1 : 0, winnerTeam === null ? 1 : 0, winnerTeam !== null && winnerTeam !== s.team ? 1 : 0,
             s.goals, s.assists, s.shotsTaken, s.successfulDribbles, s.passesCompleted,
@@ -227,7 +231,7 @@ export class SqliteMatchStore implements IMatchStore {
             s.penaltiesWon, s.penaltiesLost, s.penaltyGoals, s.penaltySaves,
             isTourney ? 1 : 0, isTourney ? s.goals : 0, isTourney ? s.assists : 0, isTourney ? s.saves : 0,
             delta, isTourney ? delta : 0,
-            s.userId, match.guildId,
+            s.userId, GLOBAL_SCOPE_ID,
           );
         }
       }
@@ -240,12 +244,12 @@ export class SqliteMatchStore implements IMatchStore {
   }
 
   async getPlayerStats(guildId: string, userId: string): Promise<CareerStatsRow | null> {
-    return (this.db.prepare(`SELECT ${STATS_SELECT} FROM player_career_stats WHERE guild_id=? AND user_id=?`).get(guildId, userId) as CareerStatsRow | undefined) ?? null;
+    return (this.db.prepare(`SELECT ${STATS_SELECT} FROM player_career_stats WHERE guild_id=? AND user_id=?`).get(toGlobalScope(guildId), userId) as CareerStatsRow | undefined) ?? null;
   }
 
   async getLeaderboard(guildId: string, metric: LeaderboardMetric = 'goals', limit = 10): Promise<CareerStatsRow[]> {
     const col = METRIC_COLUMNS[metric];
-    return this.db.prepare(`SELECT ${STATS_SELECT} FROM player_career_stats WHERE guild_id=? ORDER BY ${col} DESC, wins DESC, goals DESC LIMIT ?`).all(guildId, limit) as unknown as CareerStatsRow[];
+    return this.db.prepare(`SELECT ${STATS_SELECT} FROM player_career_stats WHERE guild_id=? ORDER BY ${col} DESC, wins DESC, goals DESC LIMIT ?`).all(toGlobalScope(guildId), limit) as unknown as CareerStatsRow[];
   }
 
   async setGif(g: string, k: GifEventKey, u: string, by: string) { this.adminStore.setGif(g, k, u, by); }
@@ -280,7 +284,7 @@ export class SqliteMatchStore implements IMatchStore {
       : 'tournament_goals=MAX(0,tournament_goals+excluded.tournament_goals), tournament_assists=MAX(0,tournament_assists+excluded.tournament_assists), tournament_saves=MAX(0,tournament_saves+excluded.tournament_saves), tournament_matches=MAX(0,tournament_matches+excluded.tournament_matches)';
     this.db
       .prepare(`INSERT INTO player_career_stats (user_id, guild_id, username, tournament_matches, tournament_goals, tournament_assists, tournament_saves) VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id, guild_id) DO UPDATE SET username=excluded.username, ${setSql}`)
-      .run(userId, guildId, username, Math.max(0, m), Math.max(0, u.goals), Math.max(0, u.assists), Math.max(0, u.saves));
+      .run(userId, toGlobalScope(guildId), username, Math.max(0, m), Math.max(0, u.goals), Math.max(0, u.assists), Math.max(0, u.saves));
   }
   async close(): Promise<void> { this.db.close(); }
 }

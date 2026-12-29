@@ -4,6 +4,11 @@ import type { MatchHistoryRecord } from '../types/twoLeg.js';
 export type { MatchHistoryRecord };
 import type { IEconomyStore } from './economyTypes.js';
 
+export const GLOBAL_SCOPE_ID = '__global__';
+export function toGlobalScope(_guildId?: string): string {
+  return GLOBAL_SCOPE_ID;
+}
+
 export type LeaderboardMetric =
   | 'impact'
   | 'rank_points'

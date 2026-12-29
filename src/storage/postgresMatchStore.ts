@@ -9,8 +9,10 @@ import { PostgresEconomyStore } from './postgresEconomyStore.js';
 import { PostgresProfileStore } from './postgresProfileStore.js';
 import { buildPgPoolConfig, initPostgresSchema } from './postgresSchema.js';
 import {
+  GLOBAL_SCOPE_ID,
   METRIC_COLUMNS,
   computeMvpUserId,
+  toGlobalScope,
   type BotPermission,
   type BotPermissionRecord,
   type CareerStatsRow,
@@ -90,8 +92,8 @@ export class PostgresMatchStore implements IMatchStore {
     const res = await this.pool.query(
       `SELECT id, guild_id as "guildId", channel_id as "channelId", team1_name as "team1Name", team2_name as "team2Name",
               team1_score as "team1Score", team2_score as "team2Score", winner_team as "winnerTeam", finished_at as "finishedAt"
-       FROM match_history WHERE guild_id = $1 AND LOWER(id) = LOWER($2) LIMIT 1`,
-      [guildId, matchId.trim()],
+       FROM match_history WHERE LOWER(id) = LOWER($1) ORDER BY (guild_id = $2) DESC, finished_at DESC LIMIT 1`,
+      [matchId.trim(), guildId],
     );
     const r = res.rows[0];
     return r ? { ...r, finishedAt: Number(r.finishedAt) } : null;
@@ -99,8 +101,8 @@ export class PostgresMatchStore implements IMatchStore {
 
   async getMatchStatsById(guildId: string, matchId: string) {
     const res = await this.pool.query<{ summary_json: string | Record<string, import('../types/match.js').PlayerMatchStats> }>(
-      'SELECT summary_json FROM match_history WHERE guild_id = $1 AND LOWER(id) = LOWER($2) LIMIT 1',
-      [guildId, matchId.trim()],
+      'SELECT summary_json FROM match_history WHERE LOWER(id) = LOWER($1) ORDER BY (guild_id = $2) DESC, finished_at DESC LIMIT 1',
+      [matchId.trim(), guildId],
     );
     const raw = res.rows[0]?.summary_json;
     if (!raw) return null;
@@ -109,12 +111,12 @@ export class PostgresMatchStore implements IMatchStore {
       : raw;
   }
 
-  async listRecentMatches(guildId: string, limit = 25) {
+  async listRecentMatches(_guildId: string, limit = 25) {
     const res = await this.pool.query(
       `SELECT id, guild_id as "guildId", channel_id as "channelId", team1_name as "team1Name", team2_name as "team2Name",
               team1_score as "team1Score", team2_score as "team2Score", winner_team as "winnerTeam", finished_at as "finishedAt"
-       FROM match_history WHERE guild_id = $1 ORDER BY finished_at DESC LIMIT $2`,
-      [guildId, limit],
+       FROM match_history ORDER BY finished_at DESC LIMIT $1`,
+      [limit],
     );
     return res.rows.map((r) => ({ ...r, finishedAt: Number(r.finishedAt) }));
   }
@@ -152,7 +154,7 @@ export class PostgresMatchStore implements IMatchStore {
           `INSERT INTO player_career_stats (user_id, guild_id, username)
            SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[])
            ON CONFLICT (user_id, guild_id) DO NOTHING`,
-          [rows.map((s) => s.userId), rows.map(() => match.guildId), rows.map((s) => s.username)],
+          [rows.map((s) => s.userId), rows.map(() => GLOBAL_SCOPE_ID), rows.map((s) => s.username)],
         );
         const impacts = rows.map((s) => calculateImpactPoints(s));
         const rankDeltas = impacts.map((imp) => computeMatchRankDelta(imp));
@@ -189,7 +191,7 @@ export class PostgresMatchStore implements IMatchStore {
            )
            WHERE p.user_id = u.user_id AND p.guild_id = u.guild_id`,
           [
-            rows.map((s) => s.userId), rows.map(() => match.guildId), rows.map((s) => s.username),
+            rows.map((s) => s.userId), rows.map(() => GLOBAL_SCOPE_ID), rows.map((s) => s.username),
             rows.map((s) => (winnerTeam === s.team ? 1 : 0)),
             rows.map(() => (winnerTeam === null ? 1 : 0)),
             rows.map((s) => (winnerTeam !== null && winnerTeam !== s.team ? 1 : 0)),
@@ -221,7 +223,7 @@ export class PostgresMatchStore implements IMatchStore {
   async getPlayerStats(guildId: string, userId: string): Promise<CareerStatsRow | null> {
     const res = await this.pool.query<CareerStatsRow>(
       `SELECT ${STATS_SELECT} FROM player_career_stats WHERE guild_id = $1 AND user_id = $2`,
-      [guildId, userId],
+      [toGlobalScope(guildId), userId],
     );
     return res.rows[0] ?? null;
   }
@@ -230,7 +232,7 @@ export class PostgresMatchStore implements IMatchStore {
     const col = METRIC_COLUMNS[metric];
     const res = await this.pool.query<CareerStatsRow>(
       `SELECT ${STATS_SELECT} FROM player_career_stats WHERE guild_id = $1 ORDER BY ${col} DESC, wins DESC, goals DESC LIMIT $2`,
-      [guildId, limit],
+      [toGlobalScope(guildId), limit],
     );
     return res.rows;
   }
@@ -274,7 +276,7 @@ export class PostgresMatchStore implements IMatchStore {
       `INSERT INTO player_career_stats (user_id, guild_id, username, tournament_matches, tournament_goals, tournament_assists, tournament_saves)
        VALUES ($1,$2,$3,$4,$5,$6,$7)
        ON CONFLICT (user_id, guild_id) DO UPDATE SET username = EXCLUDED.username, ${setSql}`,
-      [userId, guildId, username, Math.max(0, m), Math.max(0, u.goals), Math.max(0, u.assists), Math.max(0, u.saves)],
+      [userId, toGlobalScope(guildId), username, Math.max(0, m), Math.max(0, u.goals), Math.max(0, u.assists), Math.max(0, u.saves)],
     );
   }
   async close(): Promise<void> { await this.pool.end(); }
