@@ -1,6 +1,7 @@
 import { AttachmentBuilder, EmbedBuilder, MessageFlags, } from 'discord.js';
 import { calculateImpactPoints, calculateMatchRating } from '../engine/matchStats.js';
 import { computeMatchRankDelta } from '../engine/rankSystem.js';
+import { CORRECT_EMOJI, WRONG_EMOJI } from '../engine/shopCatalog.js';
 import { renderLegacyRatingBox } from '../renderers/profileCardCanvas.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
 import { attachImageOverrideOrLocal, getOptionalImage } from './imageHelper.js';
@@ -40,13 +41,28 @@ export function parseRawStatsBlock(text) {
     }
     return { matchId, statsByUser };
 }
+export function formatMatchPerformanceLines(s) {
+    const mark = (v) => (v > 0 ? CORRECT_EMOJI : WRONG_EMOJI);
+    return [
+        '# Match Performance',
+        `Goals Scored : ${s.goals} ${mark(s.goals)}`,
+        `Assists Delivered : ${s.assists} ${mark(s.assists)}`,
+        `Shots Taken : ${s.shotsTaken} ${mark(s.shotsTaken)}`,
+        `Successful Dribbles : ${s.successfulDribbles} ${mark(s.successfulDribbles)}`,
+        `Passes : ${s.passesCompleted} ${mark(s.passesCompleted)}`,
+        `Possession Won : ${s.possessionWon} ${mark(s.possessionWon)}`,
+        `Possession Lost : ${s.possessionLost} ${mark(s.possessionLost)}`,
+        `Fouls Committed : ${s.foulsCommitted} ${mark(s.foulsCommitted)}`,
+        `Fouls Earned : ${s.foulsEarned} ${mark(s.foulsEarned)}`,
+        `Saves Made : ${s.saves} ${mark(s.saves)}`,
+    ];
+}
 export function buildMatchImpactPayload(params) {
     const s = params.stats;
     const impact = calculateImpactPoints(s);
     const rating = calculateMatchRating(impact);
     const rpDelta = computeMatchRankDelta(impact);
     const rpText = rpDelta >= 0 ? `+${rpDelta}` : `${rpDelta}`;
-    const mark = (v) => (v > 0 ? '✅' : '❌');
     const files = [
         new AttachmentBuilder(renderLegacyRatingBox(rating), { name: `impact_${s.userId}.png` }),
     ];
@@ -55,34 +71,10 @@ export function buildMatchImpactPayload(params) {
         .setAuthor({ name: `${params.displayName}'s Impact!`, iconURL: params.avatarUrl || undefined })
         .setThumbnail(`attachment://impact_${s.userId}.png`)
         .setDescription([
-        '# Match Performance',
-        '',
-        `Goals Scored : ${s.goals} ${mark(s.goals)}`,
-        '',
-        `Assists Delivered : ${s.assists} ${mark(s.assists)}`,
-        '',
-        `Shots Taken : ${s.shotsTaken} ${mark(s.shotsTaken)}`,
-        '',
-        `Successful Dribbles : ${s.successfulDribbles} ${mark(s.successfulDribbles)}`,
-        '',
-        `Passes : ${s.passesCompleted} ${mark(s.passesCompleted)}`,
-        '',
-        `Possession Won : ${s.possessionWon} ${mark(s.possessionWon)}`,
-        '',
-        `Possession Lost : ${s.possessionLost} ${mark(s.possessionLost)}`,
-        '',
-        `Fouls Committed : ${s.foulsCommitted} ${mark(s.foulsCommitted)}`,
-        '',
-        `Fouls Earned : ${s.foulsEarned} ${mark(s.foulsEarned)}`,
-        '',
-        `Saves Made : ${s.saves} ${mark(s.saves)}`,
-        '',
-        '────────────────────',
+        ...formatMatchPerformanceLines(s),
         '',
         '# Ratings & Fantasy Points',
-        '',
         `Rating : ${rpText}`,
-        '',
         `Fantasy Points : ${impact.toFixed(1)} 🔺`,
     ].join('\n'))
         .setFooter({ text: `Blitz Football${params.matchId ? ` • Match ${params.matchId}` : ''}` })

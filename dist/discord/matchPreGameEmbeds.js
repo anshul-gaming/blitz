@@ -9,6 +9,7 @@ import { renderGoalLivescoreWebp } from '../renderers/goalScoreboardCanvas.js';
 import { renderLegacyRatingBox } from '../renderers/profileCardCanvas.js';
 import { renderStadiumKickoffCard } from '../renderers/kickoffCardCanvas.js';
 import { attachImageOverrideOrLocal, resolveStadiumImageKey } from './imageHelper.js';
+import { formatMatchPerformanceLines } from './matchImpactService.js';
 import { attachLobbyModeImage } from './shootoutEmbeds.js';
 import { buildTournamentSetupRows } from './tournamentCommands.js';
 import { formatPlayerMention } from './turnCommentary.js';
@@ -166,7 +167,6 @@ export function buildRatingsBreakdownPayloads(match, targetUserId) {
     const files = [];
     for (const e of filtered.slice(0, 6)) {
         const s = e.stats;
-        const mark = (v) => (v > 0 ? '✅' : '❌');
         const fantasy = (6 + s.goals * 5 + s.assists * 3 + s.saves * 2 + s.possessionWon * 0.5 - s.foulsCommitted).toFixed(1);
         const boxBuf = renderLegacyRatingBox(e.rating);
         const fileName = `rating_${s.userId}.png`;
@@ -176,20 +176,10 @@ export function buildRatingsBreakdownPayloads(match, targetUserId) {
             .setTitle(`${s.username}'s Match Impact`)
             .setThumbnail(`attachment://${fileName}`)
             .setDescription([
-            '# Match Performance', '',
-            `Goals Scored : ${s.goals} ${mark(s.goals)}`, '',
-            `Assists Delivered : ${s.assists} ${mark(s.assists)}`, '',
-            `Shots Taken : ${s.shotsTaken} ${mark(s.shotsTaken)}`, '',
-            `Successful Dribbles : ${s.successfulDribbles} ${mark(s.successfulDribbles)}`, '',
-            `Passes : ${s.passesCompleted} ${mark(s.passesCompleted)}`, '',
-            `Possession Won : ${s.possessionWon} ${mark(s.possessionWon)}`, '',
-            `Possession Lost : ${s.possessionLost} ${mark(s.possessionLost)}`, '',
-            `Fouls Committed : ${s.foulsCommitted} ${mark(s.foulsCommitted)}`, '',
-            `Fouls Earned : ${s.foulsEarned} ${mark(s.foulsEarned)}`, '',
-            `Saves Made : ${s.saves} ${mark(s.saves)}`, '',
-            '────────────────────', '',
-            '# Ratings & Fantasy Points', '',
-            `Rating : **${e.rating.toFixed(1)}**`, '',
+            ...formatMatchPerformanceLines(s),
+            '',
+            '# Ratings & Fantasy Points',
+            `Rating : **${e.rating.toFixed(1)}**`,
             `Fantasy Points : **${fantasy}** 🔺`,
         ].join('\n'));
         embeds.push(embed);
