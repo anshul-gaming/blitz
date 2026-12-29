@@ -79,7 +79,7 @@ export const commandBuilders = [
         .setName('penalty')
         .setDescription('Challenge a player to a 1v1 Penalty Shootout')
         .addUserOption((o) => o.setName('opponent').setDescription('Player to challenge').setRequired(true)),
-    new SlashCommandBuilder().setName('yeet').setDescription('Cancel match (Host or Admin)'),
+    new SlashCommandBuilder().setName('yeet').setDescription('Cancel match or active 1v1 /penalty shootout (AFK / Host / Admin)'),
     new SlashCommandBuilder().setName('toss').setDescription('Coin toss for Centre / Side kickoff'),
     new SlashCommandBuilder().setName('start').setDescription('Start the match (Host only)'),
     new SlashCommandBuilder()

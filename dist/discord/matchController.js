@@ -285,6 +285,8 @@ export class MatchController {
             return handleLeaderboardSelect(interaction, this.store);
         if (interaction.customId.startsWith('blitz_impact:'))
             return handleImpactSelectMenu(interaction, this.store);
+        if (interaction.customId.startsWith('pen1v1:'))
+            return this.penaltyDuels.handleSelectMenu(interaction);
         return handleSelectMenuInteraction(this, interaction);
     }
     async handleMessage(message) {

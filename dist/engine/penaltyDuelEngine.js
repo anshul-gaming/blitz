@@ -8,6 +8,8 @@ export function createPenaltyDuel(params) {
         opponent: params.opponent,
         status: 'PENDING_ACCEPT',
         stage: 'ACCEPT',
+        tossWinnerSlot: null,
+        firstKickerSlot: null,
         round: 1,
         turnSlot: 1,
         chosenDirection: null,
@@ -23,7 +25,11 @@ export function createPenaltyDuel(params) {
 export function getPenaltyDuelActor(duel, slot) {
     return slot === 1 ? duel.challenger : duel.opponent;
 }
-export function respondPenaltyDuelChallenge(duel, actorId, accept) {
+export function getPenaltyDuelOrder(duel) {
+    const first = duel.firstKickerSlot ?? 1;
+    return { first, second: first === 1 ? 2 : 1 };
+}
+export function respondPenaltyDuelChallenge(duel, actorId, accept, randomFn = Math.random) {
     if (duel.status !== 'PENDING_ACCEPT' || duel.stage !== 'ACCEPT') {
         return { ok: false, error: 'This 1v1 penalty challenge is no longer waiting for a response.' };
     }
@@ -34,14 +40,38 @@ export function respondPenaltyDuelChallenge(duel, actorId, accept) {
         duel.status = 'CANCELLED';
         return { ok: true, eventText: `❌ **${duel.opponent.displayName}** declined **${duel.challenger.displayName}**'s 1v1 Penalty Shootout challenge.` };
     }
+    const tossWinner = randomFn() < 0.5 ? 1 : 2;
+    const winner = getPenaltyDuelActor(duel, tossWinner);
     duel.status = 'ACTIVE';
-    duel.stage = 'STRIKER_PICK';
+    duel.tossWinnerSlot = tossWinner;
+    duel.stage = 'TOSS_ORDER';
+    return {
+        ok: true,
+        gifKey: 'toss',
+        eventText: `🪙 **Coin Toss!** **${winner.displayName}** won the toss — pick whether to kick **First** or **Second**!`,
+    };
+}
+export function choosePenaltyDuelOrder(duel, actorId, order) {
+    if (duel.status !== 'ACTIVE' || duel.stage !== 'TOSS_ORDER' || !duel.tossWinnerSlot) {
+        return { ok: false, error: 'Coin toss order choice is not active right now.' };
+    }
+    const tossWinner = getPenaltyDuelActor(duel, duel.tossWinnerSlot);
+    if (actorId !== tossWinner.id) {
+        return { ok: false, error: `Only **${tossWinner.displayName}** won the toss and can choose First or Second.` };
+    }
+    const otherSlot = duel.tossWinnerSlot === 1 ? 2 : 1;
+    const firstSlot = order === 'FIRST' ? duel.tossWinnerSlot : otherSlot;
+    const secondSlot = firstSlot === 1 ? 2 : 1;
+    duel.firstKickerSlot = firstSlot;
+    duel.turnSlot = firstSlot;
     duel.round = 1;
-    duel.turnSlot = 1;
+    duel.stage = 'STRIKER_PICK';
+    const firstPlayer = getPenaltyDuelActor(duel, firstSlot);
+    const secondPlayer = getPenaltyDuelActor(duel, secondSlot);
     return {
         ok: true,
         gifKey: 'penalty',
-        eventText: `🥅 **Challenge Accepted!** **${duel.challenger.displayName}** vs **${duel.opponent.displayName}** — Best of 5 1v1 Penalty Shootout begins!`,
+        eventText: `🪙 **${tossWinner.displayName}** chose **Start ${order === 'FIRST' ? 'First' : 'Second'}**!\n\n1️⃣ **${firstPlayer.displayName}** kicks **1st**  •  2️⃣ **${secondPlayer.displayName}** defends **1st**`,
     };
 }
 export function submitPenaltyDuelShot(duel, actorId, direction) {
@@ -123,11 +153,12 @@ export function submitPenaltyDuelSave(duel, actorId, diveDir) {
             eventText: `${outcomeLine}\n\n🏆 **${winPlayer.displayName} wins the 1v1 Shootout (${duel.scores[1]} - ${duel.scores[2]})!**`,
         };
     }
-    if (kickSlot === 1) {
-        duel.turnSlot = 2;
+    const { first, second } = getPenaltyDuelOrder(duel);
+    if (kickSlot === first) {
+        duel.turnSlot = second;
     }
     else {
-        duel.turnSlot = 1;
+        duel.turnSlot = first;
         duel.round += 1;
     }
     duel.stage = 'STRIKER_PICK';
@@ -141,6 +172,9 @@ export function forceResolvePenaltyDuelTimeout(duel) {
     }
     if (duel.status !== 'ACTIVE')
         return { ok: false, error: 'Duel already finished.' };
+    if (duel.stage === 'TOSS_ORDER') {
+        return choosePenaltyDuelOrder(duel, getPenaltyDuelActor(duel, duel.tossWinnerSlot ?? 1).id, 'FIRST');
+    }
     if (duel.stage === 'STRIKER_PICK') {
         return submitPenaltyDuelShot(duel, getPenaltyDuelActor(duel, duel.turnSlot).id, 'CENTRE');
     }

@@ -53,7 +53,7 @@ export async function executeMatchCommand(ctx, interaction) {
         if (existing || hasPenaltyDuel) {
             await replyEphemeralError(interaction, existing
                 ? `A match is already active in <#${channelId}>. Use \`/yeet\` here first, or start a match in another channel.`
-                : `A 1v1 \`/penalty\` shootout is active in <#${channelId}>. Wait for it to finish or pick another channel.`);
+                : `A 1v1 \`/penalty\` shootout is active in <#${channelId}>. Use \`/yeet\` here first or pick another channel.`);
             return;
         }
         const rawMode = interaction.options.getString('mode');
@@ -102,6 +102,13 @@ export async function executeMatchCommand(ctx, interaction) {
         return;
     }
     if (!existing) {
+        if (cmd === 'yeet' && 'penaltyDuels' in ctx) {
+            const pd = ctx.penaltyDuels;
+            if (pd?.activeDuels.has(channelId)) {
+                await pd.handleYeetCommand(interaction);
+                return;
+            }
+        }
         await replyEphemeralError(interaction, 'No active match in this channel. Run `/create mode:Classic`.');
         return;
     }

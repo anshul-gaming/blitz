@@ -84,7 +84,7 @@ export function formatRawBlitzStatsBlock(entries) {
         .slice()
         .sort((a, b) => (a.stats.team !== b.stats.team ? a.stats.team - b.stats.team : b.impactPoints - a.impactPoints));
     const lines = ordered.map(({ stats: s }) => `${s.userId} ${s.goals} ${s.assists} ${s.shotsTaken} ${s.successfulDribbles} ${s.passesCompleted} ${s.possessionWon} ${s.possessionLost} ${s.foulsCommitted} ${s.foulsEarned} ${s.saves}`);
-    return ['```text', 'Raw statistics for the match :', 'USERID G A ST SD P PW PL F FE S', ...lines, '```'].join('\n');
+    return ['```text', 'Raw statistics for the match :', 'USERID G A ST SD P PW PL F FE S', '-------------------------------', ...lines, '```'].join('\n');
 }
 export function formatMatchReportStamp(epochMs) {
     const d = new Date(epochMs);
