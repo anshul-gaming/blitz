@@ -7,6 +7,7 @@ import {
   parseRawStatsBlock,
 } from '../src/discord/matchImpactService.js';
 import { buildFulltimeRawStatsPayload } from '../src/discord/matchReport.js';
+import { CORRECT_EMOJI, WRONG_EMOJI } from '../src/engine/shopCatalog.js';
 import { SqliteMatchStore } from '../src/storage/matchStore.js';
 import { createFullMatch } from './helpers.js';
 
@@ -44,9 +45,9 @@ describe('Raw Stats Match Impact & /cd + Match UI Cleanup', () => {
     });
     const embedJson = card.embeds[0]!.toJSON();
     expect(embedJson.author?.name).toBe("spillelsker's Impact!");
-    expect(embedJson.description).toContain('# Match Performance\n\nGoals Scored : 1 ✅\n\nAssists Delivered : 1 ✅');
-    expect(embedJson.description).toContain('Fouls Committed : 0 ❌\n\nFouls Earned : 0 ❌');
-    expect(embedJson.description).toContain('# Ratings & Fantasy Points\n\nRating : +7\n\nFantasy Points : 68.0 🔺');
+    expect(embedJson.description).toContain(`# Match Performance\nGoals Scored : 1 ${CORRECT_EMOJI}\nAssists Delivered : 1 ${CORRECT_EMOJI}`);
+    expect(embedJson.description).toContain(`Fouls Committed : 0 ${WRONG_EMOJI}\nFouls Earned : 0 ${WRONG_EMOJI}`);
+    expect(embedJson.description).toContain('# Ratings & Fantasy Points\nRating : +7\nFantasy Points : 68.0 🔺');
     expect(embedJson.thumbnail?.url).toBe('attachment://impact_u1.png');
     expect(embedJson.image?.url).toBe('attachment://match_impact.jpg');
     expect(card.files.some((f) => f.name === 'match_impact.jpg')).toBe(true);
