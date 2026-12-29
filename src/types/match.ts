@@ -244,6 +244,7 @@ export interface MatchState {
   maxTurns: number;
   addedTime?: { firstHalf: number; secondHalf: number };
   halfTimeTriggered: boolean;
+  halfTimeKind?: 'HT' | 'ET_BREAK' | 'ET_HALFTIME';
   halfTimeReady?: Partial<Record<TeamId, boolean>>;
   halfTimeEndsAt?: number | null;
   kickoffTeam: TeamId | null;
@@ -282,12 +283,7 @@ export interface EngineResult {
   events: string[];
   gifEvent?: GifEventKey;
   actorUserId?: string;
-  triggeredGoal?: {
-    scoringTeam: TeamId;
-    scorerId: string;
-    assistId: string | null;
-    shotName: string;
-  };
+  triggeredGoal?: { scoringTeam: TeamId; scorerId: string; assistId: string | null; shotName: string };
   triggeredHalftime?: boolean;
   triggeredExtraTime?: boolean;
   triggeredShootout?: boolean;

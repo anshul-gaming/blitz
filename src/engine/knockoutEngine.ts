@@ -1,14 +1,5 @@
-import {
-  EXTRA_TIME_HALF_TURN,
-  TOTAL_EXTRA_TIME_TURNS,
-  TOTAL_TURNS,
-  oppositeTeam,
-} from './constants.js';
-import {
-  FIVE_V_FIVE_ET_HALF_TURN,
-  FIVE_V_FIVE_TOTAL_ET_TURNS,
-  FIVE_V_FIVE_TOTAL_TURNS,
-} from './fiveVfiveTables.js';
+import { TOTAL_EXTRA_TIME_TURNS, TOTAL_TURNS, oppositeTeam } from './constants.js';
+import { FIVE_V_FIVE_TOTAL_ET_TURNS, FIVE_V_FIVE_TOTAL_TURNS } from './fiveVfiveTables.js';
 import { getSlot, getTeamCaptain, pushEvent, resolveSlotByNumberOrPos } from './matchUtils.js';
 import { isTournamentMatch } from './matchVisibility.js';
 import { resolveTwoLegFulltimeOrShootout } from './twoLegEngine.js';
@@ -26,31 +17,48 @@ import type {
 
 const ALL_ROLES: readonly Position[] = ['ATK', 'MID', 'DEF'];
 
-function startExtraTime(match: MatchState, events: string[]): EngineResult {
-  const koTeam: TeamId = match.toss.firstHalfKickoffTeam ?? 1;
-  const regTotal = match.teamSize === '5v5' ? FIVE_V_FIVE_TOTAL_TURNS : TOTAL_TURNS;
-  const etTotal = match.teamSize === '5v5' ? FIVE_V_FIVE_TOTAL_ET_TURNS : TOTAL_EXTRA_TIME_TURNS;
-  match.extraTime = true;
-  match.maxTurns = etTotal;
-  match.turn = regTotal + 1;
+export function enterMatchBreakState(match: MatchState, kind: 'HT' | 'ET_BREAK' | 'ET_HALFTIME'): void {
+  match.status = 'HALFTIME';
+  match.halfTimeKind = kind;
+  match.subPhase = null;
   match.duel = null;
+  match.captainPick = null;
+  match.shooting = null;
+  match.saving = null;
+  match.cornerPass = null;
+  match.cornerIntercept = null;
   match.teams[1].defReturningTurns = 0;
   match.teams[2].defReturningTurns = 0;
   match.lastPasserUserId = null;
   match.lastPasserTeam = null;
-  match.kickoffTeam = koTeam;
-  match.subPhase = 'KICKOFF';
+  match.halfTimeReady = {
+    1: getTeamCaptain(match, 1).userId.startsWith('bot_'),
+    2: getTeamCaptain(match, 2).userId.startsWith('bot_'),
+  };
+}
+
+function startExtraTime(match: MatchState, events: string[], actionGifEvent?: GifEventKey): EngineResult {
+  const etTotal = match.teamSize === '5v5' ? FIVE_V_FIVE_TOTAL_ET_TURNS : TOTAL_EXTRA_TIME_TURNS;
+  match.extraTime = true;
+  match.maxTurns = etTotal;
+  enterMatchBreakState(match, 'ET_BREAK');
   pushEvent(
     match,
     events,
-    `⏱️ **90' Tie (${match.teams[1].score}-${match.teams[2].score})!** Entering **Extra Time (91'–120')** — Kick-Off: **${match.teams[koTeam].name}**!`,
+    `⏸️ **Extra Time Break (90' Tie: ${match.teams[1].score}-${match.teams[2].score})** • 2m break before **ET 1st Half (91'–105')**`,
   );
-  return { ok: true, events, gifEvent: 'kickoff', triggeredExtraTime: true, phaseChanged: true };
+  return { ok: true, events, gifEvent: actionGifEvent ?? 'halftime', triggeredHalftime: true, triggeredExtraTime: true, phaseChanged: true };
 }
 
-function startPenaltyShootout(match: MatchState, events: string[], customHeadline?: string): EngineResult {
+function startPenaltyShootout(
+  match: MatchState,
+  events: string[],
+  customHeadline?: string,
+  actionGifEvent?: GifEventKey,
+): EngineResult {
   const firstTeam: TeamId = match.toss.firstHalfKickoffTeam ?? 1;
   match.status = 'PENALTY_SHOOTOUT';
+  match.halfTimeKind = undefined;
   match.subPhase = null;
   match.duel = null;
   match.captainPick = null;
@@ -59,23 +67,14 @@ function startPenaltyShootout(match: MatchState, events: string[], customHeadlin
   match.cornerPass = null;
   match.cornerIntercept = null;
   match.shootout = {
-    round: 1,
-    kicksInRound: 0,
-    firstTeam,
-    kickingTeam: firstTeam,
-    stage: 'CAPTAIN_PICK',
-    shooterRole: null,
-    shooterUserId: null,
-    chosenDirection: null,
-    usedRolesThisCycle: { 1: [], 2: [] },
-    scores: { 1: 0, 2: 0 },
-    kicksTaken: { 1: 0, 2: 0 },
-    history: [],
-    winnerTeam: null,
+    round: 1, kicksInRound: 0, firstTeam, kickingTeam: firstTeam, stage: 'CAPTAIN_PICK',
+    shooterRole: null, shooterSlot: null, shooterUserId: null, chosenDirection: null,
+    usedRolesThisCycle: { 1: [], 2: [] }, usedSlotsThisCycle: { 1: [], 2: [] },
+    scores: { 1: 0, 2: 0 }, kicksTaken: { 1: 0, 2: 0 }, history: [], winnerTeam: null,
   };
-  const fallbackMsg = `🥅 **120' AET Tie (${match.teams[1].score}-${match.teams[2].score})!** Entering **3v3 Penalty Shootout** — **${match.teams[firstTeam].name}** shoots first!`;
+  const fallbackMsg = `🥅 **120' AET Tie (${match.teams[1].score}-${match.teams[2].score})!** Best-of-5 **Penalty Shootout** will begin — **${match.teams[firstTeam].name}** shoots first!`;
   pushEvent(match, events, customHeadline ?? fallbackMsg);
-  return { ok: true, events, gifEvent: 'penalty', triggeredShootout: true, phaseChanged: true };
+  return { ok: true, events, gifEvent: actionGifEvent, triggeredShootout: true, phaseChanged: true };
 }
 
 export function handlePeriodCompletion(
@@ -91,8 +90,8 @@ export function handlePeriodCompletion(
   const etTotal = match.teamSize === '5v5' ? FIVE_V_FIVE_TOTAL_ET_TURNS : TOTAL_EXTRA_TIME_TURNS;
   const tied = match.teams[1].score === match.teams[2].score;
   if (match.mode === 'Knockout' && tied) {
-    if (!match.extraTime && match.turn === regTotal) return startExtraTime(match, events);
-    if (match.extraTime && match.turn >= etTotal) return startPenaltyShootout(match, events);
+    if (!match.extraTime && match.turn === regTotal) return startExtraTime(match, events, actionGifEvent);
+    if (match.extraTime && match.turn >= etTotal) return startPenaltyShootout(match, events, undefined, actionGifEvent);
   }
 
   match.status = 'FINISHED';
@@ -104,18 +103,10 @@ export function handlePeriodCompletion(
   return { ok: true, events, gifEvent: actionGifEvent ?? 'fulltime', triggeredFulltime: true, phaseChanged: true };
 }
 
-export function advanceExtraTimeHalftimeKickoff(match: MatchState, events: string[], koAfterGoal: TeamId | null): EngineResult {
-  const koTeam: TeamId = koAfterGoal ?? oppositeTeam(match.toss.firstHalfKickoffTeam ?? 1);
-  match.turn = (match.teamSize === '5v5' ? FIVE_V_FIVE_ET_HALF_TURN : EXTRA_TIME_HALF_TURN) + 1;
-  match.duel = null;
-  match.teams[1].defReturningTurns = 0;
-  match.teams[2].defReturningTurns = 0;
-  match.lastPasserUserId = null;
-  match.lastPasserTeam = null;
-  match.kickoffTeam = koTeam;
-  match.subPhase = 'KICKOFF';
-  pushEvent(match, events, `📣 **ET 2nd Half (106')** • Kick-Off: **${match.teams[koTeam].name}**`);
-  return { ok: true, events, gifEvent: 'kickoff', phaseChanged: true };
+export function enterExtraTimeHalftimeBreak(match: MatchState, events: string[], actionGifEvent?: GifEventKey): EngineResult {
+  enterMatchBreakState(match, 'ET_HALFTIME');
+  pushEvent(match, events, `⏸️ **ET Half-Time (105' ET • ${match.teams[1].score}-${match.teams[2].score})** • 2m break before **ET 2nd Half (106'–120')**`);
+  return { ok: true, events, gifEvent: actionGifEvent ?? 'halftime', triggeredHalftime: true, phaseChanged: true };
 }
 
 export function getEligibleShootoutRoles(match: MatchState, teamId: TeamId): Position[] {
@@ -181,12 +172,12 @@ export function submitShootoutShot(match: MatchState, actorId: string, direction
 }
 
 function resolveWinner(so: ShootoutState): TeamId | null {
-  if (so.round <= 3) {
-    const rem1 = Math.max(0, 3 - so.kicksTaken[1]);
-    const rem2 = Math.max(0, 3 - so.kicksTaken[2]);
+  if (so.round <= 5) {
+    const rem1 = Math.max(0, 5 - so.kicksTaken[1]);
+    const rem2 = Math.max(0, 5 - so.kicksTaken[2]);
     if (so.scores[1] > so.scores[2] + rem2) return 1;
     if (so.scores[2] > so.scores[1] + rem1) return 2;
-    if (so.kicksTaken[1] >= 3 && so.kicksTaken[2] >= 3 && so.scores[1] !== so.scores[2]) {
+    if (so.kicksTaken[1] >= 5 && so.kicksTaken[2] >= 5 && so.scores[1] !== so.scores[2]) {
       return so.scores[1] > so.scores[2] ? 1 : 2;
     }
     return null;

@@ -44,12 +44,9 @@ describe('Raw Stats Match Impact & /cd + Match UI Cleanup', () => {
     });
     const embedJson = card.embeds[0]!.toJSON();
     expect(embedJson.author?.name).toBe("spillelsker's Impact!");
-    expect(embedJson.description).toContain('# Match Performance');
-    expect(embedJson.description).toContain('Goals Scored : 1 ✅');
-    expect(embedJson.description).toContain('Fouls Committed : 0 ❌');
-    expect(embedJson.description).toContain('# Ratings & Fantasy Points');
-    expect(embedJson.description).toContain('Fantasy Points : 68.0 🔺');
-    expect(embedJson.description).toContain('Rating : +7');
+    expect(embedJson.description).toContain('# Match Performance\n\nGoals Scored : 1 ✅\n\nAssists Delivered : 1 ✅');
+    expect(embedJson.description).toContain('Fouls Committed : 0 ❌\n\nFouls Earned : 0 ❌');
+    expect(embedJson.description).toContain('# Ratings & Fantasy Points\n\nRating : +7\n\nFantasy Points : 68.0 🔺');
     expect(embedJson.thumbnail?.url).toBe('attachment://impact_u1.png');
     expect(embedJson.image?.url).toBe('attachment://match_impact.jpg');
     expect(card.files.some((f) => f.name === 'match_impact.jpg')).toBe(true);

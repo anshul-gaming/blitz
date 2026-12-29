@@ -4,6 +4,7 @@ import { renderDuelVsCard } from '../renderers/duelCardCanvas.js';
 import { formatMatchTypeBadge } from '../engine/matchVisibility.js';
 import type { EngineResult, GifEventKey, MatchState } from '../types/match.js';
 import { attachGifToPayload } from './gifHelper.js';
+import { buildMatchShootoutOutcomePayload } from './shootoutEmbeds.js';
 import { buildTurnCommentaryBox, findActorSlot, formatPlayerMention, stripPeriodBannerLines } from './turnCommentary.js';
 import { buildActivePhasePayload, buildDuelPromptMeta } from './turnEmbeds.js';
 
@@ -45,6 +46,12 @@ const LEGACY_TITLES: Partial<Record<GifEventKey, string>> = {
   shootout_kick: '🥅 Shootout Step-Up!',
   shootout_goal: '⚽ Penalty Scored!',
   shootout_save: '🧤 Penalty Saved!',
+  shootout_left_goal: '⚽ Penalty Scored!',
+  shootout_left_miss: '🧤 Penalty Saved!',
+  shootout_centre_goal: '⚽ Penalty Scored!',
+  shootout_centre_miss: '🧤 Penalty Saved!',
+  shootout_right_goal: '⚽ Penalty Scored!',
+  shootout_right_miss: '🧤 Penalty Saved!',
   corner: '🚩 Corner Kick!',
   corner_crossed: '🚩 Corner Crossed!',
   corner_cleared: '🛡️ Corner Cleared!',
@@ -88,6 +95,9 @@ export function buildTurnOutcomePayload(
   res: EngineResult,
   gifUrl: string | null,
 ) {
+  if (res.shootoutKickResult) {
+    return buildMatchShootoutOutcomePayload(match, res.shootoutKickResult, gifUrl);
+  }
   const minLabel = formatMatchMinuteHeadline(match);
   const filteredEvents = stripPeriodBannerLines(res.events);
   const { actionText, guessText } = splitActionAndGuess(filteredEvents.length ? filteredEvents : res.events);

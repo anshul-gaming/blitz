@@ -6,7 +6,7 @@ import {
   FIVE_V_FIVE_HALFTIME_TURN,
   FIVE_V_FIVE_TOTAL_TURNS,
 } from './fiveVfiveTables.js';
-import { advanceExtraTimeHalftimeKickoff, handlePeriodCompletion } from './knockoutEngine.js';
+import { enterExtraTimeHalftimeBreak, enterMatchBreakState, handlePeriodCompletion } from './knockoutEngine.js';
 import { applyDynamicWeatherTick, getWeatherAdjustedShotOptions, isRainingMatch } from './weatherEngine.js';
 import type {
   DuelKind, DuelState, EngineResult, GifEventKey, MatchState,
@@ -266,16 +266,13 @@ export function finalizeTurnProgress(
   if (match.turn === htTurn && !match.halfTimeTriggered) {
     match.halfTimeTriggered = true;
     match.halftimeScore = [match.teams[1].score, match.teams[2].score];
-    match.status = 'HALFTIME';
-    match.subPhase = null;
-    match.duel = null;
-    match.halfTimeReady = { 1: getTeamCaptain(match, 1).userId.startsWith('bot_'), 2: getTeamCaptain(match, 2).userId.startsWith('bot_') };
+    enterMatchBreakState(match, 'HT');
     pushEvent(match, events, `⏸️ **Half-Time (45+${firstHalf}')** • 2m break`);
     return { ok: true, events, gifEvent: gifEvent ?? 'halftime', triggeredHalftime: true, phaseChanged: true };
   }
   const ethTurn = match.teamSize === '5v5' ? FIVE_V_FIVE_ET_HALF_TURN : EXTRA_TIME_HALF_TURN;
   if (match.extraTime && match.turn === ethTurn) {
-    return advanceExtraTimeHalftimeKickoff(match, events, kickoffAfterGoalTeam);
+    return enterExtraTimeHalftimeBreak(match, events, gifEvent);
   }
   match.turn += 1;
   if (match.turn === htTurn - 1) {

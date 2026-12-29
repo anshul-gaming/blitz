@@ -1,5 +1,5 @@
-import { HALFTIME_TURN, SLOT_MAPPING, TOTAL_TURNS, oppositeTeam } from './constants.js';
-import { FIVE_V_FIVE_HALFTIME_TURN, FIVE_V_FIVE_TOTAL_TURNS } from './fiveVfiveTables.js';
+import { EXTRA_TIME_HALF_TURN, HALFTIME_TURN, SLOT_MAPPING, TOTAL_TURNS, oppositeTeam } from './constants.js';
+import { FIVE_V_FIVE_ET_HALF_TURN, FIVE_V_FIVE_HALFTIME_TURN, FIVE_V_FIVE_TOTAL_TURNS } from './fiveVfiveTables.js';
 import { getNextSlotMeta5v5, getRequiredPlayerCount, is5v5Match } from './fiveVfiveEngine.js';
 import { pruneNonSlotStats } from './matchStats.js';
 import { pickRandomVenue } from './venueHelper.js';
@@ -259,25 +259,32 @@ export function submitKickoff(match: MatchState, actorId: string, choice: 'PASS_
 }
 
 export function agreeHalftimeResume(match: MatchState, actorId: string): EngineResult {
-  if (match.status !== 'HALFTIME') return { ok: false, error: 'Not at Half-Time.', events: [] };
+  if (match.status !== 'HALFTIME') return { ok: false, error: 'Not at Half-Time or Extra Time break.', events: [] };
   const capTeam = getActorCaptainTeam(match, actorId);
-  if (!capTeam) {
-    return { ok: false, error: 'Only Team Captains can vote Ready here (Host can use Force Resume).', events: [] };
-  }
+  if (!capTeam) return { ok: false, error: 'Only Team Captains can vote Ready here (Host can use Force Resume).', events: [] };
   match.halfTimeReady ??= { 1: getTeamCaptain(match, 1).userId.startsWith('bot_'), 2: getTeamCaptain(match, 2).userId.startsWith('bot_') };
   match.halfTimeReady[capTeam] = true;
   if (match.halfTimeReady[1] && match.halfTimeReady[2]) return resumeSecondHalf(match);
+  const label = match.halfTimeKind === 'ET_BREAK' ? 'Extra Time' : match.halfTimeKind === 'ET_HALFTIME' ? 'ET 2nd Half' : '2nd Half';
   const events: string[] = [];
-  pushEvent(match, events, `✅ **${match.teams[capTeam].name}** Captain is ready for the 2nd Half (**1/2**)!`);
+  pushEvent(match, events, `✅ **${match.teams[capTeam].name}** Captain is ready for ${label} (**1/2**)!`);
   return { ok: true, events, phaseChanged: false };
 }
 
 export function resumeSecondHalf(match: MatchState): EngineResult {
-  if (match.status !== 'HALFTIME') return { ok: false, error: 'Not at Half-Time.', events: [] };
-  const kickoffTeam = match.toss.secondHalfKickoffTeam ?? oppositeTeam(match.toss.firstHalfKickoffTeam ?? 1);
+  if (match.status !== 'HALFTIME') return { ok: false, error: 'Not at Half-Time or Extra Time break.', events: [] };
+  const kind = match.halfTimeKind ?? 'HT';
+  const is5v5 = is5v5Match(match);
+  const firstKo = match.toss.firstHalfKickoffTeam ?? 1;
+  const breakMeta = {
+    ET_BREAK: { ko: firstKo, turn: (is5v5 ? FIVE_V_FIVE_TOTAL_TURNS : TOTAL_TURNS) + 1, label: "ET 1st Half (91'–105')" },
+    ET_HALFTIME: { ko: oppositeTeam(firstKo), turn: (is5v5 ? FIVE_V_FIVE_ET_HALF_TURN : EXTRA_TIME_HALF_TURN) + 1, label: "ET 2nd Half (106'–120')" },
+    HT: { ko: match.toss.secondHalfKickoffTeam ?? oppositeTeam(firstKo), turn: (is5v5 ? FIVE_V_FIVE_HALFTIME_TURN : HALFTIME_TURN) + 1, label: "2nd Half (46')" },
+  }[kind];
   match.status = 'IN_PROGRESS';
-  match.turn = (is5v5Match(match) ? FIVE_V_FIVE_HALFTIME_TURN : HALFTIME_TURN) + 1;
-  match.kickoffTeam = kickoffTeam;
+  match.halfTimeKind = undefined;
+  match.turn = breakMeta.turn;
+  match.kickoffTeam = breakMeta.ko;
   match.subPhase = 'KICKOFF';
   match.duel = null;
   match.halfTimeReady = undefined;
@@ -287,6 +294,6 @@ export function resumeSecondHalf(match: MatchState): EngineResult {
   match.lastPasserUserId = null;
   match.lastPasserTeam = null;
   const events: string[] = [];
-  pushEvent(match, events, `📣 **2nd Half (46')** • ${match.teams[kickoffTeam].name}`);
-  return { ok: true, events, gifEvent: 'kickoff', actorUserId: getSlot(match, kickoffTeam, 'ATK').userId, phaseChanged: true };
+  pushEvent(match, events, `📣 **${breakMeta.label}** • ${match.teams[breakMeta.ko].name}`);
+  return { ok: true, events, gifEvent: 'kickoff', actorUserId: getSlot(match, breakMeta.ko, 'ATK').userId, phaseChanged: true };
 }
