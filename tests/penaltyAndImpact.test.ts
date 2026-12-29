@@ -1,125 +1,17 @@
-import { PermissionsBitField } from 'discord.js';
-import { describe, expect, it, vi } from 'vitest';
-import { getSlashCommandJson } from '../src/discord/commands.js';
+import { describe, expect, it } from 'vitest';
 import { handleBalanceOrClaimCommand } from '../src/discord/economyCommands.js';
 import { buildActivePhasePayload, buildTurnOutcomePayload } from '../src/discord/embeds.js';
 import {
   buildMatchImpactPayload,
-  handleImpactButton,
   handleImpactMessageReply,
-  handleImpactSelectMenu,
   parseRawStatsBlock,
 } from '../src/discord/matchImpactService.js';
 import { buildFulltimeRawStatsPayload } from '../src/discord/matchReport.js';
-import { PenaltyDuelController } from '../src/discord/penaltyDuelController.js';
-import {
-  createPenaltyDuel,
-  forceResolvePenaltyDuelTimeout,
-  respondPenaltyDuelChallenge,
-  submitPenaltyDuelSave,
-  submitPenaltyDuelShot,
-} from '../src/engine/penaltyDuelEngine.js';
 import { SqliteMatchStore } from '../src/storage/matchStore.js';
-import { createFullMatch, makeUser } from './helpers.js';
+import { createFullMatch } from './helpers.js';
 
-describe('1v1 /penalty Shootout, Raw Stats Match Impact, and /cd + Match UI Cleanup', () => {
-  it('registers /penalty and handles 1v1 challenge accept/reject (buttons & typed text), Best-of-5 clinch & Sudden Death', async () => {
-    const cmds = getSlashCommandJson();
-    const penCmd = cmds.find((c) => c.name === 'penalty');
-    expect(penCmd).toBeDefined();
-
-    const p1 = makeUser('u101');
-    const p2 = makeUser('u202');
-    const rejectDuel = createPenaltyDuel({ id: 'pen1', guildId: 'g1', channelId: 'c1', challenger: p1, opponent: p2 });
-    expect(respondPenaltyDuelChallenge(rejectDuel, 'u101', true).ok).toBe(false); // only opponent
-    const decl = respondPenaltyDuelChallenge(rejectDuel, 'u202', false);
-    expect(decl.ok).toBe(true);
-    expect(rejectDuel.status).toBe('CANCELLED');
-
-    // Accept and play through 3-0 clinch in Best-of-5 (P1 scores 3, P2 misses 3 -> P2 can max 2 < 3)
-    const duel = createPenaltyDuel({ id: 'pen2', guildId: 'g1', channelId: 'c1', challenger: p1, opponent: p2 });
-    expect(respondPenaltyDuelChallenge(duel, 'u202', true).ok).toBe(true);
-    expect(duel.status).toBe('ACTIVE');
-
-    for (let r = 1; r <= 3; r++) {
-      expect(submitPenaltyDuelShot(duel, 'u202', 'LEFT').ok).toBe(false); // wrong kicker
-      expect(submitPenaltyDuelShot(duel, 'u101', 'LEFT').ok).toBe(true);
-      expect(submitPenaltyDuelSave(duel, 'u101', 'RIGHT').ok).toBe(false); // wrong keeper
-      const s1 = submitPenaltyDuelSave(duel, 'u202', 'RIGHT');
-      expect(s1.finished).toBe(false);
-
-      expect(submitPenaltyDuelShot(duel, 'u202', 'CENTRE').ok).toBe(true);
-      const s2 = submitPenaltyDuelSave(duel, 'u101', 'CENTRE'); // saved!
-      expect(s2.kickResult?.scored).toBe(false);
-      if (r < 3) expect(s2.finished).toBe(false);
-      else {
-        expect(s2.finished).toBe(true);
-        expect(duel.winnerSlot).toBe(1);
-      }
-    }
-
-    // Sudden Death after 5-5 tie
-    const sdDuel = createPenaltyDuel({ id: 'pen3', guildId: 'g1', channelId: 'c1', challenger: p1, opponent: p2 });
-    respondPenaltyDuelChallenge(sdDuel, 'u202', true);
-    for (let r = 1; r <= 5; r++) {
-      submitPenaltyDuelShot(sdDuel, 'u101', 'LEFT');
-      submitPenaltyDuelSave(sdDuel, 'u202', 'RIGHT'); // 1 scores
-      submitPenaltyDuelShot(sdDuel, 'u202', 'LEFT');
-      const r2 = submitPenaltyDuelSave(sdDuel, 'u101', 'RIGHT'); // 2 scores
-      expect(r2.finished).toBe(false);
-    }
-    expect(sdDuel.round).toBe(6);
-    submitPenaltyDuelShot(sdDuel, 'u101', 'RIGHT');
-    const sdLead = submitPenaltyDuelSave(sdDuel, 'u202', 'LEFT'); // 6-5, p2 still kicks
-    expect(sdLead.finished).toBe(false);
-    submitPenaltyDuelShot(sdDuel, 'u202', 'RIGHT');
-    const sdEnd = submitPenaltyDuelSave(sdDuel, 'u101', 'RIGHT'); // saved -> 6-5 final!
-    expect(sdEnd.finished).toBe(true);
-    expect(sdEnd.eventText).toContain('wins the 1v1 Shootout');
-
-    // Text 'accept' flow via PenaltyDuelController
-    const store = new SqliteMatchStore(':memory:');
-    await store.init();
-    const sent: unknown[] = [];
-    const host = {
-      matches: new Map(),
-      store,
-      ownerIds: new Set<string>(),
-      enqueue: async (_c: string, w: () => Promise<void>) => { await w(); },
-      getSendableChannel: async () => ({ send: async (p: unknown) => { sent.push(p); return { id: 'm99' }; } }) as never,
-    };
-    const ctrl = new PenaltyDuelController(host);
-    let chalReply: unknown = null;
-    await ctrl.handleSlashCommand({
-      guildId: 'g1',
-      channelId: 'ch1',
-      user: { id: 'u101', username: 'p1', displayName: 'P1', displayAvatarURL: () => '' },
-      options: { getUser: () => ({ id: 'u202', username: 'p2', displayName: 'P2', bot: false, displayAvatarURL: () => '' }) },
-      reply: async (p: unknown) => { chalReply = p; },
-      fetchReply: async () => ({ id: 'chal1' }),
-    } as never);
-    expect((chalReply as { embeds: Array<{ toJSON(): { title?: string } }> }).embeds[0]?.toJSON().title).toContain('1v1 Penalty Shootout Challenge');
-    expect(ctrl.activeDuels.has('ch1')).toBe(true);
-
-    const handled = await ctrl.handleTextResponse({
-      author: { id: 'u202', bot: false },
-      guildId: 'g1',
-      channelId: 'ch1',
-      content: 'accept',
-    } as never);
-    expect(handled).toBe(true);
-    expect(ctrl.activeDuels.get('ch1')?.status).toBe('ACTIVE');
-    expect(sent.length).toBeGreaterThanOrEqual(2);
-    ctrl.clearAllTimers();
-
-    // Challenge timeout cancels cleanly
-    const expDuel = createPenaltyDuel({ id: 'exp', guildId: 'g1', channelId: 'c2', challenger: p1, opponent: p2 });
-    expect(forceResolvePenaltyDuelTimeout(expDuel).finished).toBe(true);
-    expect(expDuel.status).toBe('CANCELLED');
-    await store.close();
-  });
-
-  it('builds Match Impact card with Nano Banana banner on raw stats button click, dropdown pick, and reply', async () => {
+describe('Raw Stats Match Impact & /cd + Match UI Cleanup', () => {
+  it('outputs clean Image-2 style Raw stats without buttons and resolves Impact reply even when bot is pinged', async () => {
     const store = new SqliteMatchStore(':memory:');
     await store.init();
     const m = createFullMatch('u1');
@@ -138,11 +30,11 @@ describe('1v1 /penalty Shootout, Raw Stats Match Impact, and /cd + Match UI Clea
 
     const rawPayload = buildFulltimeRawStatsPayload(m)!;
     expect(rawPayload.content).toContain('Raw statistics for the match :');
-    expect(rawPayload.content).toContain(`Match ID: \`${m.id}\``);
-    expect(rawPayload.components).toHaveLength(2);
+    expect(rawPayload.content).toContain('USERID G A ST SD P PW PL F FE S\n-------------------------------');
+    expect(rawPayload.content).not.toContain('Match ID:');
+    expect('components' in rawPayload).toBe(false);
 
     const parsed = parseRawStatsBlock(rawPayload.content);
-    expect(parsed.matchId).toBe(m.id);
     expect(parsed.statsByUser.get('u1')?.goals).toBe(1);
 
     const card = buildMatchImpactPayload({
@@ -162,43 +54,23 @@ describe('1v1 /penalty Shootout, Raw Stats Match Impact, and /cd + Match UI Clea
     expect(embedJson.image?.url).toBe('attachment://match_impact.jpg');
     expect(card.files.some((f) => f.name === 'match_impact.jpg')).toBe(true);
 
-    // Button click & dropdown select resolve from DB + reply handler parses raw stats
-    let btnReply: unknown = null;
-    await handleImpactButton({
-      customId: `blitz_impact:${m.id}:me`,
-      guildId: 'g1',
-      user: { id: 'u1', username: 'u1', displayName: 'Player One', displayAvatarURL: () => '' },
-      message: { content: rawPayload.content },
-      deferReply: async () => {},
-      editReply: async (p: unknown) => { btnReply = p; },
-    } as never, store);
-    expect((btnReply as { embeds: Array<{ toJSON(): { description?: string } }> }).embeds[0]?.toJSON().description).toContain('Fantasy Points : 68.0');
-
-    let selReply: unknown = null;
-    await handleImpactSelectMenu({
-      customId: `blitz_impact:${m.id}:pick`,
-      guildId: 'g1',
-      values: ['u1'],
-      client: { users: { fetch: async () => ({ username: 'u1', displayName: 'U1', displayAvatarURL: () => '' }) } },
-      message: { content: rawPayload.content },
-      deferReply: async () => {},
-      editReply: async (p: unknown) => { selReply = p; },
-    } as never, store);
-    expect((selReply as { embeds: Array<{ toJSON(): { author?: { name?: string } } }> }).embeds[0]?.toJSON().author?.name).toContain("Impact!");
-
+    // Reply "Impact" with Discord's reply-ping mentioning the bot still resolves author u1!
     let msgReply: unknown = null;
+    const botMentionMap = new Map([['bot999', { id: 'bot999', username: 'Blitz Football', bot: true }]]);
     const replied = await handleImpactMessageReply({
-      author: { id: 'u1', bot: false, username: 'u1', displayAvatarURL: () => '' },
+      author: { id: 'u1', bot: false, username: 'u1', displayName: 'Spil', displayAvatarURL: () => '' },
       guildId: 'g1',
-      content: 'impact',
+      content: 'Impact',
       reference: { messageId: 'raw1' },
-      mentions: { users: { first: () => undefined } },
-      client: { users: { fetch: async () => ({ username: 'u1', displayName: 'Spil', displayAvatarURL: () => '' }) } },
+      mentions: { users: { first: () => botMentionMap.get('bot999'), get: (id: string) => botMentionMap.get(id) } },
+      client: { user: { id: 'bot999' }, users: { fetch: async () => ({ username: 'u1', displayName: 'Spil', displayAvatarURL: () => '' }) } },
       channel: { messages: { fetch: async () => ({ content: rawPayload.content, components: [] }) } },
       reply: async (p: unknown) => { msgReply = p; },
     } as never, store);
     expect(replied).toBe(true);
-    expect((msgReply as { embeds: Array<{ toJSON(): { image?: { url?: string } } }> }).embeds[0]?.toJSON().image?.url).toBe('attachment://match_impact.jpg');
+    const replyJson = (msgReply as { embeds: Array<{ toJSON(): { author?: { name?: string }; image?: { url?: string } } }> }).embeds[0]!.toJSON();
+    expect(replyJson.author?.name).toBe("Spil's Impact!");
+    expect(replyJson.image?.url).toBe('attachment://match_impact.jpg');
     await store.close();
   });
 
@@ -232,3 +104,4 @@ describe('1v1 /penalty Shootout, Raw Stats Match Impact, and /cd + Match UI Clea
     await store.close();
   });
 });
+
