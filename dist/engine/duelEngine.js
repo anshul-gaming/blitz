@@ -3,7 +3,7 @@ import { oppositeTeam } from './constants.js';
 import { DUEL_CONFIG, SHOT_TRIGGER_MAP, formatFacingGuessNote, getPossessionOptionIds, getSuccessTransition, resolvePossessionForfeitTimeout, resolveTakeoverDuelKind, validateFacingChoices } from './duelTables.js';
 import { FIVE_V_FIVE_OPTION_META } from './fiveVfiveTables.js';
 import { apply5v5SpecialOutcome, format5v5OptionDefs, get5v5DuelPossessionIds, is5v5Match, resolve5v5DuelTransitionSlots, } from './fiveVfiveEngine.js';
-import { DUEL_ROLES, OPTION_META, enterShooting, finalizeTurnProgress, getSlot, pushEvent, resolveSlotByNumberOrPos, toOptionDefs, transitionToDuel, } from './matchUtils.js';
+import { DUEL_ROLES, OPTION_META, enterShooting, finalizeTurnProgress, pushEvent, resolveSlotByNumberOrPos, toOptionDefs, transitionToDuel, } from './matchUtils.js';
 export function getDuelOptionSet(match) {
     const duel = match.duel;
     if (!duel)
@@ -214,13 +214,6 @@ function resolveDuel(match, optSet, posSlot, facSlot, now, markerAfkForfeit = fa
         match.stats[posSlot.userId].passesCompleted += 1;
         match.lastPasserUserId = posSlot.userId;
         match.lastPasserTeam = possTeam;
-    }
-    else if (tr.clearPasser) {
-        const winnerMid = getSlot(match, defTeam, 'MID');
-        match.stats[winnerMid.userId].possessionWon += 1;
-        match.stats[posSlot.userId].possessionLost += 1;
-        match.lastPasserUserId = null;
-        match.lastPasserTeam = null;
     }
     else if (tr.gifEvent.startsWith('pass') || tr.gifEvent === 'long_pass_to_atk' || tr.gifEvent === 'through_pass_to_def') {
         match.stats[posSlot.userId].passesCompleted += 1;

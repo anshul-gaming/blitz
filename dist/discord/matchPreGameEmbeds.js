@@ -30,22 +30,22 @@ export function buildMatchCreatedPayload(match, botIconUrl, lobbyImageUrl, tourn
         const pickHint = tournamentNames.length > 0
             ? 'Choose **Casual Match** below or **Select Tournament** from the dropdown!'
             : 'Click **Casual Match** below *(Bot Owner can feed tournament names with `/tournament add`)*!';
-        callToAction = `<@${match.hostId}> created a **${sizeText} ${match.mode} (Hidden Rules)** lobby!\n${pickHint}`;
+        callToAction = `<@${match.hostId}> created a **${sizeText} ${match.mode} (Hidden Rules)** lobby!\n\n${pickHint}`;
     }
     else if (match.tournamentKind === 'casual') {
-        callToAction = `A new **${sizeText} ${match.mode} Casual Match** (hidden rules) has been hosted by <@${match.hostId}>\nShots & GK guesses are **hidden**! Use \`/join\` to play (friendly, \`/tprofile\` not tracked).`;
+        callToAction = `A new **${sizeText} ${match.mode} Casual Match** (hidden rules) has been hosted by <@${match.hostId}>\n\nShots & GK guesses are **hidden**! Use \`/join\` to play *(friendly, \`/tprofile\` not tracked)*.`;
     }
     else if (match.tournamentKind === 'official' && match.tournamentName) {
-        callToAction = `Official **${match.tournamentName}** match (**${sizeText} ${match.mode}**) hosted by <@${match.hostId}>\nShots & GK guesses are **hidden** and \`/tprofile\` stats are active! Use \`/join\` to compete!`;
+        callToAction = `Official **${match.tournamentName}** match (**${sizeText} ${match.mode}**) hosted by <@${match.hostId}>\n\nShots & GK guesses are **hidden** and \`/tprofile\` stats are active! Use \`/join\` to compete!`;
     }
     else if (isTourney) {
-        callToAction = `A new **${sizeText} ${match.mode === 'Tournament' ? 'Tournament' : `${match.mode} Tournament`}** game has been hosted by <@${match.hostId}>\nShots & GK guesses are **hidden**! Use \`/join\` to compete for glory!`;
+        callToAction = `A new **${sizeText} ${match.mode === 'Tournament' ? 'Tournament' : `${match.mode} Tournament`}** game has been hosted by <@${match.hostId}>\n\nShots & GK guesses are **hidden**! Use \`/join\` to compete for glory!`;
     }
     else if (match.mode === 'Knockout') {
-        callToAction = `A new **${sizeText} Knockout (Casual)** game has been hosted by <@${match.hostId}>\nWin or go home! Use \`/join\` to enter the arena!`;
+        callToAction = `A new **${sizeText} Knockout (Casual)** game has been hosted by <@${match.hostId}>\n\nWin or go home! Use \`/join\` to enter the arena!`;
     }
     else {
-        callToAction = `A new **${sizeText} Classic (Casual)** game has been hosted by <@${match.hostId}>\nUse \`/join\` to join the fun!`;
+        callToAction = `A new **${sizeText} Classic (Casual)** game has been hosted by <@${match.hostId}>\n\nUse \`/join\` to join the fun!`;
     }
     const color = isTourney ? 0x0ea5e9 : match.mode === 'Knockout' ? 0xffd700 : 0x2ecc71;
     const twoLegLine = formatTwoLegBannerLine(match);
@@ -176,15 +176,21 @@ export function buildRatingsBreakdownPayloads(match, targetUserId) {
             .setTitle(`${s.username}'s Match Impact`)
             .setThumbnail(`attachment://${fileName}`)
             .setDescription([
-            `Goals Scored : **${s.goals}** ${mark(s.goals)}`,
-            `Assists Delivered : **${s.assists}** ${mark(s.assists)}`,
-            `Shots Taken : **${s.shotsTaken}** ${mark(s.shotsTaken)}`,
-            `Successful Dribbles : **${s.successfulDribbles}** ${mark(s.successfulDribbles)}`,
-            `Passes : **${s.passesCompleted}** ${mark(s.passesCompleted)}`,
-            `Possession Won : **${s.possessionWon}** ${mark(s.possessionWon)}`,
-            `Possession Lost : **${s.possessionLost}** ${mark(s.possessionLost)}`,
-            `Saves Made : **${s.saves}** ${mark(s.saves)}`,
-            `Rating : **${e.rating.toFixed(1)}** • Fantasy Pts : **${fantasy}** ⬆️`,
+            '# Match Performance',
+            `Goals Scored : ${s.goals} ${mark(s.goals)}`,
+            `Assists Delivered : ${s.assists} ${mark(s.assists)}`,
+            `Shots Taken : ${s.shotsTaken} ${mark(s.shotsTaken)}`,
+            `Successful Dribbles : ${s.successfulDribbles} ${mark(s.successfulDribbles)}`,
+            `Passes : ${s.passesCompleted} ${mark(s.passesCompleted)}`,
+            `Possession Won : ${s.possessionWon} ${mark(s.possessionWon)}`,
+            `Possession Lost : ${s.possessionLost} ${mark(s.possessionLost)}`,
+            `Fouls Committed : ${s.foulsCommitted} ${mark(s.foulsCommitted)}`,
+            `Fouls Earned : ${s.foulsEarned} ${mark(s.foulsEarned)}`,
+            `Saves Made : ${s.saves} ${mark(s.saves)}`,
+            '',
+            '# Ratings & Fantasy Points',
+            `Rating : **${e.rating.toFixed(1)}**`,
+            `Fantasy Points : **${fantasy}** 🔺`,
         ].join('\n'));
         embeds.push(embed);
     }
@@ -204,6 +210,7 @@ export function buildHalftimePayload(match, resumeUnixSec) {
         .setTitle(formatMatchClock(match))
         .setDescription([
         `Auto-resumes <t:${resumeUnixSec}:R> • Intra-team \`/swap\` & \`/sub\` enabled.`,
+        '',
         `**Captains Agree to Resume (${agreedCount}/2):**`,
         `• **${match.teams[1].name}** (${formatPlayerMention(match, cap1.userId)}): ${r1 ? '✅ Ready' : '⏳ Waiting'}`,
         `• **${match.teams[2].name}** (${formatPlayerMention(match, cap2.userId)}): ${r2 ? '✅ Ready' : '⏳ Waiting'}`,

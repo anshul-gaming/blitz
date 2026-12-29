@@ -1,4 +1,4 @@
-import { AttachmentBuilder, EmbedBuilder } from 'discord.js';
+import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, StringSelectMenuBuilder, } from 'discord.js';
 import { ASSIST_EMOJI, GOAL_EMOJI } from '../engine/shopCatalog.js';
 import { buildMatchPlayerReportEntries, formatMatchReportStamp, formatRawBlitzStatsBlock, } from '../engine/matchStats.js';
 import { renderLegacyScoreboardWebpAsync } from '../renderers/legacyScoreboardCanvas.js';
@@ -86,12 +86,12 @@ export async function buildFulltimeReportPayload(match, coverUrl) {
     const headerLines = [
         winnerText,
         mvp
-            ? `⭐ **MOTM:** ${formatPlayerMention(match, mvp.stats.userId)} — Rating: \`${mvp.rating.toFixed(1)}\` , Impact: \`${mvp.impactPoints.toFixed(2)}\``
+            ? `⭐ **MOTM:** ${formatPlayerMention(match, mvp.stats.userId)} — Rating: \`${mvp.rating.toFixed(1)}\` • Impact: \`${mvp.impactPoints.toFixed(2)}\``
             : null,
     ];
     const tags = buildTopPerformerTags(match, entries);
     if (tags.length > 0)
-        headerLines.push(tags.join(' • '));
+        headerLines.push('', tags.join('\n'));
     if (design === 'legacy') {
         const scoreBuf = await renderLegacyScoreboardWebpAsync(match, 'FULLTIME', coverUrl);
         const files = [new AttachmentBuilder(scoreBuf, { name: 'scoreboard.webp' })];
@@ -140,4 +140,26 @@ export async function buildFulltimeReportPayload(match, coverUrl) {
 export function buildFulltimeRawStatsText(match) {
     const entries = buildMatchPlayerReportEntries(match);
     return entries.length > 0 ? formatRawBlitzStatsBlock(entries) : null;
+}
+export function buildFulltimeRawStatsPayload(match) {
+    const entries = buildMatchPlayerReportEntries(match);
+    if (entries.length === 0)
+        return null;
+    const content = `${formatRawBlitzStatsBlock(entries)}\nMatch ID: \`${match.id}\` • Click a button below or reply **\`impact\`** for Match Impact!`;
+    const btnRow = new ActionRowBuilder().addComponents(new ButtonBuilder()
+        .setCustomId(`blitz_impact:${match.id}:me`)
+        .setLabel('📊 Check My Impact')
+        .setStyle(ButtonStyle.Primary));
+    const playerMenu = new StringSelectMenuBuilder()
+        .setCustomId(`blitz_impact:${match.id}:pick`)
+        .setPlaceholder('View Match Impact for any player...')
+        .addOptions(entries.slice(0, 25).map((e) => ({
+        label: `${e.stats.username} (${e.rating.toFixed(1)} Rating)`.slice(0, 100),
+        description: `${e.stats.goals}G • ${e.stats.assists}A • ${e.stats.saves}S • Impact ${e.impactPoints.toFixed(1)}`.slice(0, 100),
+        value: e.stats.userId,
+    })));
+    return {
+        content,
+        components: [btnRow, new ActionRowBuilder().addComponents(playerMenu)],
+    };
 }

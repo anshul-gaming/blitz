@@ -75,6 +75,10 @@ export const commandBuilders = [
         .addIntegerOption((o) => o.setName('slot').setDescription('Exact 5v5 slot 1-10 (optional)').setRequired(false).addChoices(...SLOT_CHOICES))
         .addIntegerOption((o) => o.setName('team').setDescription('Target team override (Bot Owner / optional)').setRequired(false).addChoices(...TEAM_CHOICES)),
     new SlashCommandBuilder().setName('subconfirm').setDescription('Confirm a pending substitution request to enter the match'),
+    new SlashCommandBuilder()
+        .setName('penalty')
+        .setDescription('Challenge a player to a 1v1 Penalty Shootout')
+        .addUserOption((o) => o.setName('opponent').setDescription('Player to challenge').setRequired(true)),
     new SlashCommandBuilder().setName('yeet').setDescription('Cancel match (Host or Admin)'),
     new SlashCommandBuilder().setName('toss').setDescription('Coin toss for Centre / Side kickoff'),
     new SlashCommandBuilder().setName('start').setDescription('Start the match (Host only)'),

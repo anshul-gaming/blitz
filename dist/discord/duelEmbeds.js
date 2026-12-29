@@ -90,11 +90,11 @@ export function buildTurnOutcomePayload(match, res, gifUrl) {
         const avatarUrl = findActorAvatar(match, res.actorUserId);
         if (avatarUrl)
             embed.setThumbnail(avatarUrl);
-        const content = guessText ? `# ⏱️  ${minLabel}\n${guessText}` : `# ⏱️  ${minLabel}`;
+        const content = guessText ? `# ⏱️  ${minLabel}\n\n${guessText}` : `# ⏱️  ${minLabel}`;
         return attachGifToPayload({ content, embeds: [embed], components: [], files: [] }, gifUrl);
     }
     if (isGuessOnlyFeedback) {
-        return { content: res.events.join('\n'), embeds: [], components: [], files: [] };
+        return { content: res.events.join('\n\n'), embeds: [], components: [], files: [] };
     }
     const box = buildTurnCommentaryBox(match, res, actionText);
     const actorSlot = findActorSlot(match, res.actorUserId);
@@ -109,7 +109,7 @@ export function buildTurnOutcomePayload(match, res, gifUrl) {
         if (actorSlot.avatarUrl)
             embed.setThumbnail(actorSlot.avatarUrl);
     }
-    const content = guessText ? `⏱️ **${minLabel}**\n${guessText}` : `⏱️ **${minLabel}**`;
+    const content = guessText ? `⏱️ **${minLabel}**\n\n${guessText}` : `⏱️ **${minLabel}**`;
     return attachGifToPayload({ content, embeds: [embed], components: [], files: [] }, gifUrl);
 }
 export async function buildActivePhasePromptAsync(match, timeoutUnixSec, vsCoverUrl) {
@@ -129,13 +129,13 @@ export async function buildActivePhasePromptAsync(match, timeoutUnixSec, vsCover
         .setTitle(design === 'legacy' ? '⚔️ Face Off!!' : `⚔️ ${clockLabel} • ${optSet.zone} Zone`)
         .setDescription(`**Ball:** ${formatPlayerMention(match, posSlot.userId)} (${posRoleLabel}) ${duel.possessionChoice ? '✅' : '⏳'}\n` +
         `**Mark:** ${formatPlayerMention(match, facSlot.userId)} (${facRoleLabel}) ${duel.facingChoice ? '✅' : optSet.facingMaxGuesses > 1 ? `⏳ *(Pick ${optSet.facingMaxGuesses})*` : '⏳'}` +
-        (flags.length ? `\n*${flags.join(' | ')}*` : '') +
+        (flags.length ? `\n\n*${flags.join(' • ')}*` : '') +
         `\n\n${tag}`)
         .setImage('attachment://vs_match.webp')
         .setFooter({ text: `${match.teams[1].name} ${match.teams[1].score} - ${match.teams[2].score} ${match.teams[2].name}` });
     const vsPing = `${formatPlayerMention(match, posSlot.userId)} vs ${formatPlayerMention(match, facSlot.userId)}`;
     return {
-        content: design === 'legacy' ? `# ⏱️  ${clockLabel}\n${vsPing}` : vsPing,
+        content: design === 'legacy' ? `# ⏱️  ${clockLabel}\n\n${vsPing}` : vsPing,
         embeds: [embed],
         files: [attachment],
         components,

@@ -49,8 +49,11 @@ export async function executeMatchCommand(ctx, interaction) {
     const cmd = interaction.commandName;
     const existing = ctx.matches.get(channelId);
     if (cmd === 'create') {
-        if (existing) {
-            await replyEphemeralError(interaction, `A match is already active in <#${channelId}>. Use \`/yeet\` here first, or start a match in another channel.`);
+        const hasPenaltyDuel = 'penaltyDuels' in ctx && ctx.penaltyDuels?.activeDuels.has(channelId);
+        if (existing || hasPenaltyDuel) {
+            await replyEphemeralError(interaction, existing
+                ? `A match is already active in <#${channelId}>. Use \`/yeet\` here first, or start a match in another channel.`
+                : `A 1v1 \`/penalty\` shootout is active in <#${channelId}>. Wait for it to finish or pick another channel.`);
             return;
         }
         const rawMode = interaction.options.getString('mode');

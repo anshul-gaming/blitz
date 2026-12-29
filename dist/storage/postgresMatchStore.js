@@ -68,6 +68,15 @@ export class PostgresMatchStore {
         const r = res.rows[0];
         return r ? { ...r, finishedAt: Number(r.finishedAt) } : null;
     }
+    async getMatchStatsById(guildId, matchId) {
+        const res = await this.pool.query('SELECT summary_json FROM match_history WHERE guild_id = $1 AND LOWER(id) = LOWER($2) LIMIT 1', [guildId, matchId.trim()]);
+        const raw = res.rows[0]?.summary_json;
+        if (!raw)
+            return null;
+        return typeof raw === 'string'
+            ? JSON.parse(raw)
+            : raw;
+    }
     async listRecentMatches(guildId, limit = 25) {
         const res = await this.pool.query(`SELECT id, guild_id as "guildId", channel_id as "channelId", team1_name as "team1Name", team2_name as "team2Name",
               team1_score as "team1Score", team2_score as "team2Score", winner_team as "winnerTeam", finished_at as "finishedAt"

@@ -132,6 +132,13 @@ export const BOT_IMAGE_SPECS = [
         defaultFile: 'rank_ladder_tournament.png',
     },
     {
+        key: 'match_impact_cover',
+        label: 'Match Impact Banner (Raw Stats Impact Card)',
+        description: 'Banner image shown inside Match Impact embeds from Full-Time Raw Statistics.',
+        defaultFolder: 'match',
+        defaultFile: 'match_impact.jpg',
+    },
+    {
         key: 'forfeit',
         label: 'Match Cancel Image (/yeet)',
         description: 'Optional image shown when a match is cancelled with /yeet.',

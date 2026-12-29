@@ -164,6 +164,12 @@ export class SqliteMatchStore {
             .get(guildId, matchId.trim());
         return row ?? null;
     }
+    async getMatchStatsById(guildId, matchId) {
+        const row = this.db
+            .prepare('SELECT summary_json FROM match_history WHERE guild_id = ? AND LOWER(id) = LOWER(?) LIMIT 1')
+            .get(guildId, matchId.trim());
+        return row?.summary_json ? JSON.parse(row.summary_json) : null;
+    }
     async listRecentMatches(guildId, limit = 25) {
         return this.db
             .prepare(`SELECT id, guild_id as guildId, channel_id as channelId, team1_name as team1Name, team2_name as team2Name,

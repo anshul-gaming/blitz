@@ -1,6 +1,6 @@
 import { MessageFlags } from 'discord.js';
 import { agreeHalftimeResume, chooseTossOption, getAggregateScores, getBotTurnStepKey, pickSetPiecePlayer, resumeSecondHalf, selectFreeKickMode, submitCornerInterceptChoice, submitCornerPass, submitDuelChoice, submitKickoff, submitSaveAttempt, submitShotChoice, yeetMatch, } from '../engine/stateMachine.js';
-import { buildActivePhasePromptAsync, buildFulltimeRawStatsText, buildFulltimeSummaryPayload, buildHalftimePayload, buildLivescorePayloadAsync, buildTurnOutcomePayload, handleShootoutAction, } from './embeds.js';
+import { buildActivePhasePromptAsync, buildFulltimeRawStatsPayload, buildFulltimeSummaryPayload, buildHalftimePayload, buildLivescorePayloadAsync, buildTurnOutcomePayload, handleShootoutAction, } from './embeds.js';
 import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
 import { buildForfeitNoticePayload, getOptionalImage, getScoreboardCoverUrl } from './imageHelper.js';
 import { applyPostMatchEconomyAndRewards, hasMatchAdminPower, resolvePersonalizedCelebrationGif, sendPendingHumanPromptIfReady } from './matchPostEffects.js';
@@ -44,9 +44,9 @@ export async function dispatchPostTransitionEffects(ctx, channel, match, res, de
         const ftCover = (await getOptionalImage(ctx.store, match.guildId, 'fulltime_cover')) ??
             (await getOptionalImage(ctx.store, match.guildId, 'legacy_scoreboard_cover') ?? (await getOptionalImage(ctx.store, match.guildId, 'scoreboard_cover')));
         await channel.send(attachGifToPayload(await buildFulltimeSummaryPayload(match, ftCover), gifUrl));
-        const rawStats = buildFulltimeRawStatsText(match);
-        if (rawStats)
-            await channel.send({ content: rawStats }).catch(() => { });
+        const rawPayload = buildFulltimeRawStatsPayload(match);
+        if (rawPayload)
+            await channel.send(rawPayload).catch(() => { });
         await applyPostMatchEconomyAndRewards(ctx.store, channel, match, ctx.consumePreMatchSnapshots?.(match.id));
         return;
     }

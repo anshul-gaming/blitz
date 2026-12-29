@@ -1,0 +1,149 @@
+export function createPenaltyDuel(params) {
+    const now = params.now ?? Date.now();
+    return {
+        id: params.id,
+        guildId: params.guildId,
+        channelId: params.channelId,
+        challenger: params.challenger,
+        opponent: params.opponent,
+        status: 'PENDING_ACCEPT',
+        stage: 'ACCEPT',
+        round: 1,
+        turnSlot: 1,
+        chosenDirection: null,
+        scores: { 1: 0, 2: 0 },
+        kicksTaken: { 1: 0, 2: 0 },
+        history: [],
+        winnerSlot: null,
+        createdAt: now,
+        expiresAt: now + 60_000,
+        activeMessageId: null,
+    };
+}
+export function getPenaltyDuelActor(duel, slot) {
+    return slot === 1 ? duel.challenger : duel.opponent;
+}
+export function respondPenaltyDuelChallenge(duel, actorId, accept) {
+    if (duel.status !== 'PENDING_ACCEPT' || duel.stage !== 'ACCEPT') {
+        return { ok: false, error: 'This 1v1 penalty challenge is no longer waiting for a response.' };
+    }
+    if (actorId !== duel.opponent.id) {
+        return { ok: false, error: `Only **${duel.opponent.displayName}** can accept or reject this challenge.` };
+    }
+    if (!accept) {
+        duel.status = 'CANCELLED';
+        return { ok: true, eventText: `❌ **${duel.opponent.displayName}** declined **${duel.challenger.displayName}**'s 1v1 Penalty Shootout challenge.` };
+    }
+    duel.status = 'ACTIVE';
+    duel.stage = 'STRIKER_PICK';
+    duel.round = 1;
+    duel.turnSlot = 1;
+    return {
+        ok: true,
+        gifKey: 'penalty',
+        eventText: `🥅 **Challenge Accepted!** **${duel.challenger.displayName}** vs **${duel.opponent.displayName}** — Best of 5 1v1 Penalty Shootout begins!`,
+    };
+}
+export function submitPenaltyDuelShot(duel, actorId, direction) {
+    if (duel.status !== 'ACTIVE' || duel.stage !== 'STRIKER_PICK') {
+        return { ok: false, error: 'Not waiting for the penalty taker right now.' };
+    }
+    const kicker = getPenaltyDuelActor(duel, duel.turnSlot);
+    if (actorId !== kicker.id) {
+        return { ok: false, error: `Only **${kicker.displayName}** is kicking right now.` };
+    }
+    duel.chosenDirection = direction;
+    duel.stage = 'DEF_PICK';
+    return {
+        ok: true,
+        gifKey: 'kicking',
+        eventText: `🎯 **${kicker.displayName}** placed their shot! Keeper steps across the line...`,
+    };
+}
+function resolvePenaltyDuelWinner(duel) {
+    if (duel.round <= 5) {
+        const rem1 = Math.max(0, 5 - duel.kicksTaken[1]);
+        const rem2 = Math.max(0, 5 - duel.kicksTaken[2]);
+        if (duel.scores[1] > duel.scores[2] + rem2)
+            return 1;
+        if (duel.scores[2] > duel.scores[1] + rem1)
+            return 2;
+        if (duel.kicksTaken[1] >= 5 && duel.kicksTaken[2] >= 5 && duel.scores[1] !== duel.scores[2]) {
+            return duel.scores[1] > duel.scores[2] ? 1 : 2;
+        }
+        return null;
+    }
+    if (duel.kicksTaken[1] === duel.kicksTaken[2] && duel.scores[1] !== duel.scores[2]) {
+        return duel.scores[1] > duel.scores[2] ? 1 : 2;
+    }
+    return null;
+}
+export function submitPenaltyDuelSave(duel, actorId, diveDir) {
+    if (duel.status !== 'ACTIVE' || duel.stage !== 'DEF_PICK' || !duel.chosenDirection) {
+        return { ok: false, error: 'Not waiting for the goalkeeper dive right now.' };
+    }
+    const kickSlot = duel.turnSlot;
+    const keepSlot = kickSlot === 1 ? 2 : 1;
+    const kicker = getPenaltyDuelActor(duel, kickSlot);
+    const keeper = getPenaltyDuelActor(duel, keepSlot);
+    if (actorId !== keeper.id) {
+        return { ok: false, error: `Only **${keeper.displayName}** can dive right now.` };
+    }
+    const shotDir = duel.chosenDirection;
+    const scored = diveDir !== shotDir;
+    duel.kicksTaken[kickSlot] += 1;
+    if (scored)
+        duel.scores[kickSlot] += 1;
+    const kickResult = {
+        round: duel.round,
+        turnSlot: kickSlot,
+        kickerId: kicker.id,
+        kickerName: kicker.displayName,
+        keeperId: keeper.id,
+        scored,
+        shotDir,
+        diveDir,
+    };
+    duel.history.push(kickResult);
+    const gifKey = `shootout_${shotDir.toLowerCase()}_${scored ? 'goal' : 'miss'}`;
+    const outcomeLine = scored
+        ? `⚽ **GOAL!!** **${kicker.displayName}** placed **${shotDir}** (GK dived **${diveDir}**)`
+        : `🧤 **SAVED!!** **${keeper.displayName}** read **${shotDir}** (GK dived **${diveDir}**)`;
+    const winner = resolvePenaltyDuelWinner(duel);
+    if (winner) {
+        duel.winnerSlot = winner;
+        duel.status = 'FINISHED';
+        duel.chosenDirection = null;
+        const winPlayer = getPenaltyDuelActor(duel, winner);
+        return {
+            ok: true,
+            finished: true,
+            kickResult,
+            gifKey,
+            eventText: `${outcomeLine}\n\n🏆 **${winPlayer.displayName} wins the 1v1 Shootout (${duel.scores[1]} - ${duel.scores[2]})!**`,
+        };
+    }
+    if (kickSlot === 1) {
+        duel.turnSlot = 2;
+    }
+    else {
+        duel.turnSlot = 1;
+        duel.round += 1;
+    }
+    duel.stage = 'STRIKER_PICK';
+    duel.chosenDirection = null;
+    return { ok: true, finished: false, kickResult, gifKey, eventText: outcomeLine };
+}
+export function forceResolvePenaltyDuelTimeout(duel) {
+    if (duel.status === 'PENDING_ACCEPT') {
+        duel.status = 'CANCELLED';
+        return { ok: true, finished: true, eventText: `⌛ **${duel.opponent.displayName}** did not respond in time — 1v1 Penalty challenge cancelled.` };
+    }
+    if (duel.status !== 'ACTIVE')
+        return { ok: false, error: 'Duel already finished.' };
+    if (duel.stage === 'STRIKER_PICK') {
+        return submitPenaltyDuelShot(duel, getPenaltyDuelActor(duel, duel.turnSlot).id, 'CENTRE');
+    }
+    const keepSlot = duel.turnSlot === 1 ? 2 : 1;
+    return submitPenaltyDuelSave(duel, getPenaltyDuelActor(duel, keepSlot).id, 'CENTRE');
+}

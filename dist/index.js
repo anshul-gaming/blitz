@@ -14,7 +14,9 @@ async function main() {
         logger.error('Missing DISCORD_TOKEN in .env — copy .env.example to .env and fill in your new bot token.');
         process.exit(1);
     }
-    const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+    const client = new Client({
+        intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+    });
     const store = await createMatchStore(config, logger);
     const controller = new MatchController(client, store, config, logger);
     const reminderService = new ReminderService(client, store, logger);
@@ -72,6 +74,9 @@ async function main() {
                     .catch(() => { });
             }
         }
+    });
+    client.on(Events.MessageCreate, async (message) => {
+        await controller.handleMessage(message).catch((err) => logger.error({ err }, 'Unhandled message handler error'));
     });
     process.on('unhandledRejection', (reason) => {
         logger.error({ err: reason }, 'Unhandled promise rejection');

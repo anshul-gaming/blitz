@@ -3,12 +3,13 @@ import { BSC_EMOJI, TOKEN_EMOJI } from '../engine/shopCatalog.js';
 import { DAY_MS, GIVE_COOLDOWN_MS, MONTH_MS, WEEK_MS, evaluatePeriodClaim, evaluateVoteClaim } from '../storage/economyLogic.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
 export { handleQuestsCommand } from './questCommands.js';
-function formatPeriodCooldown(econ, kind, now) {
+function formatPeriodCooldownBlock(label, cmdName, econ, kind, now) {
     const ev = evaluatePeriodClaim(econ, kind, now);
-    if (ev.ok)
-        return `✅ **Ready!** (+**${ev.amount.toLocaleString()}** ${BSC_EMOJI})`;
+    if (ev.ok) {
+        return `${label} (\`${cmdName}\`)\n✅ **Ready!** (+**${ev.amount.toLocaleString()}** ${BSC_EMOJI})`;
+    }
     const unix = Math.floor((ev.nextAt ?? now) / 1000);
-    return `⏳ Ready <t:${unix}:R> (<t:${unix}:t>)`;
+    return `${label} (\`${cmdName}\`)\n⏳ Ready <t:${unix}:R> • <t:${unix}:t>`;
 }
 export async function handleBalanceOrClaimCommand(interaction, store) {
     const guildId = interaction.guildId;
@@ -22,34 +23,33 @@ export async function handleBalanceOrClaimCommand(interaction, store) {
             store.economy.getTopggSettings(guildId),
             store.economy.getTopggVote(guildId, target.id),
         ]);
-        let voteLine = '> 🗳️ **Top.gg Vote** (`/vote`): 🔒 **Locked** *(Pending Top.gg verification)*';
+        let voteBlock = '🗳️ **Top.gg Vote** (`/vote`)\n🔒 **Locked** *(Pending verification)*';
         if (voteSettings.unlocked) {
             const vc = evaluateVoteClaim(voteRec.lastVoteAt, voteRec.voteStreak, voteSettings.rewardBsc, voteSettings.weekendBonus, now);
             if (vc.ok) {
-                voteLine = `> 🗳️ **Top.gg Vote** (\`/vote\`): ✅ **Ready!** (+**${vc.amount.toLocaleString()}** ${BSC_EMOJI})`;
+                voteBlock = `🗳️ **Top.gg Vote** (\`/vote\`)\n✅ **Ready!** (+**${vc.amount.toLocaleString()}** ${BSC_EMOJI})`;
             }
             else {
                 const vUnix = Math.floor((vc.nextAt ?? now) / 1000);
-                voteLine = `> 🗳️ **Top.gg Vote** (\`/vote\`): ⏳ Ready <t:${vUnix}:R> (<t:${vUnix}:t>)`;
+                voteBlock = `🗳️ **Top.gg Vote** (\`/vote\`)\n⏳ Ready <t:${vUnix}:R> • <t:${vUnix}:t>`;
             }
         }
         const giveNext = (econ.lastGiveAt ?? 0) > 0 ? econ.lastGiveAt + GIVE_COOLDOWN_MS : 0;
-        const giveLine = giveNext > now
-            ? `> 🤝 **Give** (\`/give\`): ⏳ Ready <t:${Math.floor(giveNext / 1000)}:R> (<t:${Math.floor(giveNext / 1000)}:t>)`
-            : '> 🤝 **Give** (`/give`): ✅ **Ready!** *(10m cooldown)*';
+        const giveBlock = giveNext > now
+            ? `🤝 **Give Transfer** (\`/give\`)\n⏳ Ready <t:${Math.floor(giveNext / 1000)}:R> • <t:${Math.floor(giveNext / 1000)}:t>`
+            : '🤝 **Give Transfer** (`/give`)\n✅ **Ready!** *(10m cooldown)*';
         const embed = new EmbedBuilder()
             .setColor(0x0ea5e9)
-            .setTitle(`⏱️ ${safeName}'s Reward Cooldowns`)
+            .setTitle(`⏱️ ${safeName}'s Cooldowns`)
             .setThumbnail(target.displayAvatarURL({ size: 256 }))
             .setDescription([
-            `> ☀️ **Daily** (\`/daily\`): ${formatPeriodCooldown(econ, 'daily', now)}`,
-            `> 📅 **Weekly** (\`/weekly\`): ${formatPeriodCooldown(econ, 'weekly', now)}`,
-            `> 🗓️ **Monthly** (\`/monthly\`): ${formatPeriodCooldown(econ, 'monthly', now)}`,
-            giveLine,
-            voteLine,
-            '',
-            `🔥 **Daily Streak:** ${econ.dailyStreak} day(s)`,
-        ].join('\n'));
+            formatPeriodCooldownBlock('☀️ **Daily Reward**', '/daily', econ, 'daily', now),
+            formatPeriodCooldownBlock('📅 **Weekly Reward**', '/weekly', econ, 'weekly', now),
+            formatPeriodCooldownBlock('🗓️ **Monthly Reward**', '/monthly', econ, 'monthly', now),
+            giveBlock,
+            voteBlock,
+            `──────────────────────\n🔥 **Daily Streak:** **${econ.dailyStreak}** day(s)`,
+        ].join('\n\n'));
         await interaction.reply({ embeds: [embed] });
         return;
     }

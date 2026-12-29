@@ -1,4 +1,4 @@
-import { MessageFlags, } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { forceResolveActivePhaseTimeout, forceResolveShootoutTimeout, maybeAutoPickBotToss, resumeSecondHalf, yeetMatch } from '../engine/stateMachine.js';
 import { handleGifCommand, handleGifPickerSelect } from './adminCommands.js';
 import { handleBotAdminCommand } from './botAdminCommands.js';
@@ -7,6 +7,8 @@ import { handleDesignCommand } from './designCommands.js';
 import { buildHelpEmbed } from './embeds.js';
 import { routeAutocomplete, routeExtraSlashCommand } from './extraCommandRouter.js';
 import { capturePreMatchSnapshots } from './hallOfFameService.js';
+import { handleImpactButton, handleImpactMessageReply, handleImpactSelectMenu } from './matchImpactService.js';
+import { PenaltyDuelController } from './penaltyDuelController.js';
 import { handleLeaderboardCommand, handleLeaderboardSelect } from './leaderboardCommands.js';
 import { handleLfmCommand } from './lfmCommands.js';
 import { handleRenameTeamModal } from './renameHandlers.js';
@@ -31,12 +33,14 @@ export class MatchController {
     channelQueues = new Map();
     preFinishSnapshots = new Map();
     timerMgr;
+    penaltyDuels;
     ownerIds = new Set();
     constructor(client, store, config, logger) {
         this.client = client;
         this.store = store;
         this.config = config;
         this.logger = logger;
+        this.penaltyDuels = new PenaltyDuelController(this);
         this.timerMgr = new MatchTimerManager(config, {
             enqueue: (ch, work) => this.enqueue(ch, work),
             onBotTurn: (ch, id, key) => runBotAutoStep(this, ch, id, key),
@@ -82,6 +86,7 @@ export class MatchController {
     }
     clearAllTimers() {
         this.timerMgr.clearAll();
+        this.penaltyDuels.clearAllTimers();
     }
     async handleTurnWarning(channelId, matchId, expectedTurn, expectedSub, remainingSec) {
         const match = this.matches.get(channelId);
@@ -213,6 +218,8 @@ export class MatchController {
         }
         if (cmd === 'gif')
             return handleGifCommand(interaction, this.store, this.ownerIds);
+        if (cmd === 'penalty')
+            return this.penaltyDuels.handleSlashCommand(interaction);
         if (cmd === 'lfm' || cmd === 'lfmadmin')
             return handleLfmCommand(this, interaction);
         if (cmd === 'twoleg')
@@ -239,14 +246,10 @@ export class MatchController {
                 this.store.economy.getBadges(interaction.guildId, target.id),
             ]);
             const params = {
-                guildId: interaction.guildId, userId: target.id,
-                username: resolveSafeDisplayName(target.displayName || target.globalName, target.username),
-                discordAvatarUrl: target.displayAvatarURL({ size: 512 }),
-                botIconUrl: this.client.user?.displayAvatarURL({ size: 256 }),
-                stats, profile, badgeIds,
+                guildId: interaction.guildId, userId: target.id, username: resolveSafeDisplayName(target.displayName || target.globalName, target.username),
+                discordAvatarUrl: target.displayAvatarURL({ size: 512 }), botIconUrl: this.client.user?.displayAvatarURL({ size: 256 }), stats, profile, badgeIds,
             };
-            await interaction.editReply(cmd === 'tprofile' ? buildTournamentProfilePayload(params) : await buildProfileDisplayPayload(params));
-            return;
+            return void (await interaction.editReply(cmd === 'tprofile' ? buildTournamentProfilePayload(params) : await buildProfileDisplayPayload(params)));
         }
         if (cmd === 'leaderboard')
             return handleLeaderboardCommand(interaction, this.store);
@@ -266,6 +269,10 @@ export class MatchController {
             return handleQuestTabButton(interaction, this.store);
         if (interaction.customId.startsWith('blitz_rank:'))
             return handleRankButton(interaction, this.store);
+        if (interaction.customId.startsWith('blitz_impact:'))
+            return handleImpactButton(interaction, this.store);
+        if (interaction.customId.startsWith('pen1v1:'))
+            return this.penaltyDuels.handleButton(interaction);
         return handleButtonInteraction(this, interaction);
     }
     handleModalSubmit(interaction) {
@@ -276,7 +283,14 @@ export class MatchController {
             return handleGifPickerSelect(interaction, this.store, this.ownerIds);
         if (interaction.customId === 'blitz_lb:metric')
             return handleLeaderboardSelect(interaction, this.store);
+        if (interaction.customId.startsWith('blitz_impact:'))
+            return handleImpactSelectMenu(interaction, this.store);
         return handleSelectMenuInteraction(this, interaction);
+    }
+    async handleMessage(message) {
+        if (await this.penaltyDuels.handleTextResponse(message))
+            return;
+        await handleImpactMessageReply(message, this.store);
     }
     handleAutocomplete(interaction) {
         return routeAutocomplete(interaction, this.store, this.ownerIds);

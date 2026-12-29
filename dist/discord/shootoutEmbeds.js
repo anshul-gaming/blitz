@@ -41,7 +41,7 @@ export function buildShootoutPromptPayload(match, timeoutUnixSec) {
         const embed = new EmbedBuilder()
             .setColor(isLegacy ? 0x5865f2 : 0xfacc15)
             .setTitle(`🥅 Penalty Shootout • ${roundLabel}`)
-            .setDescription(`${board}\n\n🧢 ${formatPlayerMention(match, cap.userId)} (**${match.teams[so.kickingTeam].name} Captain**) pick kicker • ${clock}`);
+            .setDescription(`${board}\n\n🧢 ${formatPlayerMention(match, cap.userId)} (**${match.teams[so.kickingTeam].name} Captain**) pick kicker\n\n${clock}`);
         const menu = new StringSelectMenuBuilder()
             .setCustomId(`blitz:${match.id}:so_pick`)
             .setPlaceholder(`${cap.displayName} — Pick Kicker`.slice(0, 150))
@@ -53,7 +53,7 @@ export function buildShootoutPromptPayload(match, timeoutUnixSec) {
         const embed = new EmbedBuilder()
             .setColor(isLegacy ? 0x5865f2 : 0xf97316)
             .setTitle(`🎯 ${taker.displayName} Steps Up! • ${roundLabel}`)
-            .setDescription(`${board}\n\n${formatPlayerMention(match, taker.userId)} pick your shot placement (**30s**) • ${clock}`);
+            .setDescription(`${board}\n\n${formatPlayerMention(match, taker.userId)} pick your shot placement (**30s**)\n\n${clock}`);
         const menu = new StringSelectMenuBuilder()
             .setCustomId(`blitz:${match.id}:so_shot`)
             .setPlaceholder(`${taker.displayName} — Pick Shot Direction`.slice(0, 150))
@@ -65,7 +65,7 @@ export function buildShootoutPromptPayload(match, timeoutUnixSec) {
     const embed = new EmbedBuilder()
         .setColor(isLegacy ? 0x5865f2 : 0xec4899)
         .setTitle(`🧤 Keeper Dive! • ${roundLabel}`)
-        .setDescription(`${board}\n\n**${taker.displayName}** has placed their shot! 🧤 ${formatPlayerMention(match, saver.userId)} pick dive (**30s**) • ${clock}`);
+        .setDescription(`${board}\n\n**${taker.displayName}** has placed their shot!\n🧤 ${formatPlayerMention(match, saver.userId)} pick dive (**30s**)\n\n${clock}`);
     const menu = new StringSelectMenuBuilder()
         .setCustomId(`blitz:${match.id}:so_save`)
         .setPlaceholder(`${saver.displayName} — Pick Keeper Dive`.slice(0, 150))

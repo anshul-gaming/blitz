@@ -22,10 +22,8 @@ export function maybeAutoPickBotToss(match, rng = Math.random) {
     return chooseTossOption(match, cap.userId, rng() < 0.5 ? 'CENTRE' : 'SIDE');
 }
 function pickBotPossessionChoice(match, optSet, rng) {
-    const pool = match.duel?.kind === 'DEF_MIDFIELD_VS_MID'
-        ? optSet.possessionOptions.filter((o) => o.id !== 'KEEP')
-        : optSet.possessionOptions;
-    return pickRandom(pool.length > 0 ? pool : optSet.possessionOptions, rng).id;
+    void match;
+    return pickRandom(optSet.possessionOptions, rng).id;
 }
 function pickBotFacingChoice(optSet, rng) {
     if (optSet.facingMaxGuesses <= 1)

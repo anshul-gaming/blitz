@@ -206,7 +206,7 @@ export function buildHelpEmbed() {
     return new EmbedBuilder()
         .setColor(0x0ea5e9)
         .setTitle('⚡ Blitz Football Commands')
-        .setDescription('**Match:** `/create` (Classic / Knockout • 3v3 / 5v5 • Casual / Tournament) `/join` `/leave` `/kick` `/lfm` `/lineup` `/livescore` `/formation` `/tl` `/ratings`\n' +
+        .setDescription('**Match:** `/create` (Classic / Knockout • 3v3 / 5v5 • Casual / Tournament) `/join` `/leave` `/kick` `/lfm` `/lineup` `/livescore` `/formation` `/tl` `/ratings` `/penalty`\n' +
         '**Tactics:** `/swap` `/cc` `/ch` `/ctn` `/sub` `/subconfirm` `/toss` `/start` `/yeet` `/twoleg` `/design`\n' +
         '**Profile & Card:** `/profile` `/rank` `/stats` `/tprofile` `/badges` `/leaderboard`\n' +
         '**Economy & Shop:** `/bal` `/give` `/cd` `/daily` `/weekly` `/monthly` `/vote` `/reminders` `/shop` `/buy` `/inv` `/celebration` `/quests`\n' +
