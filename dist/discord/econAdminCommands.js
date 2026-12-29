@@ -54,7 +54,7 @@ export async function handleEconAdminCommand(interaction, store, ownerIds) {
     }
     if (sub === 'reset') {
         if (!isOwner)
-            return void interaction.editReply('❌ Only **Bot Owners** can wipe server data.');
+            return void interaction.editReply('❌ Only **Bot Owners** can wipe global bot data.');
         const confirm = interaction.options.getString('confirm', true).trim();
         if (confirm !== 'CONFIRM')
             return void interaction.editReply('❌ Type exact `CONFIRM` to execute data reset.');

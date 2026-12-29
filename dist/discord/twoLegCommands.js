@@ -100,7 +100,7 @@ export async function handleTwoLegCommand(ctx, interaction) {
         const flip = Boolean(interaction.options.getBoolean('flip_home_away'));
         const rec = await ctx.store.getMatchHistoryById(guildId, leg1Id);
         if (!rec) {
-            await interaction.editReply(`❌ Finished Match ID \`${leg1Id}\` not found in server history. Check the Full-Time report footer or use \`/twoleg manual\`.`);
+            await interaction.editReply(`❌ Finished Match ID \`${leg1Id}\` not found in match history. Check the Full-Time report footer or use \`/twoleg manual\`.`);
             return;
         }
         const res = attachSecondLegTie(existing, {
@@ -140,7 +140,7 @@ export async function handleTwoLegCommand(ctx, interaction) {
         const flip = Boolean(interaction.options.getBoolean('flip_home_away'));
         const rec = await ctx.store.getMatchHistoryById(guildId, leg1Id);
         if (!rec) {
-            await interaction.editReply(`❌ Finished Match ID \`${leg1Id}\` not found in server history. Use \`/twoleg manual\` if needed.`);
+            await interaction.editReply(`❌ Finished Match ID \`${leg1Id}\` not found in match history. Use \`/twoleg manual\` if needed.`);
             return;
         }
         leg1Payload = {

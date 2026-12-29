@@ -1,3 +1,4 @@
+import { toGlobalScope } from './types.js';
 const FIELD_COL = {
     bio: 'bio',
     avatar: 'avatar_url',
@@ -14,14 +15,15 @@ export class PostgresProfileStore {
         this.pool = pool;
     }
     async getProfile(guildId, userId) {
+        const scope = toGlobalScope(guildId);
         const res = await this.pool.query(`SELECT user_id as "userId", guild_id as "guildId", bio, avatar_url as "avatarUrl",
               banner_url as "bannerUrl", profile_design as "profileDesign", match_design as "matchDesign",
               view_mode as "viewMode", badge_limit as "badgeLimit"
-       FROM player_profiles WHERE guild_id = $1 AND user_id = $2`, [guildId, userId]);
+       FROM player_profiles WHERE guild_id = $1 AND user_id = $2`, [scope, userId]);
         const row = res.rows[0];
         return {
             userId,
-            guildId,
+            guildId: scope,
             bio: row?.bio ?? null,
             avatarUrl: row?.avatarUrl ?? null,
             bannerUrl: row?.bannerUrl ?? null,
@@ -38,34 +40,37 @@ export class PostgresProfileStore {
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (user_id, guild_id) DO UPDATE SET
          ${col} = EXCLUDED.${col},
-         updated_at = EXCLUDED.updated_at`, [userId, guildId, dbVal, Date.now()]);
+         updated_at = EXCLUDED.updated_at`, [userId, toGlobalScope(guildId), dbVal, Date.now()]);
     }
     async addProfilePreset(guildId, kind, name, url, addedBy) {
+        const scope = toGlobalScope(guildId);
         const normalized = name.trim().toLowerCase();
         await this.pool.query(`INSERT INTO profile_presets (guild_id, kind, name, url, added_by, updated_at)
        VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (guild_id, kind, name) DO UPDATE SET
-         url = EXCLUDED.url, added_by = EXCLUDED.added_by, updated_at = EXCLUDED.updated_at`, [guildId, kind, normalized, url, addedBy, Date.now()]);
-        this.presetCache.delete(guildId);
+         url = EXCLUDED.url, added_by = EXCLUDED.added_by, updated_at = EXCLUDED.updated_at`, [scope, kind, normalized, url, addedBy, Date.now()]);
+        this.presetCache.delete(scope);
     }
     async removeProfilePreset(guildId, kind, name) {
-        const res = await this.pool.query('DELETE FROM profile_presets WHERE guild_id = $1 AND kind = $2 AND name = $3 RETURNING name', [guildId, kind, name.trim().toLowerCase()]);
-        this.presetCache.delete(guildId);
+        const scope = toGlobalScope(guildId);
+        const res = await this.pool.query('DELETE FROM profile_presets WHERE guild_id = $1 AND kind = $2 AND name = $3 RETURNING name', [scope, kind, name.trim().toLowerCase()]);
+        this.presetCache.delete(scope);
         return res.rows.length > 0;
     }
     async listProfilePresets(guildId, kind) {
-        let all = this.presetCache.get(guildId);
+        const scope = toGlobalScope(guildId);
+        let all = this.presetCache.get(scope);
         if (!all) {
-            const res = await this.pool.query('SELECT guild_id as "guildId", kind, name, url FROM profile_presets WHERE guild_id = $1 ORDER BY kind ASC, name ASC', [guildId]);
+            const res = await this.pool.query('SELECT guild_id as "guildId", kind, name, url FROM profile_presets WHERE guild_id = $1 ORDER BY kind ASC, name ASC', [scope]);
             if (this.presetCache.size > 500)
                 this.presetCache.clear();
             all = res.rows;
-            this.presetCache.set(guildId, all);
+            this.presetCache.set(scope, all);
         }
         return kind ? all.filter((p) => p.kind === kind) : all;
     }
     async getProfilePreset(guildId, kind, name) {
-        const res = await this.pool.query('SELECT guild_id as "guildId", kind, name, url FROM profile_presets WHERE guild_id = $1 AND kind = $2 AND name = $3', [guildId, kind, name.trim().toLowerCase()]);
+        const res = await this.pool.query('SELECT guild_id as "guildId", kind, name, url FROM profile_presets WHERE guild_id = $1 AND kind = $2 AND name = $3', [toGlobalScope(guildId), kind, name.trim().toLowerCase()]);
         return res.rows[0] ?? null;
     }
 }

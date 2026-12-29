@@ -32,7 +32,7 @@ export const questadminCommandBuilder = new SlashCommandBuilder()
     .setDescription('Customize or clear a Daily/Weekly Quest slot (Owner / Community Admin)')
     .addSubcommand((s) => s
     .setName('set')
-    .setDescription('Override a quest slot for the whole server this day/week')
+    .setDescription('Override a quest slot globally for this day/week')
     .addStringOption((o) => o.setName('period').setDescription('Daily or Weekly').setRequired(true).addChoices(...QUEST_PERIOD_CHOICES))
     .addIntegerOption((o) => o.setName('slot').setDescription('Quest slot 1-5').setRequired(true).addChoices(...QUEST_SLOT_CHOICES))
     .addStringOption((o) => o.setName('title').setDescription('Quest title').setRequired(true))

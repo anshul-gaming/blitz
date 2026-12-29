@@ -1,4 +1,8 @@
 import { computeMatchMvp } from '../engine/matchStats.js';
+export const GLOBAL_SCOPE_ID = '__global__';
+export function toGlobalScope(_guildId) {
+    return GLOBAL_SCOPE_ID;
+}
 export function normalizeTournamentName(raw) {
     const name = raw.trim().replace(/\s+/g, ' ');
     return { key: name.toLowerCase(), name };

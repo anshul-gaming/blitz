@@ -6,7 +6,7 @@ import { isBotOwner } from './permissionHelper.js';
 import { formatPlayerMention } from './turnCommentary.js';
 export const tournamentCommandBuilder = new SlashCommandBuilder()
     .setName('tournament')
-    .setDescription('Feed and manage server tournament names (Owner add/remove, all list)')
+    .setDescription('Feed and manage global tournament names (Owner add/remove, all list)')
     .addSubcommand((s) => s
     .setName('add')
     .setDescription('Add a tournament name players can pick in /create type:Tournament (Owner only)')
@@ -15,7 +15,7 @@ export const tournamentCommandBuilder = new SlashCommandBuilder()
     .setName('remove')
     .setDescription('Remove a tournament name (Owner only)')
     .addStringOption((o) => o.setName('name').setDescription('Tournament name').setRequired(true).setAutocomplete(true)))
-    .addSubcommand((s) => s.setName('list').setDescription('View all tournaments configured in this server'));
+    .addSubcommand((s) => s.setName('list').setDescription('View all tournaments configured globally'));
 /** Autocomplete saved tournament names for `/tournament remove`. */
 export async function handleTournamentAutocomplete(interaction, store) {
     if (!interaction.guildId)
@@ -63,7 +63,7 @@ export async function handleTournamentCommand(interaction, store, ownerIds) {
         const names = await store.listTournaments(guildId);
         const embed = new EmbedBuilder()
             .setColor(0x0ea5e9)
-            .setTitle(`🏆 Server Tournaments (${names.length}/25)`)
+            .setTitle(`🏆 Global Tournaments (${names.length}/25)`)
             .setDescription(names.length > 0
             ? names.map((n, i) => `**${i + 1}.** ${n}`).join('\n')
             : '*No official tournaments added yet. Bot Owner can feed names with `/tournament add`.*');

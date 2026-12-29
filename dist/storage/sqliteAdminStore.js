@@ -1,4 +1,4 @@
-import { ALL_BOT_PERMISSIONS, normalizeBotPermissions, normalizeTournamentName, } from './types.js';
+import { ALL_BOT_PERMISSIONS, normalizeBotPermissions, normalizeTournamentName, toGlobalScope, } from './types.js';
 const IMAGE_KEY_PREFIX = 'img:';
 export class SqliteAdminStore {
     db;
@@ -11,18 +11,18 @@ export class SqliteAdminStore {
          VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(guild_id, event_key) DO UPDATE SET
            url = excluded.url, updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
-            .run(guildId, rawKey, url, updatedBy, Date.now());
+            .run(toGlobalScope(guildId), rawKey, url, updatedBy, Date.now());
     }
     deleteAssetKey(guildId, rawKey) {
         const info = this.db
             .prepare('DELETE FROM bot_gifs WHERE guild_id = ? AND event_key = ?')
-            .run(guildId, rawKey);
+            .run(toGlobalScope(guildId), rawKey);
         return Number(info.changes) > 0;
     }
     getAssetKey(guildId, rawKey) {
         const row = this.db
             .prepare('SELECT url FROM bot_gifs WHERE guild_id = ? AND event_key = ?')
-            .get(guildId, rawKey);
+            .get(toGlobalScope(guildId), rawKey);
         return row?.url ?? null;
     }
     setGif(guildId, eventKey, url, updatedBy) {
@@ -37,7 +37,7 @@ export class SqliteAdminStore {
     listGifs(guildId) {
         const rows = this.db
             .prepare('SELECT event_key, url FROM bot_gifs WHERE guild_id = ?')
-            .all(guildId);
+            .all(toGlobalScope(guildId));
         const map = {};
         for (const r of rows) {
             if (!r.event_key.startsWith(IMAGE_KEY_PREFIX))
@@ -57,7 +57,7 @@ export class SqliteAdminStore {
     listImages(guildId) {
         const rows = this.db
             .prepare('SELECT event_key, url FROM bot_gifs WHERE guild_id = ?')
-            .all(guildId);
+            .all(toGlobalScope(guildId));
         const map = {};
         for (const r of rows) {
             if (r.event_key.startsWith(IMAGE_KEY_PREFIX))
@@ -68,13 +68,14 @@ export class SqliteAdminStore {
     getUserPermissions(guildId, userId) {
         const row = this.db
             .prepare('SELECT permissions_json FROM bot_permissions WHERE guild_id = ? AND user_id = ?')
-            .get(guildId, userId);
+            .get(toGlobalScope(guildId), userId);
         return row ? normalizeBotPermissions(row.permissions_json) : [];
     }
     setUserPermissions(guildId, userId, permissions, updatedBy) {
+        const scope = toGlobalScope(guildId);
         const clean = normalizeBotPermissions(permissions);
         if (clean.length === 0) {
-            this.db.prepare('DELETE FROM bot_permissions WHERE guild_id = ? AND user_id = ?').run(guildId, userId);
+            this.db.prepare('DELETE FROM bot_permissions WHERE guild_id = ? AND user_id = ?').run(scope, userId);
             return;
         }
         this.db
@@ -84,18 +85,19 @@ export class SqliteAdminStore {
            permissions_json = excluded.permissions_json,
            updated_by = excluded.updated_by,
            updated_at = excluded.updated_at`)
-            .run(guildId, userId, JSON.stringify(clean), updatedBy, Date.now());
+            .run(scope, userId, JSON.stringify(clean), updatedBy, Date.now());
     }
     listUserPermissions(guildId) {
+        const scope = toGlobalScope(guildId);
         const rows = this.db
             .prepare('SELECT user_id, permissions_json, updated_by, updated_at FROM bot_permissions WHERE guild_id = ?')
-            .all(guildId);
+            .all(scope);
         const out = [];
         for (const r of rows) {
             const permissions = normalizeBotPermissions(r.permissions_json);
             if (permissions.length > 0) {
                 out.push({
-                    guildId,
+                    guildId: scope,
                     userId: r.user_id,
                     permissions,
                     updatedBy: r.updated_by,
@@ -106,7 +108,7 @@ export class SqliteAdminStore {
         return out;
     }
     clearAllUserPermissions(guildId) {
-        const info = this.db.prepare('DELETE FROM bot_permissions WHERE guild_id = ?').run(guildId);
+        const info = this.db.prepare('DELETE FROM bot_permissions WHERE guild_id = ?').run(toGlobalScope(guildId));
         return Number(info.changes ?? 0);
     }
     addBotAdmin(guildId, userId, addedBy) {
@@ -115,7 +117,7 @@ export class SqliteAdminStore {
     removeBotAdmin(guildId, userId) {
         const info = this.db
             .prepare('DELETE FROM bot_permissions WHERE guild_id = ? AND user_id = ?')
-            .run(guildId, userId);
+            .run(toGlobalScope(guildId), userId);
         return Number(info.changes) > 0;
     }
     listBotAdmins(guildId) {
@@ -130,33 +132,34 @@ export class SqliteAdminStore {
     listTournaments(guildId) {
         const rows = this.db
             .prepare('SELECT name FROM server_tournaments WHERE guild_id = ? ORDER BY name ASC')
-            .all(guildId);
+            .all(toGlobalScope(guildId));
         return rows.map((r) => r.name);
     }
     addTournament(guildId, rawName, addedBy) {
+        const scope = toGlobalScope(guildId);
         const { key, name } = normalizeTournamentName(rawName);
         if (name.length < 2 || name.length > 60) {
             return { ok: false, name, error: 'Tournament name must be 2–60 characters.' };
         }
         const existing = this.db
             .prepare('SELECT 1 FROM server_tournaments WHERE guild_id = ? AND name_key = ?')
-            .get(guildId, key);
-        if (!existing && this.listTournaments(guildId).length >= 25) {
-            return { ok: false, name, error: 'Maximum 25 tournaments per server reached. Remove an old one first.' };
+            .get(scope, key);
+        if (!existing && this.listTournaments(scope).length >= 25) {
+            return { ok: false, name, error: 'Maximum 25 global tournaments reached. Remove an old one first.' };
         }
         this.db
             .prepare(`INSERT INTO server_tournaments (guild_id, name_key, name, created_by, created_at)
          VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(guild_id, name_key) DO UPDATE SET
            name = excluded.name, created_by = excluded.created_by, created_at = excluded.created_at`)
-            .run(guildId, key, name, addedBy, Date.now());
+            .run(scope, key, name, addedBy, Date.now());
         return { ok: true, name };
     }
     removeTournament(guildId, rawName) {
         const { key } = normalizeTournamentName(rawName);
         const info = this.db
             .prepare('DELETE FROM server_tournaments WHERE guild_id = ? AND name_key = ?')
-            .run(guildId, key);
+            .run(toGlobalScope(guildId), key);
         return Number(info.changes) > 0;
     }
 }

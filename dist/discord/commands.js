@@ -116,10 +116,10 @@ export const commandBuilders = [
         .setName('clear')
         .setDescription('Reset your avatar, banner, or bio to default')
         .addStringOption((o) => o.setName('target').setDescription('What to reset').setRequired(true).addChoices({ name: 'Avatar', value: 'avatar' }, { name: 'Banner', value: 'banner' }, { name: 'Bio', value: 'bio' })))
-        .addSubcommand((s) => s.setName('presets').setDescription('Browse server avatar & banner presets').addStringOption((o) => o.setName('kind').setDescription('Filter').setRequired(false).addChoices(...PRESET_KIND_CHOICES))),
+        .addSubcommand((s) => s.setName('presets').setDescription('Browse global avatar & banner presets').addStringOption((o) => o.setName('kind').setDescription('Filter').setRequired(false).addChoices(...PRESET_KIND_CHOICES))),
     new SlashCommandBuilder()
         .setName('profileadmin')
-        .setDescription('Manage server Avatar & Banner presets (Owner & Bot Admins)')
+        .setDescription('Manage global Avatar & Banner presets (Owner & Bot Admins)')
         .addSubcommand((s) => s
         .setName('add')
         .setDescription('Add or update a named avatar or banner preset')
@@ -148,7 +148,7 @@ export const commandBuilders = [
         .addChoices({ name: 'Add to existing', value: 'add' }, { name: 'Set exact values', value: 'set' }))),
     new SlashCommandBuilder()
         .setName('leaderboard')
-        .setDescription('View server leaderboard')
+        .setDescription('View global leaderboard')
         .addStringOption((o) => o
         .setName('metric')
         .setDescription('Category')

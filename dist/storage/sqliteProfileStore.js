@@ -1,3 +1,4 @@
+import { toGlobalScope } from './types.js';
 const FIELD_COL = {
     bio: 'bio',
     avatar: 'avatar_url',
@@ -13,15 +14,16 @@ export class SqliteProfileStore {
         this.db = db;
     }
     getProfile(guildId, userId) {
+        const scope = toGlobalScope(guildId);
         const row = this.db
             .prepare(`SELECT user_id as userId, guild_id as guildId, bio, avatar_url as avatarUrl,
                 banner_url as bannerUrl, profile_design as profileDesign, match_design as matchDesign,
                 view_mode as viewMode, badge_limit as badgeLimit
          FROM player_profiles WHERE guild_id = ? AND user_id = ?`)
-            .get(guildId, userId);
+            .get(scope, userId);
         return {
             userId,
-            guildId,
+            guildId: scope,
             bio: row?.bio ?? null,
             avatarUrl: row?.avatarUrl ?? null,
             bannerUrl: row?.bannerUrl ?? null,
@@ -39,7 +41,7 @@ export class SqliteProfileStore {
          VALUES (?, ?, ?, ?)
          ON CONFLICT(user_id, guild_id) DO UPDATE SET
            ${col} = excluded.${col}, updated_at = excluded.updated_at`)
-            .run(userId, guildId, dbVal, Date.now());
+            .run(userId, toGlobalScope(guildId), dbVal, Date.now());
     }
     addProfilePreset(guildId, kind, name, url, addedBy) {
         this.db
@@ -47,28 +49,29 @@ export class SqliteProfileStore {
          VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT(guild_id, kind, name) DO UPDATE SET
            url = excluded.url, added_by = excluded.added_by, updated_at = excluded.updated_at`)
-            .run(guildId, kind, name.trim().toLowerCase(), url, addedBy, Date.now());
+            .run(toGlobalScope(guildId), kind, name.trim().toLowerCase(), url, addedBy, Date.now());
     }
     removeProfilePreset(guildId, kind, name) {
         const info = this.db
             .prepare('DELETE FROM profile_presets WHERE guild_id = ? AND kind = ? AND name = ?')
-            .run(guildId, kind, name.trim().toLowerCase());
+            .run(toGlobalScope(guildId), kind, name.trim().toLowerCase());
         return Number(info.changes) > 0;
     }
     listProfilePresets(guildId, kind) {
+        const scope = toGlobalScope(guildId);
         if (kind) {
             return this.db
                 .prepare('SELECT guild_id as guildId, kind, name, url FROM profile_presets WHERE guild_id = ? AND kind = ? ORDER BY name ASC')
-                .all(guildId, kind);
+                .all(scope, kind);
         }
         return this.db
             .prepare('SELECT guild_id as guildId, kind, name, url FROM profile_presets WHERE guild_id = ? ORDER BY kind ASC, name ASC')
-            .all(guildId);
+            .all(scope);
     }
     getProfilePreset(guildId, kind, name) {
         const row = this.db
             .prepare('SELECT guild_id as guildId, kind, name, url FROM profile_presets WHERE guild_id = ? AND kind = ? AND name = ?')
-            .get(guildId, kind, name.trim().toLowerCase());
+            .get(toGlobalScope(guildId), kind, name.trim().toLowerCase());
         return row ?? null;
     }
 }

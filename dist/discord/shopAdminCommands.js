@@ -24,11 +24,11 @@ export const shopadminCommandBuilder = new SlashCommandBuilder()
     .addStringOption((o) => o.setName('description').setDescription('Short description for /shop').setRequired(false).setMaxLength(120)))
     .addSubcommand((s) => s
     .setName('remove')
-    .setDescription('Remove an item from the server shop')
+    .setDescription('Remove an item from the global shop')
     .addStringOption((o) => o.setName('key').setDescription('Shop item key').setRequired(true).setAutocomplete(true)))
     .addSubcommand((s) => s
     .setName('list')
-    .setDescription('List all custom avatars and banners in this server shop')
+    .setDescription('List all custom avatars and banners in the global shop')
     .addStringOption((o) => o
     .setName('type')
     .setDescription('Optional filter')
@@ -36,7 +36,7 @@ export const shopadminCommandBuilder = new SlashCommandBuilder()
     .addChoices({ name: 'Avatars Only', value: 'avatar' }, { name: 'Banners Only', value: 'banner' })))
     .addSubcommand((s) => s
     .setName('clear')
-    .setDescription('Clear all custom avatars and/or banners from this server shop')
+    .setDescription('Clear all custom avatars and/or banners from the global shop')
     .addStringOption((o) => o
     .setName('type')
     .setDescription('What to clear (default: All)')
@@ -130,14 +130,14 @@ async function handleRemoveShopItem(interaction, store, guildId) {
     const key = normalizeShopItemKey(interaction.options.getString('key', true));
     const removed = await store.economy.deleteCustomShopItem(guildId, key);
     await interaction.editReply(removed
-        ? `🗑️ Removed \`${key}\` from the server shop.`
+        ? `🗑️ Removed \`${key}\` from the global shop.`
         : `❌ No custom shop item found with key \`${key}\`.`);
 }
 async function handleClearShopItems(interaction, store, guildId) {
     const scope = interaction.options.getString('type') ?? 'all';
     const count = await store.economy.clearCustomShopItems(guildId, scope);
     const label = scope === 'all' ? 'avatar/banner' : scope;
-    await interaction.editReply(`🧹 Cleared **${count}** custom ${label} item(s) from this server's shop.`);
+    await interaction.editReply(`🧹 Cleared **${count}** custom ${label} item(s) from the global shop.`);
 }
 async function handleListShopItems(interaction, store, guildId) {
     const filter = interaction.options.getString('type');
@@ -147,7 +147,7 @@ async function handleListShopItems(interaction, store, guildId) {
     const banners = items.filter((i) => i.kind === 'banner').map(formatLine).join('\n') || '*None added yet*';
     const embed = new EmbedBuilder()
         .setColor(0x0ea5e9)
-        .setTitle(`🛒 Server Custom Shop (${items.length} items)`)
+        .setTitle(`🛒 Global Custom Shop (${items.length} items)`)
         .setFooter({ text: 'Use /shopadmin add, /shopadmin remove, or /shopadmin clear' });
     if (!filter || filter === 'avatar')
         embed.addFields({ name: '🖼️ Avatars', value: avatars.slice(0, 1024), inline: false });

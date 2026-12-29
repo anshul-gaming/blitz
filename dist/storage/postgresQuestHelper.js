@@ -1,4 +1,5 @@
 import { resolvePlayerQuestsForPeriod } from '../engine/matchRewards.js';
+import { GLOBAL_SCOPE_ID, toGlobalScope } from './types.js';
 const dailyQuestCache = new Map();
 export async function withPgTransaction(pool, fn) {
     const client = await pool.connect();
@@ -17,11 +18,12 @@ export async function withPgTransaction(pool, fn) {
     }
 }
 async function getDailyQuestOverridesPg(pool, guildId, questDate) {
-    const cacheKey = `${guildId}:${questDate}`;
+    const scope = toGlobalScope(guildId);
+    const cacheKey = `${scope}:${questDate}`;
     const cached = dailyQuestCache.get(cacheKey);
     if (cached)
         return cached;
-    const res = await pool.query('SELECT * FROM daily_quests WHERE guild_id = $1 AND quest_date = $2 ORDER BY slot_idx ASC', [guildId, questDate]);
+    const res = await pool.query('SELECT * FROM daily_quests WHERE guild_id = $1 AND quest_date = $2 ORDER BY slot_idx ASC', [scope, questDate]);
     const overrides = res.rows.map((r) => ({
         guildId: String(r.guild_id), questDate: String(r.quest_date), slotIndex: Number(r.slot_idx),
         title: String(r.title), description: String(r.description), statType: r.stat_type,
@@ -33,8 +35,9 @@ async function getDailyQuestOverridesPg(pool, guildId, questDate) {
     return overrides;
 }
 export async function getOrInitDailyQuestsPg(pool, guildId, questDate, userId = '__guild__') {
-    const overrides = await getDailyQuestOverridesPg(pool, guildId, questDate);
-    return resolvePlayerQuestsForPeriod(overrides, guildId, userId, questDate);
+    const scope = toGlobalScope(guildId);
+    const overrides = await getDailyQuestOverridesPg(pool, scope, questDate);
+    return resolvePlayerQuestsForPeriod(overrides, scope, userId, questDate);
 }
 export async function setDailyQuestsPg(pool, quests) {
     if (quests.length === 0)
@@ -44,25 +47,27 @@ export async function setDailyQuestsPg(pool, quests) {
      ON CONFLICT (guild_id, quest_date, slot_idx) DO UPDATE SET
        title = EXCLUDED.title, description = EXCLUDED.description, stat_type = EXCLUDED.stat_type,
        target_value = EXCLUDED.target_value, reward_bfc = EXCLUDED.reward_bfc`, [
-        quests.map((q) => q.guildId), quests.map((q) => q.questDate), quests.map((q) => q.slotIndex),
+        quests.map(() => GLOBAL_SCOPE_ID), quests.map((q) => q.questDate), quests.map((q) => q.slotIndex),
         quests.map((q) => q.title), quests.map((q) => q.description), quests.map((q) => q.statType),
         quests.map((q) => q.targetValue), quests.map((q) => q.rewardBsc),
     ]);
     for (const q of quests)
-        dailyQuestCache.delete(`${q.guildId}:${q.questDate}`);
+        dailyQuestCache.delete(`${GLOBAL_SCOPE_ID}:${q.questDate}`);
 }
 export async function clearDailyQuestOverridesPg(pool, guildId, questDate, slotIndex) {
+    const scope = toGlobalScope(guildId);
     if (slotIndex !== undefined) {
-        await pool.query('DELETE FROM daily_quests WHERE guild_id = $1 AND quest_date = $2 AND slot_idx = $3', [guildId, questDate, slotIndex]);
+        await pool.query('DELETE FROM daily_quests WHERE guild_id = $1 AND quest_date = $2 AND slot_idx = $3', [scope, questDate, slotIndex]);
     }
     else {
-        await pool.query('DELETE FROM daily_quests WHERE guild_id = $1 AND quest_date = $2', [guildId, questDate]);
+        await pool.query('DELETE FROM daily_quests WHERE guild_id = $1 AND quest_date = $2', [scope, questDate]);
     }
-    dailyQuestCache.delete(`${guildId}:${questDate}`);
+    dailyQuestCache.delete(`${scope}:${questDate}`);
 }
 export async function getUserQuestsPg(pool, guildId, userId, questDate) {
-    const defs = await getOrInitDailyQuestsPg(pool, guildId, questDate, userId);
-    const res = await pool.query('SELECT slot_idx, progress, claimed FROM user_quest_progress WHERE guild_id = $1 AND user_id = $2 AND quest_date = $3', [guildId, userId, questDate]);
+    const scope = toGlobalScope(guildId);
+    const defs = await getOrInitDailyQuestsPg(pool, scope, questDate, userId);
+    const res = await pool.query('SELECT slot_idx, progress, claimed FROM user_quest_progress WHERE guild_id = $1 AND user_id = $2 AND quest_date = $3', [scope, userId, questDate]);
     const bySlot = new Map(res.rows.map((r) => [Number(r.slot_idx), r]));
     return defs.map((d) => {
         const p = bySlot.get(d.slotIndex);
@@ -70,11 +75,12 @@ export async function getUserQuestsPg(pool, guildId, userId, questDate) {
     });
 }
 export async function applyQuestIncrementsPg(pool, guildId, userId, questDate, incs) {
-    const defs = await getOrInitDailyQuestsPg(pool, guildId, questDate, userId);
+    const scope = toGlobalScope(guildId);
+    const defs = await getOrInitDailyQuestsPg(pool, scope, questDate, userId);
     if (!defs.some((q) => (incs[q.statType] ?? 0) > 0))
         return [];
     return withPgTransaction(pool, async (client) => {
-        const progRes = await client.query('SELECT slot_idx, progress, claimed FROM user_quest_progress WHERE guild_id = $1 AND user_id = $2 AND quest_date = $3 FOR UPDATE', [guildId, userId, questDate]);
+        const progRes = await client.query('SELECT slot_idx, progress, claimed FROM user_quest_progress WHERE guild_id = $1 AND user_id = $2 AND quest_date = $3 FOR UPDATE', [scope, userId, questDate]);
         const bySlot = new Map(progRes.rows.map((r) => [Number(r.slot_idx), r]));
         const completedNow = [];
         const slots = [];
@@ -101,12 +107,12 @@ export async function applyQuestIncrementsPg(pool, guildId, userId, questDate, i
             await client.query(`INSERT INTO user_quest_progress (guild_id, user_id, quest_date, slot_idx, progress, claimed)
          SELECT $1, $2, $3, v.slot_idx, v.progress, v.claimed
          FROM (SELECT unnest($4::int[]) AS slot_idx, unnest($5::int[]) AS progress, unnest($6::int[]) AS claimed) AS v
-         ON CONFLICT (guild_id, user_id, quest_date, slot_idx) DO UPDATE SET progress = EXCLUDED.progress, claimed = EXCLUDED.claimed`, [guildId, userId, questDate, slots, progs, claimedFlags]);
+         ON CONFLICT (guild_id, user_id, quest_date, slot_idx) DO UPDATE SET progress = EXCLUDED.progress, claimed = EXCLUDED.claimed`, [scope, userId, questDate, slots, progs, claimedFlags]);
         }
         if (totalReward > 0) {
             await client.query(`INSERT INTO user_economy (guild_id, user_id, cash, tokens, stamina, stamina_updated_at)
          VALUES ($1, $2, 5000 + $3, 0, 5, $4)
-         ON CONFLICT (guild_id, user_id) DO UPDATE SET cash = user_economy.cash + $3`, [guildId, userId, totalReward, Date.now()]);
+         ON CONFLICT (guild_id, user_id) DO UPDATE SET cash = user_economy.cash + $3`, [scope, userId, totalReward, Date.now()]);
         }
         return completedNow;
     });

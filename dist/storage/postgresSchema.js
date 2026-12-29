@@ -1,4 +1,5 @@
 import { ECONOMY_TABLES_DDL } from './economySchema.js';
+import { migratePostgresToGlobal } from './globalMigration.js';
 export function buildPgPoolConfig(databaseUrl, sslRejectUnauthorized = false) {
     const parsed = new URL(databaseUrl);
     const sslMode = parsed.searchParams.get('sslmode');
@@ -196,6 +197,7 @@ export async function initPostgresSchema(pool) {
             await pool.query(POSTGRES_DDL);
             await pool.query(ECONOMY_TABLES_DDL);
             await applyMissingLegacyColumns(pool);
+            await migratePostgresToGlobal(pool);
             return;
         }
         catch (err) {
