@@ -6,7 +6,7 @@ import {
   get5v5CornerPriorityRoles, get5v5SlotMapping, getPairedWingRole, getVerticalPartnerRole,
 } from './fiveVfiveTables.js';
 import {
-  enterShooting, finalizeTurnProgress, getActorCaptainTeam,
+  DUEL_ROLES, enterShooting, finalizeTurnProgress, getActorCaptainTeam,
   getPlayerCount, getSlot, pushEvent, transitionToDuel,
 } from './matchUtils.js';
 import type { Formation5v5, Role5v5 } from '../types/fiveVfive.js';
@@ -109,9 +109,9 @@ export function resolve5v5DuelTransitionSlots(
         : 'MID';
   let posSlotNum: SlotNumber | undefined;
   if (choice === 'DRIBBLE' || choice === 'KEEP' || choice === 'STEAM_THROUGH') {
-    if (nextKind === 'MID_VS_DEF' && choice === 'KEEP') {
-      const target = getVerticalPartnerRole(prevPosSlot.role5v5, 'ATK');
-      posSlotNum = (target ? findRoleSlot5v5(match, nextTeam, target) : null)?.slot ?? getSlot(match, nextTeam, 'ATK').slot;
+    if (choice === 'KEEP' && prevPosSlot.team === nextTeam && nextPosRole !== prevPosSlot.position) {
+      const target = getVerticalPartnerRole(prevPosSlot.role5v5, nextPosRole);
+      posSlotNum = (target ? findRoleSlot5v5(match, nextTeam, target) : null)?.slot ?? getSlot(match, nextTeam, nextPosRole).slot;
     } else if (prevPosSlot.team === nextTeam && prevPosSlot.position === nextPosRole) {
       posSlotNum = prevPosSlot.slot;
     }
@@ -232,8 +232,10 @@ export function apply5v5SpecialOutcome(
       duel.kind === 'ATK_VS_DEF' ? 'ATK_VS_DEF'
         : duel.kind === 'DEF_VS_ATK' ? 'DEF_VS_ATK'
           : (match.formations?.[defTeam] === '2-1-2' && match.formations?.[possTeam] === '2-2-1' ? 'MID_VS_DEF' : 'MID_VS_MID');
+    const targetFacRole = DUEL_ROLES[targetKind].fac;
     const facPartner = getAllySlot5v5(match, facSlot) ?? facSlot;
-    transitionToDuel(match, targetKind, possTeam, null, partner.slot, facPartner.slot);
+    const facSlotNum = facPartner.position === targetFacRole ? facPartner.slot : undefined;
+    transitionToDuel(match, targetKind, possTeam, null, partner.slot, facSlotNum);
     pushEvent(match, events, `↔️ (${min}) **${posSlot.displayName}** plays **${label}** to **${partner.displayName}**!${guessNote}`);
     return { ...finalizeTurnProgress(match, events, now, null, null, gifEvent), actorUserId: posSlot.userId };
   }
@@ -265,6 +267,8 @@ export function apply5v5SpecialOutcome(
     match.stats[defMid.userId]!.interceptions += 1;
     match.stats[defMid.userId]!.possessionWon += 1;
     match.stats[posSlot.userId]!.possessionLost += 1;
+    match.lastPasserUserId = null;
+    match.lastPasserTeam = null;
     transitionToDuel(match, 'MID_VS_MID', defTeam, null, defMid.slot);
     pushEvent(match, events, `🛡️ (${min}) **${posSlot.displayName}** clears under pressure — intercepted by **${defMid.displayName}**!`);
     return { ...finalizeTurnProgress(match, events, now, null, null, 'interception'), actorUserId: defMid.userId };

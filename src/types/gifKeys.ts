@@ -97,5 +97,6 @@ export type BotImageKey =
   | 'default_profile_banner'
   | 'rank_ladder'
   | 'rank_ladder_tournament'
+  | 'match_impact_cover'
   | 'forfeit';
 

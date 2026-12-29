@@ -165,6 +165,7 @@ export interface IMatchStore {
   deleteActiveMatch(channelId: string): Promise<void>;
   loadAllActiveMatches(): Promise<MatchState[]>;
   getMatchHistoryById(guildId: string, matchId: string): Promise<MatchHistoryRecord | null>;
+  getMatchStatsById?(guildId: string, matchId: string): Promise<Record<string, import('../types/match.js').PlayerMatchStats> | null>;
   listRecentMatches(guildId: string, limit?: number): Promise<MatchHistoryRecord[]>;
   recordCompletedMatch(match: MatchState): Promise<void>;
   getPlayerStats(guildId: string, userId: string): Promise<CareerStatsRow | null>;

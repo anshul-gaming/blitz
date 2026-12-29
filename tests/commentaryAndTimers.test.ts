@@ -145,7 +145,7 @@ describe('Commentary Boxes, Half-Time Save Flow & Timer Race Guard', () => {
     for (const job of queue) await job();
     expect(timeoutCalls).toBe(0);
 
-    // Bot in DEF_MIDFIELD_VS_MID avoids self-dispossessing KEEP; 5v5 mixed bot picks 2 guesses
+    // Bot in DEF_MIDFIELD_VS_MID retains possession across all options; 5v5 mixed bot picks 2 guesses
     const bm = createMatch({ id: 'bm1', guildId: 'g1', channelId: 'c1', hostId: 'u1', teamSize: '5v5' });
     joinMatch(bm, makeUser('u1'));
     for (let i = 2; i <= 10; i++) joinMatch(bm, { id: `bot_${i}`, username: `Bot_${i}`, displayName: `Bot_${i}` });
@@ -156,7 +156,7 @@ describe('Commentary Boxes, Half-Time Save Flow & Timer Race Guard', () => {
     bm.subPhase = 'DUEL';
     bm.duel = { kind: 'DEF_MIDFIELD_VS_MID', possessingTeam: 1, possessionRole: 'DEF', facingRole: 'MID', possessionSlot: 5, facingSlot: 8, keepUpgrade: null, possessionChoice: null, facingChoice: null };
     bm.slots[5]!.userId = 'bot_5';
-    stepBotTurn(bm, () => 0.99); // Previously picked last/KEEP; now picks valid non-KEEP play
+    stepBotTurn(bm, () => 0.99); // DEF_MIDFIELD_VS_MID KEEP lays off cleanly to Team 1 MID
     expect(bm.duel?.possessingTeam ?? 1).toBe(1);
 
     bm.subPhase = 'DUEL';
