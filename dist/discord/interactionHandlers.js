@@ -1,6 +1,6 @@
 import { MessageFlags } from 'discord.js';
 import { agreeHalftimeResume, chooseTossOption, getAggregateScores, getBotTurnStepKey, pickSetPiecePlayer, resumeSecondHalf, selectFreeKickMode, submitCornerInterceptChoice, submitCornerPass, submitDuelChoice, submitKickoff, submitSaveAttempt, submitShotChoice, yeetMatch, } from '../engine/stateMachine.js';
-import { buildActivePhasePromptAsync, buildFulltimeRawStatsPayload, buildFulltimeSummaryPayload, buildHalftimePayload, buildLivescorePayloadAsync, buildTurnOutcomePayload, handleShootoutAction, } from './embeds.js';
+import { buildActivePhasePromptAsync, buildFulltimeRawStatsPayload, buildFulltimeSummaryPayload, buildHalftimePayload, buildLivescorePayloadAsync, buildShootoutBeginNoticePayload, buildTurnOutcomePayload, handleShootoutAction, } from './embeds.js';
 import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
 import { buildForfeitNoticePayload, getOptionalImage, getScoreboardCoverUrl } from './imageHelper.js';
 import { applyPostMatchEconomyAndRewards, hasMatchAdminPower, resolvePersonalizedCelebrationGif, sendPendingHumanPromptIfReady } from './matchPostEffects.js';
@@ -17,14 +17,11 @@ export async function dispatchPostTransitionEffects(ctx, channel, match, res, de
         const sent = await channel.send(goalCard);
         match.livescoreMessageId = sent.id;
     }
-    if (res.triggeredExtraTime) {
-        await channel.send(await buildLivescorePayloadAsync(match, "⏱️ **90' Tie — Extra Time (91'–120')!**", await getScoreboardCoverUrl(ctx.store, match)));
-    }
     if (res.triggeredHalftime) {
         match.halfTimeEndsAt = Date.now() + ctx.config.HALFTIME_SECONDS * 1000;
         const resumeUnix = Math.floor(match.halfTimeEndsAt / 1000);
         const gifUrl = await resolveGif(ctx, match.guildId, 'halftime');
-        const htBanner = res.events.filter((e) => e.includes('Half-Time (') || e.includes('Added Time')).join('\n') || res.events.join('\n');
+        const htBanner = res.events.filter((e) => e.includes('Half-Time (') || e.includes('Extra Time Break (') || e.includes('Added Time')).join('\n') || res.events.join('\n');
         await channel.send(await buildLivescorePayloadAsync(match, htBanner, await getScoreboardCoverUrl(ctx.store, match)));
         const htMsg = await channel.send(attachGifToPayload(buildHalftimePayload(match, resumeUnix), gifUrl));
         match.activePromptMessageId = htMsg.id;
@@ -35,9 +32,10 @@ export async function dispatchPostTransitionEffects(ctx, channel, match, res, de
         const gifUrl = await resolveGif(ctx, match.guildId, 'penalty');
         const agg = getAggregateScores(match);
         const soTitle = agg
-            ? `🥅 **90' Aggregate Tie (${agg[1]}-${agg[2]} Agg • Leg 2: ${match.teams[1].score}-${match.teams[2].score}) — Penalty Shootout!**`
-            : "🥅 **120' AET Tie — 3v3 Penalty Shootout!**";
-        await channel.send(attachGifToPayload(await buildLivescorePayloadAsync(match, soTitle, await getScoreboardCoverUrl(ctx.store, match)), gifUrl));
+            ? `🥅 **90' Aggregate Tie (${agg[1]}-${agg[2]} Agg • Leg 2: ${match.teams[1].score}-${match.teams[2].score})!**`
+            : `🥅 **120' AET Tie (${match.teams[1].score}-${match.teams[2].score})!**`;
+        await channel.send(await buildLivescorePayloadAsync(match, soTitle, await getScoreboardCoverUrl(ctx.store, match)));
+        await channel.send(buildShootoutBeginNoticePayload(soTitle, gifUrl));
     }
     if (res.triggeredFulltime) {
         const gifUrl = await resolveGif(ctx, match.guildId, 'fulltime');

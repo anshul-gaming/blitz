@@ -83,6 +83,10 @@ export function formatMatchClock(match) {
         case 'READY':
             return '⏱️ Pre Match';
         case 'HALFTIME':
+            if (match.halfTimeKind === 'ET_BREAK')
+                return "⏸️ Extra Time Break (90' FT)";
+            if (match.halfTimeKind === 'ET_HALFTIME')
+                return "⏸️ ET Half-Time (105' ET)";
             return `⏸️ Half-Time (45+${firstHalf}')`;
         case 'PENALTY_SHOOTOUT':
             return `🥅 Pens (R${match.shootout?.round ?? 1}: ${match.shootout?.scores[1] ?? 0}-${match.shootout?.scores[2] ?? 0})`;

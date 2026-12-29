@@ -57,8 +57,8 @@ export function attachSecondLegTie(match, params) {
 export function resolveTwoLegFulltimeOrShootout(match, events, now, actionGifEvent, startPenaltyShootoutFn) {
     const agg = getAggregateScores(match);
     if (agg[1] === agg[2]) {
-        const headline = `🥅 **90' Aggregate Tie (${agg[1]}-${agg[2]} Agg | Leg 2: ${match.teams[1].score}-${match.teams[2].score})!** Entering **Penalty Shootout**!`;
-        return startPenaltyShootoutFn(match, events, headline);
+        const headline = `🥅 **90' Aggregate Tie (${agg[1]}-${agg[2]} Agg | Leg 2: ${match.teams[1].score}-${match.teams[2].score})!** Best-of-5 **Penalty Shootout** will begin!`;
+        return startPenaltyShootoutFn(match, events, headline, actionGifEvent);
     }
     match.status = 'FINISHED';
     match.subPhase = null;
