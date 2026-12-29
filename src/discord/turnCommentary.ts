@@ -80,7 +80,17 @@ export function findActorSlot(match: MatchState, actorUserId?: string): PlayerSl
 }
 
 export function stripPeriodBannerLines(events: readonly string[]): string[] {
-  return events.filter((e) => !e.includes('Half-Time (') && !e.includes('Full Time ('));
+  return events.filter(
+    (e) =>
+      !e.includes('Half-Time (') &&
+      !e.includes('Extra Time Break (') &&
+      !e.includes('ET Half-Time (') &&
+      !e.includes('Full Time (') &&
+      !e.includes("120' AET Tie") &&
+      !e.includes("90' Aggregate Tie") &&
+      !e.includes('Penalty Shootout** will begin') &&
+      !e.includes('Entering **Extra Time'),
+  );
 }
 
 export function buildTurnCommentaryBox(

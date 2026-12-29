@@ -24,7 +24,12 @@ function getDefaultLegacyCover(): Image | null {
 
 function resolvePhaseBanner(match: MatchState, explicit?: LegacyBannerPhase): string {
   if (explicit === 'FULLTIME' || match.status === 'FINISHED') return 'FULL TIME';
-  if (explicit === 'HALFTIME' || match.status === 'HALFTIME') return 'HALF TIME';
+  if (explicit === 'HALFTIME' || match.status === 'HALFTIME') {
+    if (match.halfTimeKind === 'ET_BREAK') return 'EXTRA TIME';
+    if (match.halfTimeKind === 'ET_HALFTIME') return 'ET HALF TIME';
+    return 'HALF TIME';
+  }
+  if (match.status === 'PENALTY_SHOOTOUT') return 'PENALTIES';
   if (explicit === 'PREMATCH' || match.status === 'LOBBY' || match.status === 'READY') return 'KICKOFF';
   return 'LIVE SCORE';
 }

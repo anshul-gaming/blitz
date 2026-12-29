@@ -211,20 +211,20 @@ export function buildRatingsBreakdownPayloads(match: MatchState, targetUserId?: 
       .setThumbnail(`attachment://${fileName}`)
       .setDescription(
         [
-          '# Match Performance',
-          `Goals Scored : ${s.goals} ${mark(s.goals)}`,
-          `Assists Delivered : ${s.assists} ${mark(s.assists)}`,
-          `Shots Taken : ${s.shotsTaken} ${mark(s.shotsTaken)}`,
-          `Successful Dribbles : ${s.successfulDribbles} ${mark(s.successfulDribbles)}`,
-          `Passes : ${s.passesCompleted} ${mark(s.passesCompleted)}`,
-          `Possession Won : ${s.possessionWon} ${mark(s.possessionWon)}`,
-          `Possession Lost : ${s.possessionLost} ${mark(s.possessionLost)}`,
-          `Fouls Committed : ${s.foulsCommitted} ${mark(s.foulsCommitted)}`,
-          `Fouls Earned : ${s.foulsEarned} ${mark(s.foulsEarned)}`,
-          `Saves Made : ${s.saves} ${mark(s.saves)}`,
-          '',
-          '# Ratings & Fantasy Points',
-          `Rating : **${e.rating.toFixed(1)}**`,
+          '# Match Performance', '',
+          `Goals Scored : ${s.goals} ${mark(s.goals)}`, '',
+          `Assists Delivered : ${s.assists} ${mark(s.assists)}`, '',
+          `Shots Taken : ${s.shotsTaken} ${mark(s.shotsTaken)}`, '',
+          `Successful Dribbles : ${s.successfulDribbles} ${mark(s.successfulDribbles)}`, '',
+          `Passes : ${s.passesCompleted} ${mark(s.passesCompleted)}`, '',
+          `Possession Won : ${s.possessionWon} ${mark(s.possessionWon)}`, '',
+          `Possession Lost : ${s.possessionLost} ${mark(s.possessionLost)}`, '',
+          `Fouls Committed : ${s.foulsCommitted} ${mark(s.foulsCommitted)}`, '',
+          `Fouls Earned : ${s.foulsEarned} ${mark(s.foulsEarned)}`, '',
+          `Saves Made : ${s.saves} ${mark(s.saves)}`, '',
+          '────────────────────', '',
+          '# Ratings & Fantasy Points', '',
+          `Rating : **${e.rating.toFixed(1)}**`, '',
           `Fantasy Points : **${fantasy}** 🔺`,
         ].join('\n'),
       );
@@ -243,27 +243,25 @@ export function buildHalftimePayload(match: MatchState, resumeUnixSec: number) {
   const r1 = Boolean(match.halfTimeReady?.[1] ?? cap1.userId.startsWith('bot_'));
   const r2 = Boolean(match.halfTimeReady?.[2] ?? cap2.userId.startsWith('bot_'));
   const agreedCount = (r1 ? 1 : 0) + (r2 ? 1 : 0);
+  const kind = match.halfTimeKind ?? 'HT';
+  const startVerb = kind === 'ET_BREAK' ? 'Extra Time begins' : kind === 'ET_HALFTIME' ? 'ET 2nd Half begins' : 'Auto-resumes';
+  const agreeLabel = kind === 'ET_BREAK' ? `Agree to Start ET (${agreedCount}/2)` : kind === 'ET_HALFTIME' ? `Agree to Resume ET (${agreedCount}/2)` : `Agree to Resume (${agreedCount}/2)`;
+  const forceLabel = kind === 'ET_BREAK' ? 'Force Start ET (Host)' : 'Force Resume (Host)';
   const embed = new EmbedBuilder()
     .setColor(0xf59e0b)
     .setTitle(formatMatchClock(match))
     .setDescription(
       [
-        `Auto-resumes <t:${resumeUnixSec}:R> • Intra-team \`/swap\` & \`/sub\` enabled.`,
+        `${startVerb} <t:${resumeUnixSec}:R> • Intra-team \`/swap\` & \`/sub\` enabled.`,
         '',
-        `**Captains Agree to Resume (${agreedCount}/2):**`,
+        `**Captains Agree to Continue (${agreedCount}/2):**`,
         `• **${match.teams[1].name}** (${formatPlayerMention(match, cap1.userId)}): ${r1 ? '✅ Ready' : '⏳ Waiting'}`,
         `• **${match.teams[2].name}** (${formatPlayerMention(match, cap2.userId)}): ${r2 ? '✅ Ready' : '⏳ Waiting'}`,
       ].join('\n'),
     );
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setCustomId(`blitz:${match.id}:ht_agree`)
-      .setLabel(`Agree to Resume (${agreedCount}/2)`)
-      .setStyle(ButtonStyle.Success),
-    new ButtonBuilder()
-      .setCustomId(`blitz:${match.id}:halftime_resume`)
-      .setLabel('Force Resume (Host)')
-      .setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`blitz:${match.id}:ht_agree`).setLabel(agreeLabel).setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId(`blitz:${match.id}:halftime_resume`).setLabel(forceLabel).setStyle(ButtonStyle.Secondary),
   );
   return { embeds: [embed], components: [row] };
 }

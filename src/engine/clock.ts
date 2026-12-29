@@ -95,7 +95,7 @@ export function formatShortClockMinute(
 }
 
 export function formatMatchClock(
-  match: Pick<MatchState, 'status' | 'turn' | 'teams' | 'extraTime' | 'shootout' | 'teamSize' | 'addedTime'>,
+  match: Pick<MatchState, 'status' | 'turn' | 'teams' | 'extraTime' | 'shootout' | 'teamSize' | 'addedTime' | 'halfTimeKind'>,
 ): string {
   const ft = match.teamSize === '5v5' ? FIVE_V_FIVE_TOTAL_TURNS : TOTAL_TURNS;
   const { firstHalf, secondHalf } = getMatchAddedTime(match);
@@ -105,6 +105,8 @@ export function formatMatchClock(
     case 'READY':
       return '⏱️ Pre Match';
     case 'HALFTIME':
+      if (match.halfTimeKind === 'ET_BREAK') return "⏸️ Extra Time Break (90' FT)";
+      if (match.halfTimeKind === 'ET_HALFTIME') return "⏸️ ET Half-Time (105' ET)";
       return `⏸️ Half-Time (45+${firstHalf}')`;
     case 'PENALTY_SHOOTOUT':
       return `🥅 Pens (R${match.shootout?.round ?? 1}: ${match.shootout?.scores[1] ?? 0}-${match.shootout?.scores[2] ?? 0})`;

@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { buildTurnOutcomePayload } from '../src/discord/duelEmbeds.js';
 import { buildLobbyEmbed, buildLobbyPayload } from '../src/discord/lobbyEmbeds.js';
 import { buildMatchCreatedPayload } from '../src/discord/matchPreGameEmbeds.js';
-import { buildShootoutPromptPayload } from '../src/discord/shootoutEmbeds.js';
+import { buildShootoutBeginNoticePayload, buildShootoutPromptPayload } from '../src/discord/shootoutEmbeds.js';
 import { formatMatchClock, turnToMinute } from '../src/engine/clock.js';
 import { DEFAULT_GIF_URLS } from '../src/engine/defaultGifs.js';
 import { getMatchWinnerTeam } from '../src/engine/matchStats.js';
 import {
+  agreeHalftimeResume,
   chooseTossOption,
   forceResolveShootoutTimeout,
   getEligibleShootoutRoles,
   performToss,
   pickShootoutTaker,
+  resumeSecondHalf,
   startMatch,
   submitDuelChoice,
   submitKickoff,
@@ -58,7 +61,7 @@ describe('Knockout 3v3, Extra Time, Penalty Shootout & /start Mode Images', () =
     chooseTossOption(m, 'u1', 'CENTRE');
     startMatch(m, 'u1');
 
-    // Fast-forward to Turn 28 tied 1-1
+    // Fast-forward to Turn 28 (93') tied 1-1 -> preserves 93' turn & GIF, enters ET_BREAK so captains/host swap/agree!
     m.teams[1].score = 1;
     m.teams[2].score = 1;
     m.turn = 28;
@@ -69,27 +72,52 @@ describe('Knockout 3v3, Extra Time, Penalty Shootout & /start Mode Images', () =
     const etRes = submitDuelChoice(m, 'u5', 'FACING', 'DRIBBLE');
 
     expect(etRes.triggeredExtraTime).toBe(true);
-    expect(m.extraTime).toBe(true);
+    expect(etRes.triggeredHalftime).toBe(true);
+    expect(etRes.gifEvent).toBe('pass_to_atk');
+    expect(m.status).toBe('HALFTIME');
+    expect(m.halfTimeKind).toBe('ET_BREAK');
+    expect(m.turn).toBe(28);
+    expect(m.maxTurns).toBe(36);
+    const etOutcomeJson = buildTurnOutcomePayload(m, etRes, null).embeds[0]!.toJSON();
+    expect(etOutcomeJson.title).toBe('Pass to Attack!');
+    expect(etOutcomeJson.description).not.toContain('Extra Time Break');
+    const etContent = buildTurnOutcomePayload(m, etRes, null).content;
+    expect(etContent).toMatch(/9\d'\/90\+\d'/);
+    expect(etContent).not.toContain("91' ET");
+
+    expect(agreeHalftimeResume(m, 'u1').phaseChanged).toBe(false);
+    const etStart = agreeHalftimeResume(m, 'u4');
+    expect(etStart.phaseChanged).toBe(true);
     expect(m.turn).toBe(29);
     expect(turnToMinute(29)).toBe(91);
-    expect(m.maxTurns).toBe(36);
     expect(m.subPhase).toBe('KICKOFF');
 
-    // ET Half-Time switch at Turn 32 -> 33 (106')
+    // ET Half-Time break at Turn 32 (105' ET) -> preserves 105' ET turn -> Captains agree to start ET 2nd Half (106' ET)
     submitKickoff(m, 'u1', 'PASS_TO_MID');
     m.turn = 32;
     submitDuelChoice(m, 'u2', 'POSSESSION', 'PASS_TO_ATK');
-    submitDuelChoice(m, 'u5', 'FACING', 'DRIBBLE');
+    const ethRes = submitDuelChoice(m, 'u5', 'FACING', 'DRIBBLE');
+    expect(ethRes.triggeredHalftime).toBe(true);
+    expect(ethRes.gifEvent).toBe('pass_to_atk');
+    expect(m.status).toBe('HALFTIME');
+    expect(m.halfTimeKind).toBe('ET_HALFTIME');
+    expect(m.turn).toBe(32);
+    resumeSecondHalf(m);
     expect(m.turn).toBe(33);
     expect(turnToMinute(33)).toBe(106);
     expect(m.subPhase).toBe('KICKOFF');
 
-    // End ET Turn 36 still tied -> 3v3 Penalty Shootout
+    // End ET Turn 36 (120' ET) still tied -> keeps 120' interception animation (NOT penalty goal!) -> announces Penalties Will Begin
     submitKickoff(m, 'u4', 'PASS_TO_MID');
     m.turn = 36;
-    submitDuelChoice(m, 'u5', 'POSSESSION', 'PASS_TO_ATK');
+    submitDuelChoice(m, 'u5', 'POSSESSION', 'DRIBBLE');
     const soRes = submitDuelChoice(m, 'u2', 'FACING', 'DRIBBLE');
     expect(soRes.triggeredShootout).toBe(true);
+    expect(soRes.gifEvent).toBe('interception');
+    const soOutcomeJson = buildTurnOutcomePayload(m, soRes, null).embeds[0]!.toJSON();
+    expect(soOutcomeJson.title).toBe('Intercepted!');
+    expect(buildTurnOutcomePayload(m, soRes, null).content).toContain("120' ET");
+    expect(buildShootoutBeginNoticePayload('Tie', null).embeds[0]!.toJSON().title).toContain('Penalties Will Begin!');
     expect(m.status).toBe('PENALTY_SHOOTOUT');
     expect(formatMatchClock(m)).toContain('Pens');
 
@@ -115,14 +143,20 @@ describe('Knockout 3v3, Extra Time, Penalty Shootout & /start Mode Images', () =
       return submitShootoutSave(m, defId, dive);
     };
 
-    // Round 1: u1 scores (Left vs Right), u4 misses/saved (Centre vs Centre)
+    // Round 1/5: u1 scores, u4 misses/saved
+    expect(buildShootoutPromptPayload(m, 99999)?.embeds[0]?.toJSON().title).toContain('Round 1/5');
     expect(takeTurn(1, 'ATK', 'LEFT', 'RIGHT').gifEvent).toBe('shootout_left_goal');
     expect(getEligibleShootoutRoles(m, 1)).toEqual(['MID', 'DEF']);
     expect(takeTurn(2, 'ATK', 'CENTRE', 'CENTRE').gifEvent).toBe('shootout_centre_miss');
 
-    // Round 2: u2 scores, u5 misses -> mathematically 2-0 with 1 left -> Team 1 clinches immediately!
-    takeTurn(1, 'MID', 'RIGHT', 'LEFT');
-    const winRes = takeTurn(2, 'MID', 'LEFT', 'LEFT');
+    // Round 2/5: 2-0 with 3 left -> does NOT clinch early in 5/5!
+    expect(takeTurn(1, 'MID', 'RIGHT', 'LEFT').triggeredFulltime).toBeUndefined();
+    expect(takeTurn(2, 'MID', 'LEFT', 'LEFT').triggeredFulltime).toBeUndefined();
+    expect(getEligibleShootoutRoles(m, 1)).toEqual(['DEF']);
+
+    // Round 3/5: u3 scores, u6 saved -> 3-0 with 2 remaining -> mathematically clinches!
+    takeTurn(1, 'DEF', 'CENTRE', 'LEFT');
+    const winRes = takeTurn(2, 'DEF', 'RIGHT', 'RIGHT');
     expect(winRes.triggeredFulltime).toBe(true);
     expect(m.status).toBe('FINISHED');
     expect(m.shootout?.winnerTeam).toBe(1);
@@ -136,11 +170,11 @@ describe('Knockout 3v3, Extra Time, Penalty Shootout & /start Mode Images', () =
     expect(u1Stats?.draws).toBe(0);
     expect(u1Stats?.penaltyGoals).toBe(1);
     const u3Stats = await store.getPlayerStats('g1', 'u3');
-    expect(u3Stats?.penaltySaves).toBe(2);
+    expect(u3Stats?.penaltySaves).toBe(3);
     await store.close();
   });
 
-  it('supports Sudden Death and 30s timeout auto-resolution', () => {
+  it('enforces 5/5 -> Sudden Death rotation cycle (5 kicks = 2+2+1, 6th = remaining 1, 7th refreshes all 3) and 30s timeout', () => {
     const m = createFullMatch('u1');
     m.mode = 'Knockout';
     performToss(m, 'u1', () => 0.1);
@@ -150,18 +184,33 @@ describe('Knockout 3v3, Extra Time, Penalty Shootout & /start Mode Images', () =
     m.shootout = {
       round: 4, kicksInRound: 0, firstTeam: 1, kickingTeam: 1, stage: 'CAPTAIN_PICK',
       shooterRole: null, shooterUserId: null, chosenDirection: null,
-      usedRolesThisCycle: { 1: [], 2: [] }, scores: { 1: 2, 2: 2 }, kicksTaken: { 1: 3, 2: 3 },
+      usedRolesThisCycle: { 1: [], 2: [] }, scores: { 1: 3, 2: 3 }, kicksTaken: { 1: 3, 2: 3 },
       history: [], winnerTeam: null,
     };
 
-    // Timeout Captain Pick -> auto-picks ATK; Timeout Striker -> CENTRE; DEF dives LEFT -> GOAL (3-2)
-    expect(forceResolveShootoutTimeout(m).ok).toBe(true);
-    expect(m.shootout.stage).toBe('STRIKER_PICK');
-    expect(forceResolveShootoutTimeout(m).ok).toBe(true);
-    expect(m.shootout.stage).toBe('DEF_PICK');
-    expect(submitShootoutSave(m, 'u6', 'LEFT').triggeredFulltime).toBeUndefined();
+    const kick = (t: 1 | 2, r: 'ATK' | 'MID' | 'DEF', dir: 'LEFT' | 'CENTRE' | 'RIGHT', dive: 'LEFT' | 'CENTRE' | 'RIGHT') => {
+      pickShootoutTaker(m, t === 1 ? 'u1' : 'u4', r);
+      submitShootoutShot(m, m.shootout!.shooterUserId!, dir);
+      return submitShootoutSave(m, t === 1 ? 'u6' : 'u3', dive);
+    };
+    // Rounds 4 & 5: ATK and MID kick again -> after 5 kicks: ATK=2, MID=2, DEF=1!
+    kick(1, 'ATK', 'LEFT', 'RIGHT'); kick(2, 'ATK', 'LEFT', 'RIGHT');
+    kick(1, 'MID', 'RIGHT', 'LEFT'); kick(2, 'MID', 'RIGHT', 'LEFT');
+    expect(m.shootout.round).toBe(6); // Sudden Death!
+    expect(getEligibleShootoutRoles(m, 1)).toEqual(['DEF']); // Only the 1 remaining player!
+    expect(getEligibleShootoutRoles(m, 2)).toEqual(['DEF']);
 
-    // T2 DEF timeout dives CENTRE -> T2 kicks CENTRE -> SAVED by u3 -> T1 wins 3-2 in Sudden Death!
+    // Kick #6 (Sudden Death): tied again -> Cycle completes 3/3 -> Round 7 refreshes to all 3!
+    kick(1, 'DEF', 'LEFT', 'RIGHT');
+    kick(2, 'DEF', 'LEFT', 'RIGHT');
+    expect(m.shootout.round).toBe(7);
+    expect(getEligibleShootoutRoles(m, 1)).toEqual(['ATK', 'MID', 'DEF']);
+    expect(getEligibleShootoutRoles(m, 2)).toEqual(['ATK', 'MID', 'DEF']);
+
+    // Timeout Captain Pick -> ATK; Striker -> CENTRE; DEF dives LEFT -> GOAL (7-6); T2 timeout saved by u3 -> T1 wins!
+    expect(forceResolveShootoutTimeout(m).ok).toBe(true);
+    expect(forceResolveShootoutTimeout(m).ok).toBe(true);
+    expect(submitShootoutSave(m, 'u6', 'LEFT').triggeredFulltime).toBeUndefined();
     forceResolveShootoutTimeout(m);
     forceResolveShootoutTimeout(m);
     const finalRes = forceResolveShootoutTimeout(m);
