@@ -162,12 +162,12 @@ export const commandBuilders = [
         ),
     )
     .addSubcommand((s) =>
-      s.setName('presets').setDescription('Browse server avatar & banner presets').addStringOption((o) => o.setName('kind').setDescription('Filter').setRequired(false).addChoices(...PRESET_KIND_CHOICES)),
+      s.setName('presets').setDescription('Browse global avatar & banner presets').addStringOption((o) => o.setName('kind').setDescription('Filter').setRequired(false).addChoices(...PRESET_KIND_CHOICES)),
     ),
 
   new SlashCommandBuilder()
     .setName('profileadmin')
-    .setDescription('Manage server Avatar & Banner presets (Owner & Bot Admins)')
+    .setDescription('Manage global Avatar & Banner presets (Owner & Bot Admins)')
     .addSubcommand((s) =>
       s
         .setName('add')
@@ -207,7 +207,7 @@ export const commandBuilders = [
 
   new SlashCommandBuilder()
     .setName('leaderboard')
-    .setDescription('View server leaderboard')
+    .setDescription('View global leaderboard')
     .addStringOption((o) =>
       o
         .setName('metric')

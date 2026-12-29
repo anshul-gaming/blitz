@@ -4,6 +4,7 @@ import {
   ALL_BOT_PERMISSIONS,
   normalizeBotPermissions,
   normalizeTournamentName,
+  toGlobalScope,
   type BotPermission,
   type BotPermissionRecord,
 } from './types.js';
@@ -18,6 +19,7 @@ export class PostgresAdminStore {
   constructor(private readonly pool: Pool) {}
 
   private async setAssetKey(guildId: string, rawKey: string, url: string, updatedBy: string): Promise<void> {
+    const scope = toGlobalScope(guildId);
     await this.pool.query(
       `INSERT INTO bot_gifs (guild_id, event_key, url, updated_by, updated_at)
        VALUES ($1, $2, $3, $4, $5)
@@ -25,33 +27,35 @@ export class PostgresAdminStore {
          url = EXCLUDED.url,
          updated_by = EXCLUDED.updated_by,
          updated_at = EXCLUDED.updated_at`,
-      [guildId, rawKey, url, updatedBy, Date.now()],
+      [scope, rawKey, url, updatedBy, Date.now()],
     );
-    const cached = this.gifCache.get(guildId);
+    const cached = this.gifCache.get(scope);
     if (cached) cached[rawKey] = url;
   }
 
   private async deleteAssetKey(guildId: string, rawKey: string): Promise<boolean> {
+    const scope = toGlobalScope(guildId);
     const res = await this.pool.query(
       'DELETE FROM bot_gifs WHERE guild_id = $1 AND event_key = $2 RETURNING event_key',
-      [guildId, rawKey],
+      [scope, rawKey],
     );
-    const cached = this.gifCache.get(guildId);
+    const cached = this.gifCache.get(scope);
     if (cached) delete cached[rawKey];
     return res.rows.length > 0;
   }
 
   private async ensureAssetMap(guildId: string): Promise<Record<string, string>> {
-    const cached = this.gifCache.get(guildId);
+    const scope = toGlobalScope(guildId);
+    const cached = this.gifCache.get(scope);
     if (cached) return cached;
 
     const res = await this.pool.query<{ event_key: string; url: string }>(
       'SELECT event_key, url FROM bot_gifs WHERE guild_id = $1',
-      [guildId],
+      [scope],
     );
     const map: Record<string, string> = {};
     for (const r of res.rows) map[r.event_key] = r.url;
-    this.gifCache.set(guildId, map);
+    this.gifCache.set(scope, map);
     return map;
   }
 
@@ -110,10 +114,11 @@ export class PostgresAdminStore {
     permissions: BotPermission[],
     updatedBy: string,
   ): Promise<void> {
+    const scope = toGlobalScope(guildId);
     const clean = normalizeBotPermissions(permissions);
-    const map = await this.getPermMap(guildId);
+    const map = await this.getPermMap(scope);
     if (clean.length === 0) {
-      await this.pool.query('DELETE FROM bot_permissions WHERE guild_id = $1 AND user_id = $2', [guildId, userId]);
+      await this.pool.query('DELETE FROM bot_permissions WHERE guild_id = $1 AND user_id = $2', [scope, userId]);
       map.delete(userId);
       return;
     }
@@ -125,9 +130,9 @@ export class PostgresAdminStore {
          permissions_json = EXCLUDED.permissions_json,
          updated_by = EXCLUDED.updated_by,
          updated_at = EXCLUDED.updated_at`,
-      [guildId, userId, JSON.stringify(clean), updatedBy, now],
+      [scope, userId, JSON.stringify(clean), updatedBy, now],
     );
-    map.set(userId, { guildId, userId, permissions: clean, updatedBy, updatedAt: now });
+    map.set(userId, { guildId: scope, userId, permissions: clean, updatedBy, updatedAt: now });
   }
 
   async listUserPermissions(guildId: string): Promise<BotPermissionRecord[]> {
@@ -136,11 +141,12 @@ export class PostgresAdminStore {
   }
 
   async clearAllUserPermissions(guildId: string): Promise<number> {
+    const scope = toGlobalScope(guildId);
     const res = await this.pool.query(
       'DELETE FROM bot_permissions WHERE guild_id = $1 RETURNING user_id',
-      [guildId],
+      [scope],
     );
-    this.permCache.set(guildId, new Map());
+    this.permCache.set(scope, new Map());
     return res.rows.length;
   }
 
@@ -168,7 +174,8 @@ export class PostgresAdminStore {
   }
 
   private async getPermMap(guildId: string): Promise<Map<string, BotPermissionRecord>> {
-    const cached = this.permCache.get(guildId);
+    const scope = toGlobalScope(guildId);
+    const cached = this.permCache.get(scope);
     if (cached) return cached;
 
     const res = await this.pool.query<{
@@ -176,14 +183,14 @@ export class PostgresAdminStore {
       permissions_json: string;
       updated_by: string;
       updated_at: string | number;
-    }>('SELECT user_id, permissions_json, updated_by, updated_at FROM bot_permissions WHERE guild_id = $1', [guildId]);
+    }>('SELECT user_id, permissions_json, updated_by, updated_at FROM bot_permissions WHERE guild_id = $1', [scope]);
 
     const map = new Map<string, BotPermissionRecord>();
     for (const r of res.rows) {
       const permissions = normalizeBotPermissions(r.permissions_json);
       if (permissions.length > 0) {
         map.set(r.user_id, {
-          guildId,
+          guildId: scope,
           userId: r.user_id,
           permissions,
           updatedBy: r.updated_by,
@@ -191,19 +198,20 @@ export class PostgresAdminStore {
         });
       }
     }
-    this.permCache.set(guildId, map);
+    this.permCache.set(scope, map);
     return map;
   }
 
   private async ensureTournamentMap(guildId: string): Promise<Map<string, string>> {
-    const cached = this.tournCache.get(guildId);
+    const scope = toGlobalScope(guildId);
+    const cached = this.tournCache.get(scope);
     if (cached) return cached;
     const res = await this.pool.query<{ name_key: string; name: string }>(
       'SELECT name_key, name FROM server_tournaments WHERE guild_id = $1 ORDER BY name ASC',
-      [guildId],
+      [scope],
     );
     const map = new Map(res.rows.map((r) => [r.name_key, r.name]));
-    this.tournCache.set(guildId, map);
+    this.tournCache.set(scope, map);
     return map;
   }
 
@@ -213,31 +221,33 @@ export class PostgresAdminStore {
   }
 
   async addTournament(guildId: string, rawName: string, addedBy: string): Promise<{ ok: boolean; name: string; error?: string }> {
+    const scope = toGlobalScope(guildId);
     const { key, name } = normalizeTournamentName(rawName);
     if (name.length < 2 || name.length > 60) {
       return { ok: false, name, error: 'Tournament name must be 2–60 characters.' };
     }
-    const map = await this.ensureTournamentMap(guildId);
+    const map = await this.ensureTournamentMap(scope);
     if (!map.has(key) && map.size >= 25) {
-      return { ok: false, name, error: 'Maximum 25 tournaments per server reached. Remove an old one first.' };
+      return { ok: false, name, error: 'Maximum 25 global tournaments reached. Remove an old one first.' };
     }
     await this.pool.query(
       `INSERT INTO server_tournaments (guild_id, name_key, name, created_by, created_at)
        VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT (guild_id, name_key) DO UPDATE SET name = EXCLUDED.name, created_by = EXCLUDED.created_by, created_at = EXCLUDED.created_at`,
-      [guildId, key, name, addedBy, Date.now()],
+      [scope, key, name, addedBy, Date.now()],
     );
     map.set(key, name);
     return { ok: true, name };
   }
 
   async removeTournament(guildId: string, rawName: string): Promise<boolean> {
+    const scope = toGlobalScope(guildId);
     const { key } = normalizeTournamentName(rawName);
     const res = await this.pool.query(
       'DELETE FROM server_tournaments WHERE guild_id = $1 AND name_key = $2 RETURNING name_key',
-      [guildId, key],
+      [scope, key],
     );
-    this.tournCache.get(guildId)?.delete(key);
+    this.tournCache.get(scope)?.delete(key);
     return res.rows.length > 0;
   }
 }

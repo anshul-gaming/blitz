@@ -22,7 +22,7 @@ import { formatPlayerMention } from './turnCommentary.js';
 
 export const tournamentCommandBuilder = new SlashCommandBuilder()
   .setName('tournament')
-  .setDescription('Feed and manage server tournament names (Owner add/remove, all list)')
+  .setDescription('Feed and manage global tournament names (Owner add/remove, all list)')
   .addSubcommand((s) =>
     s
       .setName('add')
@@ -39,7 +39,7 @@ export const tournamentCommandBuilder = new SlashCommandBuilder()
         o.setName('name').setDescription('Tournament name').setRequired(true).setAutocomplete(true),
       ),
   )
-  .addSubcommand((s) => s.setName('list').setDescription('View all tournaments configured in this server'));
+  .addSubcommand((s) => s.setName('list').setDescription('View all tournaments configured globally'));
 
 /** Autocomplete saved tournament names for `/tournament remove`. */
 export async function handleTournamentAutocomplete(
@@ -118,7 +118,7 @@ export async function handleTournamentCommand(
     const names = await store.listTournaments(guildId);
     const embed = new EmbedBuilder()
       .setColor(0x0ea5e9)
-      .setTitle(`🏆 Server Tournaments (${names.length}/25)`)
+      .setTitle(`🏆 Global Tournaments (${names.length}/25)`)
       .setDescription(
         names.length > 0
           ? names.map((n, i) => `**${i + 1}.** ${n}`).join('\n')

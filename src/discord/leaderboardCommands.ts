@@ -113,7 +113,7 @@ export async function buildLeaderboardPayload(params: {
 
   const embed = new EmbedBuilder()
     .setColor(params.metric.startsWith('tournament_') ? 0xfacc15 : 0x0ea5e9)
-    .setTitle(`${meta.emoji} ${meta.label} Leaderboard`)
+    .setTitle(`🌐 ${meta.emoji} ${meta.label} Leaderboard`)
     .setDescription(`${summaryLines}\n\n*Select any category below to switch leaderboards!*`)
     .setImage(`attachment://${fileName}`)
     .setFooter({ text: `Blitz Football • ${meta.subtitle}`, iconURL: params.botIconUrl });
@@ -132,7 +132,7 @@ export async function handleLeaderboardCommand(
   const payload = await buildLeaderboardPayload({
     metric,
     rows,
-    guildName: interaction.guild?.name,
+    guildName: 'Global Rankings',
     botIconUrl: interaction.client?.user?.displayAvatarURL?.({ size: 256 }),
     avatars,
   });
@@ -151,7 +151,7 @@ export async function handleLeaderboardSelect(
   const payload = await buildLeaderboardPayload({
     metric: chosen,
     rows,
-    guildName: interaction.guild?.name,
+    guildName: 'Global Rankings',
     botIconUrl: interaction.client?.user?.displayAvatarURL?.({ size: 256 }),
     avatars,
   });

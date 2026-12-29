@@ -13,6 +13,7 @@ import {
   clearCustomShopItemsSqlite, deleteCustomShopItemSqlite, listCustomShopItemsSqlite, upsertCustomShopItemSqlite,
 } from './customShopStore.js';
 import { tryTriggerLfmPingSqlite } from './lfmStore.js';
+import { GLOBAL_SCOPE_ID, toGlobalScope } from './types.js';
 import type {
   DailyQuestDef,
   GuildFeatureSettings,
@@ -51,7 +52,7 @@ export class SqliteEconomyStore extends SqliteCommunityStore implements IEconomy
   async getCelebrationUrls(guildId: string, userId: string): Promise<CelebrationUrls> {
     const r = this.sqliteDb
       .prepare('SELECT goal_celeb_url, hattrick_celeb_url, save_celeb_url FROM user_economy WHERE guild_id = ? AND user_id = ?')
-      .get(guildId, userId) as Record<string, unknown> | undefined;
+      .get(toGlobalScope(guildId), userId) as Record<string, unknown> | undefined;
     return {
       goalCelebUrl: (r?.goal_celeb_url as string | null) ?? null,
       hattrickCelebUrl: (r?.hattrick_celeb_url as string | null) ?? null,
@@ -67,16 +68,17 @@ export class SqliteEconomyStore extends SqliteCommunityStore implements IEconomy
     priceBsc: number,
     now = Date.now(),
   ): Promise<PurchaseResult> {
-    await this.getEconomy(guildId, userId, now);
+    const scope = toGlobalScope(guildId);
+    await this.getEconomy(scope, userId, now);
     const normKey = key.toLowerCase();
     this.sqliteDb.exec('BEGIN');
     try {
-      const inv = this.sqliteDb.prepare('SELECT 1 FROM user_inventory WHERE guild_id = ? AND user_id = ? AND item_kind = ? AND item_key = ?').get(guildId, userId, kind, normKey);
+      const inv = this.sqliteDb.prepare('SELECT 1 FROM user_inventory WHERE guild_id = ? AND user_id = ? AND item_kind = ? AND item_key = ?').get(scope, userId, kind, normKey);
       if (inv) { this.sqliteDb.exec('COMMIT'); return { ok: false, alreadyOwned: true }; }
-      const row = this.sqliteDb.prepare('SELECT cash FROM user_economy WHERE guild_id = ? AND user_id = ?').get(guildId, userId) as { cash: number };
+      const row = this.sqliteDb.prepare('SELECT cash FROM user_economy WHERE guild_id = ? AND user_id = ?').get(scope, userId) as { cash: number };
       if (Number(row.cash ?? 0) < priceBsc) { this.sqliteDb.exec('COMMIT'); return { ok: false, cash: Number(row.cash ?? 0) }; }
-      this.sqliteDb.prepare('UPDATE user_economy SET cash = cash - ? WHERE guild_id = ? AND user_id = ?').run(priceBsc, guildId, userId);
-      this.sqliteDb.prepare('INSERT OR IGNORE INTO user_inventory (guild_id, user_id, item_kind, item_key, acquired_at) VALUES (?, ?, ?, ?, ?)').run(guildId, userId, kind, normKey, now);
+      this.sqliteDb.prepare('UPDATE user_economy SET cash = cash - ? WHERE guild_id = ? AND user_id = ?').run(priceBsc, scope, userId);
+      this.sqliteDb.prepare('INSERT OR IGNORE INTO user_inventory (guild_id, user_id, item_kind, item_key, acquired_at) VALUES (?, ?, ?, ?, ?)').run(scope, userId, kind, normKey, now);
       this.sqliteDb.exec('COMMIT');
       return { ok: true, cash: Number(row.cash) - priceBsc };
     } catch (err) {
@@ -86,14 +88,15 @@ export class SqliteEconomyStore extends SqliteCommunityStore implements IEconomy
   }
 
   async getEconomy(guildId: string, userId: string, now = Date.now()): Promise<UserEconomy> {
-    let row = this.sqliteDb.prepare('SELECT * FROM user_economy WHERE guild_id = ? AND user_id = ?').get(guildId, userId) as Record<string, unknown> | undefined;
+    const scope = toGlobalScope(guildId);
+    let row = this.sqliteDb.prepare('SELECT * FROM user_economy WHERE guild_id = ? AND user_id = ?').get(scope, userId) as Record<string, unknown> | undefined;
     if (!row) {
       this.sqliteDb.prepare(
         'INSERT INTO user_economy (guild_id, user_id, cash, tokens, stamina, stamina_updated_at) VALUES (?, ?, 5000, 0, 5, ?)',
-      ).run(guildId, userId, now);
-      row = this.sqliteDb.prepare('SELECT * FROM user_economy WHERE guild_id = ? AND user_id = ?').get(guildId, userId) as Record<string, unknown>;
+      ).run(scope, userId, now);
+      row = this.sqliteDb.prepare('SELECT * FROM user_economy WHERE guild_id = ? AND user_id = ?').get(scope, userId) as Record<string, unknown>;
     }
-    return this.mapEconRow(row, guildId, userId);
+    return this.mapEconRow(row, scope, userId);
   }
 
   async transferCash(g: string, fromId: string, toId: string, amount: number, now = Date.now()) {
@@ -101,44 +104,47 @@ export class SqliteEconomyStore extends SqliteCommunityStore implements IEconomy
   }
 
   async addCash(guildId: string, userId: string, deltaCash: number, deltaTokens = 0): Promise<UserEconomy> {
-    await this.getEconomy(guildId, userId);
+    const scope = toGlobalScope(guildId);
+    await this.getEconomy(scope, userId);
     this.sqliteDb.prepare(
       'UPDATE user_economy SET cash = MAX(0, cash + ?), tokens = MAX(0, tokens + ?) WHERE guild_id = ? AND user_id = ?',
-    ).run(Math.trunc(deltaCash), Math.trunc(deltaTokens), guildId, userId);
-    return this.getEconomy(guildId, userId);
+    ).run(Math.trunc(deltaCash), Math.trunc(deltaTokens), scope, userId);
+    return this.getEconomy(scope, userId);
   }
 
   async claimPeriodReward(guildId: string, userId: string, kind: 'daily' | 'weekly' | 'monthly', now = Date.now()) {
-    const econ = await this.getEconomy(guildId, userId, now);
+    const scope = toGlobalScope(guildId);
+    const econ = await this.getEconomy(scope, userId, now);
     const ev = evaluatePeriodClaim(econ, kind, now);
     if (!ev.ok) return { ok: false, nextAt: ev.nextAt, error: ev.error, econ };
     const col = kind === 'daily' ? 'last_daily_at' : kind === 'weekly' ? 'last_weekly_at' : 'last_monthly_at';
     this.sqliteDb.prepare(
       `UPDATE user_economy SET cash = cash + ?, daily_streak = ?, ${col} = ? WHERE guild_id = ? AND user_id = ?`,
-    ).run(ev.amount, ev.nextStreak, ev.nextClaimedAt, guildId, userId);
-    return { ok: true, amount: ev.amount, streak: ev.nextStreak, econ: await this.getEconomy(guildId, userId, now) };
+    ).run(ev.amount, ev.nextStreak, ev.nextClaimedAt, scope, userId);
+    return { ok: true, amount: ev.amount, streak: ev.nextStreak, econ: await this.getEconomy(scope, userId, now) };
   }
 
   async setCelebUrl(guildId: string, userId: string, field: CelebField, url: string | null): Promise<void> {
-    await this.getEconomy(guildId, userId);
-    this.sqliteDb.prepare(`UPDATE user_economy SET ${field} = ? WHERE guild_id = ? AND user_id = ?`).run(url, guildId, userId);
+    const scope = toGlobalScope(guildId);
+    await this.getEconomy(scope, userId);
+    this.sqliteDb.prepare(`UPDATE user_economy SET ${field} = ? WHERE guild_id = ? AND user_id = ?`).run(url, scope, userId);
   }
 
   async grantInventoryItem(guildId: string, userId: string, kind: ShopItemKind, key: string): Promise<void> {
     this.sqliteDb.prepare(
       'INSERT OR IGNORE INTO user_inventory (guild_id, user_id, item_kind, item_key, acquired_at) VALUES (?, ?, ?, ?, ?)',
-    ).run(guildId, userId, kind, key.toLowerCase(), Date.now());
+    ).run(toGlobalScope(guildId), userId, kind, key.toLowerCase(), Date.now());
   }
 
   async hasInventoryItem(guildId: string, userId: string, kind: ShopItemKind, key: string): Promise<boolean> {
     const row = this.sqliteDb.prepare(
       'SELECT 1 FROM user_inventory WHERE guild_id = ? AND user_id = ? AND item_kind = ? AND item_key = ?',
-    ).get(guildId, userId, kind, key.toLowerCase());
+    ).get(toGlobalScope(guildId), userId, kind, key.toLowerCase());
     return Boolean(row);
   }
 
   async listInventory(guildId: string, userId: string): Promise<InventoryItemRecord[]> {
-    const rows = this.sqliteDb.prepare('SELECT * FROM user_inventory WHERE guild_id = ? AND user_id = ? ORDER BY acquired_at DESC').all(guildId, userId) as Array<Record<string, unknown>>;
+    const rows = this.sqliteDb.prepare('SELECT * FROM user_inventory WHERE guild_id = ? AND user_id = ? ORDER BY acquired_at DESC').all(toGlobalScope(guildId), userId) as Array<Record<string, unknown>>;
     return rows.map((r) => ({
       guildId: String(r.guild_id), userId: String(r.user_id),
       itemKind: r.item_kind as ShopItemKind, itemKey: String(r.item_key), acquiredAt: Number(r.acquired_at),
@@ -146,29 +152,30 @@ export class SqliteEconomyStore extends SqliteCommunityStore implements IEconomy
   }
 
   async getBadges(guildId: string, userId: string): Promise<string[]> {
-    const rows = this.sqliteDb.prepare('SELECT badge_id FROM user_badges WHERE guild_id = ? AND user_id = ?').all(guildId, userId) as Array<{ badge_id: string }>;
+    const rows = this.sqliteDb.prepare('SELECT badge_id FROM user_badges WHERE guild_id = ? AND user_id = ?').all(toGlobalScope(guildId), userId) as Array<{ badge_id: string }>;
     return rows.map((r) => r.badge_id);
   }
 
   async addBadge(guildId: string, userId: string, badgeId: string, awardedBy: string): Promise<void> {
     this.sqliteDb.prepare(
       'INSERT OR IGNORE INTO user_badges (guild_id, user_id, badge_id, awarded_by, awarded_at) VALUES (?, ?, ?, ?, ?)',
-    ).run(guildId, userId, badgeId.toLowerCase(), awardedBy, Date.now());
+    ).run(toGlobalScope(guildId), userId, badgeId.toLowerCase(), awardedBy, Date.now());
   }
 
   async removeBadge(guildId: string, userId: string, badgeId: string): Promise<boolean> {
-    const res = this.sqliteDb.prepare('DELETE FROM user_badges WHERE guild_id = ? AND user_id = ? AND badge_id = ?').run(guildId, userId, badgeId.toLowerCase());
+    const res = this.sqliteDb.prepare('DELETE FROM user_badges WHERE guild_id = ? AND user_id = ? AND badge_id = ?').run(toGlobalScope(guildId), userId, badgeId.toLowerCase());
     return Number(res.changes ?? 0) > 0;
   }
 
   async getOrInitDailyQuests(guildId: string, questDate: string, userId = '__guild__'): Promise<DailyQuestDef[]> {
-    const existing = this.sqliteDb.prepare('SELECT * FROM daily_quests WHERE guild_id = ? AND quest_date = ? ORDER BY slot_idx ASC').all(guildId, questDate) as Array<Record<string, unknown>>;
+    const scope = toGlobalScope(guildId);
+    const existing = this.sqliteDb.prepare('SELECT * FROM daily_quests WHERE guild_id = ? AND quest_date = ? ORDER BY slot_idx ASC').all(scope, questDate) as Array<Record<string, unknown>>;
     const overrides: DailyQuestDef[] = existing.map((r) => ({
       guildId: String(r.guild_id), questDate: String(r.quest_date), slotIndex: Number(r.slot_idx) as DailyQuestDef['slotIndex'],
       title: String(r.title), description: String(r.description), statType: r.stat_type as QuestStatType,
       targetValue: Number(r.target_value), rewardBsc: Number(r.reward_bfc),
     }));
-    return resolvePlayerQuestsForPeriod(overrides, guildId, userId, questDate);
+    return resolvePlayerQuestsForPeriod(overrides, scope, userId, questDate);
   }
 
   async setDailyQuests(quests: DailyQuestDef[]): Promise<void> {
@@ -179,20 +186,22 @@ export class SqliteEconomyStore extends SqliteCommunityStore implements IEconomy
         title = excluded.title, description = excluded.description, stat_type = excluded.stat_type,
         target_value = excluded.target_value, reward_bfc = excluded.reward_bfc
     `);
-    for (const q of quests) stmt.run(q.guildId, q.questDate, q.slotIndex, q.title, q.description, q.statType, q.targetValue, q.rewardBsc);
+    for (const q of quests) stmt.run(GLOBAL_SCOPE_ID, q.questDate, q.slotIndex, q.title, q.description, q.statType, q.targetValue, q.rewardBsc);
   }
 
   async clearDailyQuestOverrides(guildId: string, questDate: string, slotIndex?: number): Promise<void> {
+    const scope = toGlobalScope(guildId);
     if (slotIndex !== undefined) {
-      this.sqliteDb.prepare('DELETE FROM daily_quests WHERE guild_id = ? AND quest_date = ? AND slot_idx = ?').run(guildId, questDate, slotIndex);
+      this.sqliteDb.prepare('DELETE FROM daily_quests WHERE guild_id = ? AND quest_date = ? AND slot_idx = ?').run(scope, questDate, slotIndex);
     } else {
-      this.sqliteDb.prepare('DELETE FROM daily_quests WHERE guild_id = ? AND quest_date = ?').run(guildId, questDate);
+      this.sqliteDb.prepare('DELETE FROM daily_quests WHERE guild_id = ? AND quest_date = ?').run(scope, questDate);
     }
   }
 
   async getUserQuests(guildId: string, userId: string, questDate: string): Promise<UserQuestView[]> {
-    const defs = await this.getOrInitDailyQuests(guildId, questDate, userId);
-    const progRows = this.sqliteDb.prepare('SELECT slot_idx, progress, claimed FROM user_quest_progress WHERE guild_id = ? AND user_id = ? AND quest_date = ?').all(guildId, userId, questDate) as Array<Record<string, unknown>>;
+    const scope = toGlobalScope(guildId);
+    const defs = await this.getOrInitDailyQuests(scope, questDate, userId);
+    const progRows = this.sqliteDb.prepare('SELECT slot_idx, progress, claimed FROM user_quest_progress WHERE guild_id = ? AND user_id = ? AND quest_date = ?').all(scope, userId, questDate) as Array<Record<string, unknown>>;
     const bySlot = new Map(progRows.map((r) => [Number(r.slot_idx), r]));
     return defs.map((d) => {
       const p = bySlot.get(d.slotIndex);
@@ -201,7 +210,8 @@ export class SqliteEconomyStore extends SqliteCommunityStore implements IEconomy
   }
 
   async applyQuestIncrements(guildId: string, userId: string, questDate: string, incs: Partial<Record<QuestStatType, number>>): Promise<DailyQuestDef[]> {
-    const current = await this.getUserQuests(guildId, userId, questDate);
+    const scope = toGlobalScope(guildId);
+    const current = await this.getUserQuests(scope, userId, questDate);
     const completedNow: DailyQuestDef[] = [];
     for (const q of current) {
       const delta = incs[q.statType] ?? 0;
@@ -212,9 +222,9 @@ export class SqliteEconomyStore extends SqliteCommunityStore implements IEconomy
         INSERT INTO user_quest_progress (guild_id, user_id, quest_date, slot_idx, progress, claimed)
         VALUES (?, ?, ?, ?, ?, ?)
         ON CONFLICT(guild_id, user_id, quest_date, slot_idx) DO UPDATE SET progress = excluded.progress, claimed = excluded.claimed
-      `).run(guildId, userId, questDate, q.slotIndex, nextProg, justDone ? 1 : 0);
+      `).run(scope, userId, questDate, q.slotIndex, nextProg, justDone ? 1 : 0);
       if (justDone) {
-        await this.addCash(guildId, userId, q.rewardBsc);
+        await this.addCash(scope, userId, q.rewardBsc);
         completedNow.push(q);
       }
     }
@@ -239,10 +249,11 @@ export class SqliteEconomyStore extends SqliteCommunityStore implements IEconomy
   async tryTriggerLfmPing(g: string, now = Date.now()) { return tryTriggerLfmPingSqlite(this.sqliteDb, g, now); }
   async applyCappedDailyMatchBsc(g: string, u: string, dk: string, amt: number, cap: number) { return applyCappedDailyMatchBscSqlite(this.sqliteDb, g, u, dk, amt, cap); }
   async setEconomyBalance(guildId: string, userId: string, p: { cash?: number; tokens?: number }): Promise<UserEconomy> {
-    await this.getEconomy(guildId, userId);
-    if (p.cash !== undefined) this.sqliteDb.prepare('UPDATE user_economy SET cash = ? WHERE guild_id = ? AND user_id = ?').run(Math.max(0, Math.trunc(p.cash)), guildId, userId);
-    if (p.tokens !== undefined) this.sqliteDb.prepare('UPDATE user_economy SET tokens = ? WHERE guild_id = ? AND user_id = ?').run(Math.max(0, Math.trunc(p.tokens)), guildId, userId);
-    return this.getEconomy(guildId, userId);
+    const scope = toGlobalScope(guildId);
+    await this.getEconomy(scope, userId);
+    if (p.cash !== undefined) this.sqliteDb.prepare('UPDATE user_economy SET cash = ? WHERE guild_id = ? AND user_id = ?').run(Math.max(0, Math.trunc(p.cash)), scope, userId);
+    if (p.tokens !== undefined) this.sqliteDb.prepare('UPDATE user_economy SET tokens = ? WHERE guild_id = ? AND user_id = ?').run(Math.max(0, Math.trunc(p.tokens)), scope, userId);
+    return this.getEconomy(scope, userId);
   }
   async resetGuildData(g: string, scope: 'economy' | 'stats' | 'all') { resetGuildDataSqlite(this.sqliteDb, g, scope); }
   async getReminderEnabled(g: string, u: string) { return getReminderEnabledSqlite(this.sqliteDb, g, u); }

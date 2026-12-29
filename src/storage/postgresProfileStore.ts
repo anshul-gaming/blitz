@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import type { DesignTheme, ViewMode } from '../types/match.js';
-import type { PlayerProfileData, ProfileField, ProfilePreset, ProfilePresetKind } from './types.js';
+import { toGlobalScope, type PlayerProfileData, type ProfileField, type ProfilePreset, type ProfilePresetKind } from './types.js';
 
 const FIELD_COL: Record<ProfileField, string> = {
   bio: 'bio',
@@ -18,6 +18,7 @@ export class PostgresProfileStore {
   constructor(private readonly pool: Pool) {}
 
   async getProfile(guildId: string, userId: string): Promise<PlayerProfileData> {
+    const scope = toGlobalScope(guildId);
     const res = await this.pool.query<{
       userId: string;
       guildId: string;
@@ -33,12 +34,12 @@ export class PostgresProfileStore {
               banner_url as "bannerUrl", profile_design as "profileDesign", match_design as "matchDesign",
               view_mode as "viewMode", badge_limit as "badgeLimit"
        FROM player_profiles WHERE guild_id = $1 AND user_id = $2`,
-      [guildId, userId],
+      [scope, userId],
     );
     const row = res.rows[0];
     return {
       userId,
-      guildId,
+      guildId: scope,
       bio: row?.bio ?? null,
       avatarUrl: row?.avatarUrl ?? null,
       bannerUrl: row?.bannerUrl ?? null,
@@ -64,7 +65,7 @@ export class PostgresProfileStore {
        ON CONFLICT (user_id, guild_id) DO UPDATE SET
          ${col} = EXCLUDED.${col},
          updated_at = EXCLUDED.updated_at`,
-      [userId, guildId, dbVal, Date.now()],
+      [userId, toGlobalScope(guildId), dbVal, Date.now()],
     );
   }
 
@@ -75,36 +76,39 @@ export class PostgresProfileStore {
     url: string,
     addedBy: string,
   ): Promise<void> {
+    const scope = toGlobalScope(guildId);
     const normalized = name.trim().toLowerCase();
     await this.pool.query(
       `INSERT INTO profile_presets (guild_id, kind, name, url, added_by, updated_at)
        VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (guild_id, kind, name) DO UPDATE SET
          url = EXCLUDED.url, added_by = EXCLUDED.added_by, updated_at = EXCLUDED.updated_at`,
-      [guildId, kind, normalized, url, addedBy, Date.now()],
+      [scope, kind, normalized, url, addedBy, Date.now()],
     );
-    this.presetCache.delete(guildId);
+    this.presetCache.delete(scope);
   }
 
   async removeProfilePreset(guildId: string, kind: ProfilePresetKind, name: string): Promise<boolean> {
+    const scope = toGlobalScope(guildId);
     const res = await this.pool.query(
       'DELETE FROM profile_presets WHERE guild_id = $1 AND kind = $2 AND name = $3 RETURNING name',
-      [guildId, kind, name.trim().toLowerCase()],
+      [scope, kind, name.trim().toLowerCase()],
     );
-    this.presetCache.delete(guildId);
+    this.presetCache.delete(scope);
     return res.rows.length > 0;
   }
 
   async listProfilePresets(guildId: string, kind?: ProfilePresetKind): Promise<ProfilePreset[]> {
-    let all = this.presetCache.get(guildId);
+    const scope = toGlobalScope(guildId);
+    let all = this.presetCache.get(scope);
     if (!all) {
       const res = await this.pool.query<ProfilePreset>(
         'SELECT guild_id as "guildId", kind, name, url FROM profile_presets WHERE guild_id = $1 ORDER BY kind ASC, name ASC',
-        [guildId],
+        [scope],
       );
       if (this.presetCache.size > 500) this.presetCache.clear();
       all = res.rows;
-      this.presetCache.set(guildId, all);
+      this.presetCache.set(scope, all);
     }
     return kind ? all.filter((p) => p.kind === kind) : all;
   }
@@ -112,7 +116,7 @@ export class PostgresProfileStore {
   async getProfilePreset(guildId: string, kind: ProfilePresetKind, name: string): Promise<ProfilePreset | null> {
     const res = await this.pool.query<ProfilePreset>(
       'SELECT guild_id as "guildId", kind, name, url FROM profile_presets WHERE guild_id = $1 AND kind = $2 AND name = $3',
-      [guildId, kind, name.trim().toLowerCase()],
+      [toGlobalScope(guildId), kind, name.trim().toLowerCase()],
     );
     return res.rows[0] ?? null;
   }
