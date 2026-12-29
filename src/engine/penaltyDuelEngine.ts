@@ -2,7 +2,7 @@ import type { ShootoutDirection } from '../types/match.js';
 import type { UserIdentity } from './matchUtils.js';
 
 export type PenaltyDuelSlot = 1 | 2;
-export type PenaltyDuelStage = 'ACCEPT' | 'STRIKER_PICK' | 'DEF_PICK';
+export type PenaltyDuelStage = 'ACCEPT' | 'TOSS_ORDER' | 'STRIKER_PICK' | 'DEF_PICK';
 export type PenaltyDuelStatus = 'PENDING_ACCEPT' | 'ACTIVE' | 'FINISHED' | 'CANCELLED';
 
 export interface PenaltyDuelKickRecord {
@@ -24,6 +24,8 @@ export interface PenaltyDuelState {
   opponent: UserIdentity;
   status: PenaltyDuelStatus;
   stage: PenaltyDuelStage;
+  tossWinnerSlot: PenaltyDuelSlot | null;
+  firstKickerSlot: PenaltyDuelSlot | null;
   round: number;
   turnSlot: PenaltyDuelSlot;
   chosenDirection: ShootoutDirection | null;
@@ -62,6 +64,8 @@ export function createPenaltyDuel(params: {
     opponent: params.opponent,
     status: 'PENDING_ACCEPT',
     stage: 'ACCEPT',
+    tossWinnerSlot: null,
+    firstKickerSlot: null,
     round: 1,
     turnSlot: 1,
     chosenDirection: null,
@@ -79,10 +83,16 @@ export function getPenaltyDuelActor(duel: PenaltyDuelState, slot: PenaltyDuelSlo
   return slot === 1 ? duel.challenger : duel.opponent;
 }
 
+export function getPenaltyDuelOrder(duel: PenaltyDuelState): { first: PenaltyDuelSlot; second: PenaltyDuelSlot } {
+  const first = duel.firstKickerSlot ?? 1;
+  return { first, second: first === 1 ? 2 : 1 };
+}
+
 export function respondPenaltyDuelChallenge(
   duel: PenaltyDuelState,
   actorId: string,
   accept: boolean,
+  randomFn: () => number = Math.random,
 ): PenaltyDuelResult {
   if (duel.status !== 'PENDING_ACCEPT' || duel.stage !== 'ACCEPT') {
     return { ok: false, error: 'This 1v1 penalty challenge is no longer waiting for a response.' };
@@ -94,14 +104,43 @@ export function respondPenaltyDuelChallenge(
     duel.status = 'CANCELLED';
     return { ok: true, eventText: `❌ **${duel.opponent.displayName}** declined **${duel.challenger.displayName}**'s 1v1 Penalty Shootout challenge.` };
   }
+  const tossWinner: PenaltyDuelSlot = randomFn() < 0.5 ? 1 : 2;
+  const winner = getPenaltyDuelActor(duel, tossWinner);
   duel.status = 'ACTIVE';
-  duel.stage = 'STRIKER_PICK';
+  duel.tossWinnerSlot = tossWinner;
+  duel.stage = 'TOSS_ORDER';
+  return {
+    ok: true,
+    gifKey: 'toss',
+    eventText: `🪙 **Coin Toss!** **${winner.displayName}** won the toss — pick whether to kick **First** or **Second**!`,
+  };
+}
+
+export function choosePenaltyDuelOrder(
+  duel: PenaltyDuelState,
+  actorId: string,
+  order: 'FIRST' | 'SECOND',
+): PenaltyDuelResult {
+  if (duel.status !== 'ACTIVE' || duel.stage !== 'TOSS_ORDER' || !duel.tossWinnerSlot) {
+    return { ok: false, error: 'Coin toss order choice is not active right now.' };
+  }
+  const tossWinner = getPenaltyDuelActor(duel, duel.tossWinnerSlot);
+  if (actorId !== tossWinner.id) {
+    return { ok: false, error: `Only **${tossWinner.displayName}** won the toss and can choose First or Second.` };
+  }
+  const otherSlot: PenaltyDuelSlot = duel.tossWinnerSlot === 1 ? 2 : 1;
+  const firstSlot: PenaltyDuelSlot = order === 'FIRST' ? duel.tossWinnerSlot : otherSlot;
+  const secondSlot: PenaltyDuelSlot = firstSlot === 1 ? 2 : 1;
+  duel.firstKickerSlot = firstSlot;
+  duel.turnSlot = firstSlot;
   duel.round = 1;
-  duel.turnSlot = 1;
+  duel.stage = 'STRIKER_PICK';
+  const firstPlayer = getPenaltyDuelActor(duel, firstSlot);
+  const secondPlayer = getPenaltyDuelActor(duel, secondSlot);
   return {
     ok: true,
     gifKey: 'penalty',
-    eventText: `🥅 **Challenge Accepted!** **${duel.challenger.displayName}** vs **${duel.opponent.displayName}** — Best of 5 1v1 Penalty Shootout begins!`,
+    eventText: `🪙 **${tossWinner.displayName}** chose **Start ${order === 'FIRST' ? 'First' : 'Second'}**!\n\n1️⃣ **${firstPlayer.displayName}** kicks **1st**  •  2️⃣ **${secondPlayer.displayName}** defends **1st**`,
   };
 }
 
@@ -196,10 +235,11 @@ export function submitPenaltyDuelSave(
     };
   }
 
-  if (kickSlot === 1) {
-    duel.turnSlot = 2;
+  const { first, second } = getPenaltyDuelOrder(duel);
+  if (kickSlot === first) {
+    duel.turnSlot = second;
   } else {
-    duel.turnSlot = 1;
+    duel.turnSlot = first;
     duel.round += 1;
   }
   duel.stage = 'STRIKER_PICK';
@@ -214,6 +254,9 @@ export function forceResolvePenaltyDuelTimeout(duel: PenaltyDuelState): PenaltyD
     return { ok: true, finished: true, eventText: `⌛ **${duel.opponent.displayName}** did not respond in time — 1v1 Penalty challenge cancelled.` };
   }
   if (duel.status !== 'ACTIVE') return { ok: false, error: 'Duel already finished.' };
+  if (duel.stage === 'TOSS_ORDER') {
+    return choosePenaltyDuelOrder(duel, getPenaltyDuelActor(duel, duel.tossWinnerSlot ?? 1).id, 'FIRST');
+  }
   if (duel.stage === 'STRIKER_PICK') {
     return submitPenaltyDuelShot(duel, getPenaltyDuelActor(duel, duel.turnSlot).id, 'CENTRE');
   }

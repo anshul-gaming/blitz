@@ -277,6 +277,7 @@ export class MatchController implements ControllerContext {
     if (interaction.customId.startsWith('blitz_gif:')) return handleGifPickerSelect(interaction, this.store, this.ownerIds);
     if (interaction.customId === 'blitz_lb:metric') return handleLeaderboardSelect(interaction, this.store);
     if (interaction.customId.startsWith('blitz_impact:')) return handleImpactSelectMenu(interaction, this.store);
+    if (interaction.customId.startsWith('pen1v1:')) return this.penaltyDuels.handleSelectMenu(interaction);
     return handleSelectMenuInteraction(this, interaction);
   }
   async handleMessage(message: Message): Promise<void> {

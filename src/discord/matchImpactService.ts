@@ -15,7 +15,7 @@ import type { PlayerMatchStats } from '../types/match.js';
 import { attachImageOverrideOrLocal, getOptionalImage } from './imageHelper.js';
 
 const RAW_STATS_HEADER = 'Raw statistics for the match :';
-const RAW_LINE_RE = /^([a-zA-Z0-9_-]+)\s+(-?\d+)\s+(-?\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)$/;
+const RAW_LINE_RE = /^\*?([a-zA-Z0-9_-]+)\s+(-?\d+)\s+(-?\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)$/;
 const MATCH_ID_RE = /Match ID:\s*`?([a-zA-Z0-9_-]+)`?/i;
 
 export function parseRawStatsBlock(text: string): { matchId: string | null; statsByUser: Map<string, PlayerMatchStats> } {
@@ -203,7 +203,7 @@ export async function handleImpactMessageReply(
 ): Promise<boolean> {
   if (message.author.bot || !message.guildId || !message.reference?.messageId) return false;
   const cleanText = message.content.trim().toLowerCase();
-  if (!/^!?(?:impact|match\s*impact)(?:\s+<@!?\d+>)?$/i.test(cleanText)) return false;
+  if (!/^(?:<@!?\d+>\s+)?!?(?:impact|match\s*impact)(?:\s+<@!?\d+>)?$/i.test(cleanText)) return false;
 
   const refMsg = await message.channel.messages.fetch(message.reference.messageId).catch(() => null);
   if (!refMsg || !refMsg.content.includes(RAW_STATS_HEADER)) return false;
@@ -215,15 +215,21 @@ export async function handleImpactMessageReply(
   const compMatchId = compId?.startsWith('blitz_impact:') ? compId.split(':')[1] ?? null : null;
   const matchId = parsed.matchId ?? compMatchId;
 
-  const targetUser = message.mentions.users.first() ?? message.author;
-  const stats = await resolveImpactStats(store, message.guildId, matchId, targetUser.id, refMsg.content);
+  const explicitTargetId = message.content.match(/<@!?(\d+)>/)?.[1];
+  const botId = message.client.user?.id;
+  const targetUserId = explicitTargetId && explicitTargetId !== botId ? explicitTargetId : message.author.id;
+  const targetDisplayFallback =
+    targetUserId === message.author.id
+      ? resolveSafeDisplayName(message.author.displayName || message.author.globalName, message.author.username)
+      : (message.mentions.users.get(targetUserId)?.username ?? targetUserId);
+  const stats = await resolveImpactStats(store, message.guildId, matchId, targetUserId, refMsg.content);
   if (!stats) {
-    await message.reply({ content: `❌ **${targetUser.username}**'s stats were not found in that raw statistics message.` }).catch(() => {});
+    await message.reply({ content: `❌ **${targetDisplayFallback}**'s stats were not found in that raw statistics message.` }).catch(() => {});
     return true;
   }
 
   const impactBannerUrl = await getOptionalImage(store, message.guildId, 'match_impact_cover');
-  const targetMeta = await resolveDisplayTarget(message.guild, message.client, targetUser.id, stats.username);
+  const targetMeta = await resolveDisplayTarget(message.guild, message.client, targetUserId, stats.username);
   const payload = buildMatchImpactPayload({
     stats,
     displayName: targetMeta.displayName,

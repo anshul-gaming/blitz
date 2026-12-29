@@ -1,6 +1,7 @@
 import { MessageFlags, type ChatInputCommandInteraction, type PermissionsBitField, type TextBasedChannel } from 'discord.js';
 import type { AppConfig } from '../config.js';
 import { SHOOTOUT_WINDOW_SECONDS } from '../engine/constants.js';
+import { getPenaltyComboGifUrl, isStockShootoutGifUrl } from '../engine/defaultGifs.js';
 import { getRequiredPlayerCount } from '../engine/fiveVfiveEngine.js';
 import { BSC_EMOJI } from '../engine/shopCatalog.js';
 import {
@@ -186,7 +187,10 @@ export async function resolvePersonalizedCelebrationGif(
       if (scorerGoals >= 3 && celebs.hattrickCelebUrl) return celebs.hattrickCelebUrl;
       if (celebs.goalCelebUrl) return celebs.goalCelebUrl;
     }
-    return fallbackGif;
+    if (res.shootoutKickResult && res.gifEvent !== 'shootout_goal' && res.gifEvent !== 'shootout_save' && isStockShootoutGifUrl(fallbackGif)) {
+    return getPenaltyComboGifUrl(res.shootoutKickResult.shotDir, res.shootoutKickResult.diveDir);
+  }
+  return fallbackGif;
   }
 
   if (
@@ -202,6 +206,9 @@ export async function resolvePersonalizedCelebrationGif(
   ) {
     const celebs = await store.economy.getCelebrationUrls(match.guildId, res.actorUserId).catch(() => null);
     if (celebs?.saveCelebUrl) return celebs.saveCelebUrl;
+  }
+  if (res.shootoutKickResult && res.gifEvent !== 'shootout_goal' && res.gifEvent !== 'shootout_save' && isStockShootoutGifUrl(fallbackGif)) {
+    return getPenaltyComboGifUrl(res.shootoutKickResult.shotDir, res.shootoutKickResult.diveDir);
   }
   return fallbackGif;
 }

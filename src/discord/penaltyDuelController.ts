@@ -1,33 +1,26 @@
 import crypto from 'node:crypto';
 import {
-  EmbedBuilder,
-  MessageFlags,
-  type ButtonInteraction,
-  type ChatInputCommandInteraction,
-  type Message,
-  type TextBasedChannel,
+  MessageFlags, type ButtonInteraction, type ChatInputCommandInteraction,
+  type Message, type StringSelectMenuInteraction, type TextBasedChannel,
 } from 'discord.js';
-import { DEFAULT_GIF_URLS } from '../engine/defaultGifs.js';
+import { DEFAULT_GIF_URLS, getPenaltyComboGifUrl, isStockShootoutGifUrl } from '../engine/defaultGifs.js';
 import {
-  createPenaltyDuel,
-  forceResolvePenaltyDuelTimeout,
-  getPenaltyDuelActor,
-  respondPenaltyDuelChallenge,
-  submitPenaltyDuelSave,
-  submitPenaltyDuelShot,
-  type PenaltyDuelState,
+  choosePenaltyDuelOrder, createPenaltyDuel, forceResolvePenaltyDuelTimeout, getPenaltyDuelOrder,
+  respondPenaltyDuelChallenge, submitPenaltyDuelSave, submitPenaltyDuelShot,
+  type PenaltyDuelKickRecord, type PenaltyDuelResult, type PenaltyDuelState,
 } from '../engine/penaltyDuelEngine.js';
 import type { IMatchStore } from '../storage/types.js';
 import type { GifEventKey, MatchState, ShootoutDirection } from '../types/match.js';
 import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
+import { buildForfeitNoticePayload } from './imageHelper.js';
 import { toUserIdentity } from './matchCommands.js';
+import { hasMatchAdminPower } from './matchPostEffects.js';
 import {
-  buildChallengePayload,
-  buildTurnPromptPayload,
-  formatPenaltyDuelScoreboard,
+  buildChallengePayload, buildFinalShootoutResultEmbed, buildKickOutcomeEmbed,
+  buildTossOrderPayload, buildTurnPromptPayload,
 } from './penaltyDuelEmbeds.js';
 
-export { buildChallengePayload, buildTurnPromptPayload };
+export { buildChallengePayload, buildTossOrderPayload, buildTurnPromptPayload };
 
 export interface PenaltyDuelHost {
   matches: Map<string, MatchState>;
@@ -38,7 +31,7 @@ export interface PenaltyDuelHost {
 }
 
 const CHALLENGE_WINDOW_MS = 60_000;
-const KICK_TIMEOUT_MS = 30_000;
+const TURN_TIMEOUT_MS = 30_000;
 
 export class PenaltyDuelController {
   readonly activeDuels = new Map<string, PenaltyDuelState>();
@@ -58,7 +51,7 @@ export class PenaltyDuelController {
     for (const chId of [...this.timers.keys()]) this.clearTimer(chId);
   }
 
-  private async clearMessageButtons(channelId: string, messageId?: string | null): Promise<void> {
+  private async clearMessageComponents(channelId: string, messageId?: string | null): Promise<void> {
     if (!messageId) return;
     const ch = await this.host.getSendableChannel(channelId);
     if (ch && 'messages' in ch) {
@@ -79,9 +72,9 @@ export class PenaltyDuelController {
         const prevStage = cur.stage;
         const res = forceResolvePenaltyDuelTimeout(cur);
         if (!res.ok) return;
-        await this.clearMessageButtons(channelId, cur.activeMessageId);
+        await this.clearMessageComponents(channelId, cur.activeMessageId);
         const ch = await this.host.getSendableChannel(channelId);
-        if (ch) await this.dispatchDuelUpdate(ch, cur, res.eventText ?? '', res.gifKey, prevStage !== 'ACCEPT');
+        if (ch) await this.dispatchDuelUpdate(ch, cur, res, prevStage !== 'ACCEPT');
       });
     }, ms);
     this.timers.set(channelId, t);
@@ -93,53 +86,68 @@ export class PenaltyDuelController {
     return (await resolveGifFromStore(this.host.store, guildId, k)) ?? DEFAULT_GIF_URLS[k] ?? null;
   }
 
+  private async resolveKickGif(guildId: string, rec: PenaltyDuelKickRecord): Promise<string> {
+    const storeUrl = await this.resolveGif(
+      guildId,
+      `shootout_${rec.shotDir.toLowerCase()}_${rec.scored ? 'goal' : 'miss'}`,
+    );
+    if (storeUrl && !isStockShootoutGifUrl(storeUrl)) return storeUrl;
+    return getPenaltyComboGifUrl(rec.shotDir, rec.diveDir);
+  }
+
   private async dispatchDuelUpdate(
     channel: TextBasedChannel & { send: Function },
     duel: PenaltyDuelState,
-    headline: string,
-    gifKey?: string,
+    res: PenaltyDuelResult,
     prefixTimeout = false,
   ): Promise<void> {
     if (duel.status === 'CANCELLED') {
       this.clearTimer(duel.channelId);
       this.activeDuels.delete(duel.channelId);
-      await channel.send({ content: headline, embeds: [], components: [] }).catch(() => {});
+      await channel.send({ content: res.eventText ?? '❌ Shootout cancelled.', embeds: [], components: [] }).catch(() => {});
       return;
+    }
+
+    if (duel.stage === 'TOSS_ORDER') {
+      const tossGif = await this.resolveGif(duel.guildId, 'toss');
+      const timeoutUnix = Math.floor((Date.now() + TURN_TIMEOUT_MS) / 1000);
+      const tossPayload = attachGifToPayload(buildTossOrderPayload(duel, timeoutUnix), tossGif);
+      const msg = await channel.send(tossPayload).catch(() => null);
+      if (msg && 'id' in msg) duel.activeMessageId = msg.id;
+      this.scheduleTimeout(duel.channelId, duel, TURN_TIMEOUT_MS);
+      return;
+    }
+
+    const rec = res.kickResult;
+    if (rec) {
+      const kickGif = await this.resolveKickGif(duel.guildId, rec);
+      const { first } = getPenaltyDuelOrder(duel);
+      const sdPrefix = rec.round >= 6 && rec.turnSlot === first ? '⚡ **SUDDEN DEATH!**\n\n' : '';
+      const prefix = `${prefixTimeout ? '⏰ **Time Expired (Auto-Centre)**\n\n' : ''}${sdPrefix}`;
+      const kickEmbed = buildKickOutcomeEmbed(duel, rec);
+      await channel
+        .send(attachGifToPayload({ content: prefix.trim() || undefined, embeds: [kickEmbed] }, kickGif))
+        .catch(() => {});
+    } else if (res.gifKey === 'penalty' && res.eventText) {
+      await channel.send({ content: `${prefixTimeout ? '⏰ **Toss timeout — Start First picked automatically!**\n\n' : ''}${res.eventText}` }).catch(() => {});
     }
 
     if (duel.status === 'FINISHED') {
       this.clearTimer(duel.channelId);
       this.activeDuels.delete(duel.channelId);
-      const gifUrl = await this.resolveGif(duel.guildId, gifKey);
-      const winner = duel.winnerSlot ? getPenaltyDuelActor(duel, duel.winnerSlot) : null;
-      const embed = new EmbedBuilder()
-        .setColor(0x22c55e)
-        .setTitle(`🏆 1v1 Shootout Result • ${duel.challenger.displayName} ${duel.scores[1]} - ${duel.scores[2]} ${duel.opponent.displayName}`)
-        .setDescription([formatPenaltyDuelScoreboard(duel), '', headline].join('\n'))
-        .setFooter({ text: winner ? `Winner: ${winner.displayName} • 1v1 Shootout` : '1v1 Penalty Shootout' });
-      await channel.send(attachGifToPayload({ content: prefixTimeout ? '⏰ **Time Expired (Auto-Centre)**' : undefined, embeds: [embed] }, gifUrl)).catch(() => {});
+      const finalEmbed = buildFinalShootoutResultEmbed(duel, prefixTimeout && !rec);
+      await channel.send({ embeds: [finalEmbed] }).catch(() => {});
       return;
     }
 
-    if (headline && gifKey) {
-      const gifUrl = await this.resolveGif(duel.guildId, gifKey);
-      const isKickOutcome = gifKey.startsWith('shootout_') && gifKey !== 'shootout_kick';
-      if (isKickOutcome || gifKey === 'penalty') {
-        const eventEmbed = new EmbedBuilder()
-          .setColor(headline.includes('GOAL!!') ? 0x22c55e : headline.includes('SAVED!!') ? 0xec4899 : 0xfacc15)
-          .setDescription(headline);
-        await channel.send(attachGifToPayload({ content: prefixTimeout ? '⏰ **Time Expired (Auto-Centre)**' : undefined, embeds: [eventEmbed] }, gifUrl)).catch(() => {});
-      }
-    }
-
-    const timeoutUnix = Math.floor((Date.now() + KICK_TIMEOUT_MS) / 1000);
+    const timeoutUnix = Math.floor((Date.now() + TURN_TIMEOUT_MS) / 1000);
     const prompt = buildTurnPromptPayload(duel, timeoutUnix);
     if (prefixTimeout && duel.stage === 'DEF_PICK') {
       prompt.content = `⏰ **Shooter timed out (auto-shot Centre)!**\n${prompt.content}`;
     }
     const msg = await channel.send(prompt).catch(() => null);
     if (msg && 'id' in msg) duel.activeMessageId = msg.id;
-    this.scheduleTimeout(duel.channelId, duel, KICK_TIMEOUT_MS);
+    this.scheduleTimeout(duel.channelId, duel, TURN_TIMEOUT_MS);
   }
 
   async handleSlashCommand(interaction: ChatInputCommandInteraction): Promise<void> {
@@ -184,10 +192,12 @@ export class PenaltyDuelController {
     });
   }
 
-  async handleButton(interaction: ButtonInteraction): Promise<void> {
-    const parts = interaction.customId.split(':');
-    if (parts[0] !== 'pen1v1' || !parts[1] || !parts[2]) return;
-    const [, duelId, action, dirArg] = parts;
+  private async processAction(
+    interaction: ButtonInteraction | StringSelectMenuInteraction,
+    duelId: string,
+    action: string,
+    arg?: string,
+  ): Promise<void> {
     if (!interaction.deferred && !interaction.replied) await interaction.deferUpdate().catch(() => {});
     await this.host.enqueue(interaction.channelId, async () => {
       const duel = this.activeDuels.get(interaction.channelId);
@@ -195,22 +205,64 @@ export class PenaltyDuelController {
         await interaction.followUp({ content: '⌛ This 1v1 shootout prompt has expired.', flags: MessageFlags.Ephemeral }).catch(() => {});
         return;
       }
-      const res =
+      const res: PenaltyDuelResult =
         action === 'accept'
           ? respondPenaltyDuelChallenge(duel, interaction.user.id, true)
           : action === 'reject'
             ? respondPenaltyDuelChallenge(duel, interaction.user.id, false)
-            : action === 'shot'
-              ? submitPenaltyDuelShot(duel, interaction.user.id, dirArg as ShootoutDirection)
-              : submitPenaltyDuelSave(duel, interaction.user.id, dirArg as ShootoutDirection);
+            : action === 'order'
+              ? choosePenaltyDuelOrder(duel, interaction.user.id, (arg as 'FIRST' | 'SECOND') ?? 'FIRST')
+              : action === 'shot'
+                ? submitPenaltyDuelShot(duel, interaction.user.id, arg as ShootoutDirection)
+                : submitPenaltyDuelSave(duel, interaction.user.id, arg as ShootoutDirection);
       if (!res.ok) {
         await interaction.followUp({ content: `❌ ${res.error}`, flags: MessageFlags.Ephemeral }).catch(() => {});
         return;
       }
       await interaction.editReply({ components: [] }).catch(() => {});
       const ch = await this.host.getSendableChannel(interaction.channelId);
-      if (ch) await this.dispatchDuelUpdate(ch, duel, res.eventText ?? '', res.gifKey, false);
+      if (ch) await this.dispatchDuelUpdate(ch, duel, res, false);
     });
+  }
+
+  async handleYeetCommand(interaction: ChatInputCommandInteraction): Promise<void> {
+    const duel = this.activeDuels.get(interaction.channelId);
+    const fail = async (msg: string) => {
+      if (interaction.deferred || interaction.replied) {
+        await interaction.deleteReply().catch(() => {});
+        await interaction.followUp({ content: msg, flags: MessageFlags.Ephemeral }).catch(() => {});
+      } else {
+        await interaction.reply({ content: msg, flags: MessageFlags.Ephemeral }).catch(() => {});
+      }
+    };
+    if (!duel) return fail('No active match or 1v1 penalty shootout in this channel.');
+    const guildId = interaction.guildId!;
+    const isParticipant = interaction.user.id === duel.challenger.id || interaction.user.id === duel.opponent.id;
+    const isAdmin = await hasMatchAdminPower(guildId, interaction.user.id, interaction.memberPermissions, this.host.store, this.host.ownerIds);
+    if (!isParticipant && !isAdmin) {
+      return fail('❌ Only the 1v1 penalty participants or a Host/Admin can `/yeet` this shootout.');
+    }
+    this.clearTimer(interaction.channelId);
+    this.activeDuels.delete(interaction.channelId);
+    duel.status = 'CANCELLED';
+    await this.clearMessageComponents(interaction.channelId, duel.activeMessageId);
+    const notice = await buildForfeitNoticePayload(this.host.store, guildId, `💥 **1v1 Penalty Shootout yeeted** by <@${interaction.user.id}>!`);
+    if (interaction.deferred || interaction.replied) await interaction.editReply(notice as never).catch(() => {});
+    else await interaction.reply(notice as never).catch(() => {});
+  }
+
+  async handleButton(interaction: ButtonInteraction): Promise<void> {
+    const parts = interaction.customId.split(':');
+    if (parts[0] !== 'pen1v1' || !parts[1] || !parts[2]) return;
+    await this.processAction(interaction, parts[1], parts[2], parts[3]);
+  }
+
+  async handleSelectMenu(interaction: StringSelectMenuInteraction): Promise<void> {
+    const parts = interaction.customId.split(':');
+    if (parts[0] !== 'pen1v1' || !parts[1] || !parts[2]) return;
+    const value = interaction.values[0];
+    if (!value) return;
+    await this.processAction(interaction, parts[1], parts[2], value);
   }
 
   async handleTextResponse(message: Message): Promise<boolean> {
@@ -225,9 +277,9 @@ export class PenaltyDuelController {
       if (!cur || cur.id !== duel.id || cur.status !== 'PENDING_ACCEPT') return;
       const res = respondPenaltyDuelChallenge(cur, message.author.id, clean === 'accept');
       if (!res.ok) return;
-      await this.clearMessageButtons(message.channelId, cur.activeMessageId);
+      await this.clearMessageComponents(message.channelId, cur.activeMessageId);
       const ch = await this.host.getSendableChannel(message.channelId);
-      if (ch) await this.dispatchDuelUpdate(ch, cur, res.eventText ?? '', res.gifKey, false);
+      if (ch) await this.dispatchDuelUpdate(ch, cur, res, false);
     });
     return true;
   }

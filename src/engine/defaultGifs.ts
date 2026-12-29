@@ -1,5 +1,45 @@
 import type { IMatchStore } from '../storage/types.js';
-import type { GifEventKey } from '../types/match.js';
+import type { GifEventKey, ShootoutDirection } from '../types/match.js';
+
+/** Exact 9 (shotDir -> diveDir) combination GIFs verified from live .penalty matches. */
+export const PENALTY_COMBO_GIFS: Record<ShootoutDirection, Record<ShootoutDirection, string>> = {
+  LEFT: {
+    LEFT: 'https://cdn.imgchest.com/files/eed90cc4cf4d.gif',
+    CENTRE: 'https://cdn.imgchest.com/files/80851f1cb5e4.gif',
+    RIGHT: 'https://cdn.imgchest.com/files/80851f1cb5e4.gif',
+  },
+  CENTRE: {
+    LEFT: 'https://cdn.imgchest.com/files/80851f1cb5e4.gif',
+    CENTRE: 'https://cdn.imgchest.com/files/a534902ae81c.gif',
+    RIGHT: 'https://cdn.imgchest.com/files/80851f1cb5e4.gif',
+  },
+  RIGHT: {
+    LEFT: 'https://cdn.imgchest.com/files/9d7ef1c2f661.gif',
+    CENTRE: 'https://cdn.imgchest.com/files/6a4ec60a90a0.gif',
+    RIGHT: 'https://cdn.imgchest.com/files/e5f98a53daf4.gif',
+  },
+};
+
+const OLD_STOCK_SHOOTOUT_URLS = new Set([
+  'https://cdn.imgchest.com/files/5cb54845c780.gif',
+  'https://cdn.imgchest.com/files/28457c0396e1.gif',
+  'https://cdn.imgchest.com/files/23bf98e5db40.gif',
+  'https://cdn.imgchest.com/files/bdabd2a126c2.gif',
+  'https://cdn.imgchest.com/files/eaba6a938c34.gif',
+]);
+
+export function isStockShootoutGifUrl(url: string | null | undefined): boolean {
+  if (!url) return true;
+  if (OLD_STOCK_SHOOTOUT_URLS.has(url)) return true;
+  for (const row of Object.values(PENALTY_COMBO_GIFS)) {
+    if (Object.values(row).includes(url)) return true;
+  }
+  return false;
+}
+
+export function getPenaltyComboGifUrl(shotDir: ShootoutDirection, diveDir: ShootoutDirection): string {
+  return PENALTY_COMBO_GIFS[shotDir][diveDir];
+}
 
 /** Permanent Spectra Backend ImgChest animated GIFs + distinct verified Tenor fallbacks. */
 export const DEFAULT_GIF_URLS: Record<GifEventKey, string> = {
@@ -47,11 +87,11 @@ export const DEFAULT_GIF_URLS: Record<GifEventKey, string> = {
   shootout_goal: 'https://media.tenor.com/9wI2ubIr2iwAAAAC/qpr-queens-park-rangers.gif',
   shootout_save: 'https://media.tenor.com/xwrkxCUcg8QAAAAC/jose-sa-penalty.gif',
   shootout_left_goal: 'https://cdn.imgchest.com/files/80851f1cb5e4.gif',
-  shootout_left_miss: 'https://cdn.imgchest.com/files/5cb54845c780.gif',
+  shootout_left_miss: 'https://cdn.imgchest.com/files/eed90cc4cf4d.gif',
   shootout_centre_goal: 'https://cdn.imgchest.com/files/28457c0396e1.gif',
   shootout_centre_miss: 'https://cdn.imgchest.com/files/a534902ae81c.gif',
-  shootout_right_goal: 'https://cdn.imgchest.com/files/23bf98e5db40.gif',
-  shootout_right_miss: 'https://cdn.imgchest.com/files/bdabd2a126c2.gif',
+  shootout_right_goal: 'https://cdn.imgchest.com/files/9d7ef1c2f661.gif',
+  shootout_right_miss: 'https://cdn.imgchest.com/files/e5f98a53daf4.gif',
   corner: 'https://media.tenor.com/NTkf_YOZLtIAAAAd/corner-kick-major-league-soccer.gif',
   corner_crossed: 'https://cdn.imgchest.com/files/39f7d787a744.gif',
   corner_cleared: 'https://media.tenor.com/9TfkmRpcqB0AAAAM/arsenal-what-a-save.gif',
@@ -100,7 +140,8 @@ export async function upgradeStockTenorGifs(
     const isBrokenView = Boolean(cur?.startsWith('https://tenor.com/view/'));
     const isTempScratch = Boolean(cur && /ezgif\.com\/tmp\//i.test(cur));
     const isOldFulltime = key === 'fulltime' && cur?.includes('ikuwtCBQNxYAAAAC/real-madrid.gif');
-    if (!cur || isMedia1 || isBrokenView || isTempScratch || isOldFulltime || (cur.startsWith('https://media.tenor.com/') && url.startsWith('https://cdn.imgchest.com/'))) {
+    const isOldShootout = key.startsWith('shootout_') && Boolean(cur && cur !== url && OLD_STOCK_SHOOTOUT_URLS.has(cur));
+    if (!cur || isMedia1 || isBrokenView || isTempScratch || isOldFulltime || isOldShootout || (cur.startsWith('https://media.tenor.com/') && url.startsWith('https://cdn.imgchest.com/'))) {
       await store.setGif(guildId, key, url, updatedBy);
       updated++;
     }

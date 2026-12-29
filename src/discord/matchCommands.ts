@@ -1,28 +1,15 @@
 import crypto from 'node:crypto';
 import { MessageFlags, type ChatInputCommandInteraction } from 'discord.js';
 import {
-  canShowLivescore,
-  createMatch,
-  getRequiredPlayerCount,
-  joinMatch,
-  leaveMatch,
-  maybeAutoPickBotToss,
-  performToss,
-  setFormation5v5,
-  startMatch,
-  type UserIdentity,
+  canShowLivescore, createMatch, getRequiredPlayerCount, joinMatch, leaveMatch,
+  maybeAutoPickBotToss, performToss, setFormation5v5, startMatch, type UserIdentity,
 } from '../engine/stateMachine.js';
 import { DEFAULT_GIF_URLS } from '../engine/defaultGifs.js';
 import type { TeamSize } from '../types/fiveVfive.js';
 import type { GameMode, MatchType } from '../types/match.js';
 import {
-  buildLineupOrLivescorePayloadAsync,
-  buildLineupPayload,
-  buildLivescorePayloadAsync,
-  buildLobbyPayload,
-  buildStartPingsText,
-  buildTossChoicePayload,
-  buildYeetConfirmPayload,
+  buildLineupOrLivescorePayloadAsync, buildLineupPayload, buildLivescorePayloadAsync, buildLobbyPayload,
+  buildStartPingsText, buildTossChoicePayload, buildYeetConfirmPayload,
 } from './embeds.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
 import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
@@ -94,7 +81,7 @@ export async function executeMatchCommand(
         interaction,
         existing
           ? `A match is already active in <#${channelId}>. Use \`/yeet\` here first, or start a match in another channel.`
-          : `A 1v1 \`/penalty\` shootout is active in <#${channelId}>. Wait for it to finish or pick another channel.`,
+          : `A 1v1 \`/penalty\` shootout is active in <#${channelId}>. Use \`/yeet\` here first or pick another channel.`,
       );
       return;
     }
@@ -148,6 +135,13 @@ export async function executeMatchCommand(
   }
 
   if (!existing) {
+    if (cmd === 'yeet' && 'penaltyDuels' in ctx) {
+      const pd = (ctx as { penaltyDuels?: { activeDuels: Map<string, unknown>; handleYeetCommand: (i: ChatInputCommandInteraction) => Promise<void> } }).penaltyDuels;
+      if (pd?.activeDuels.has(channelId)) {
+        await pd.handleYeetCommand(interaction);
+        return;
+      }
+    }
     await replyEphemeralError(interaction, 'No active match in this channel. Run `/create mode:Classic`.');
     return;
   }
