@@ -9,7 +9,7 @@ import {
 import type { IMatchStore } from '../storage/types.js';
 import type { EngineResult, GifEventKey, MatchState, Position, TeamId } from '../types/match.js';
 import {
-  buildActivePhasePromptAsync, buildFulltimeRawStatsText, buildFulltimeSummaryPayload, buildHalftimePayload,
+  buildActivePhasePromptAsync, buildFulltimeRawStatsPayload, buildFulltimeSummaryPayload, buildHalftimePayload,
   buildLivescorePayloadAsync, buildTurnOutcomePayload, handleShootoutAction,
 } from './embeds.js';
 import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
@@ -81,8 +81,8 @@ export async function dispatchPostTransitionEffects(
       (await getOptionalImage(ctx.store, match.guildId, 'fulltime_cover')) ??
       (await getOptionalImage(ctx.store, match.guildId, 'legacy_scoreboard_cover') ?? (await getOptionalImage(ctx.store, match.guildId, 'scoreboard_cover')));
     await channel.send(attachGifToPayload(await buildFulltimeSummaryPayload(match, ftCover), gifUrl));
-    const rawStats = buildFulltimeRawStatsText(match);
-    if (rawStats) await channel.send({ content: rawStats }).catch(() => {});
+    const rawPayload = buildFulltimeRawStatsPayload(match);
+    if (rawPayload) await channel.send(rawPayload).catch(() => {});
     await applyPostMatchEconomyAndRewards(ctx.store, channel, match, ctx.consumePreMatchSnapshots?.(match.id));
     return;
   }

@@ -168,6 +168,13 @@ export class SqliteMatchStore implements IMatchStore {
     return row ?? null;
   }
 
+  async getMatchStatsById(guildId: string, matchId: string) {
+    const row = this.db
+      .prepare('SELECT summary_json FROM match_history WHERE guild_id = ? AND LOWER(id) = LOWER(?) LIMIT 1')
+      .get(guildId, matchId.trim()) as { summary_json: string } | undefined;
+    return row?.summary_json ? (JSON.parse(row.summary_json) as Record<string, import('../types/match.js').PlayerMatchStats>) : null;
+  }
+
   async listRecentMatches(guildId: string, limit = 25) {
     return this.db
       .prepare(

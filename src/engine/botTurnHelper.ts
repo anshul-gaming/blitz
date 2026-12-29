@@ -37,11 +37,8 @@ export function maybeAutoPickBotToss(match: MatchState, rng = Math.random): Engi
 }
 
 function pickBotPossessionChoice(match: MatchState, optSet: ReturnType<typeof getDuelOptionSet>, rng: () => number): string {
-  const pool =
-    match.duel?.kind === 'DEF_MIDFIELD_VS_MID'
-      ? optSet.possessionOptions.filter((o) => o.id !== 'KEEP')
-      : optSet.possessionOptions;
-  return pickRandom(pool.length > 0 ? pool : optSet.possessionOptions, rng).id;
+  void match;
+  return pickRandom(optSet.possessionOptions, rng).id;
 }
 
 function pickBotFacingChoice(optSet: ReturnType<typeof getDuelOptionSet>, rng: () => number): string | string[] {

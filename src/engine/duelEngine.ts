@@ -7,7 +7,7 @@ import {
   is5v5Match, resolve5v5DuelTransitionSlots,
 } from './fiveVfiveEngine.js';
 import {
-  DUEL_ROLES, OPTION_META, enterShooting, finalizeTurnProgress, getSlot,
+  DUEL_ROLES, OPTION_META, enterShooting, finalizeTurnProgress,
   pushEvent, resolveSlotByNumberOrPos, toOptionDefs, transitionToDuel, type DuelOptionDef,
 } from './matchUtils.js';
 import type { DuelKind, DuelState, EngineResult, MatchState, PlayerSlot, Position, SetPieceKind, TeamId } from '../types/match.js';
@@ -262,12 +262,6 @@ function resolveDuel(
     match.stats[posSlot.userId]!.passesCompleted += 1;
     match.lastPasserUserId = posSlot.userId;
     match.lastPasserTeam = possTeam;
-  } else if (tr.clearPasser) {
-    const winnerMid = getSlot(match, defTeam, 'MID');
-    match.stats[winnerMid.userId]!.possessionWon += 1;
-    match.stats[posSlot.userId]!.possessionLost += 1;
-    match.lastPasserUserId = null;
-    match.lastPasserTeam = null;
   } else if (tr.gifEvent.startsWith('pass') || tr.gifEvent === 'long_pass_to_atk' || tr.gifEvent === 'through_pass_to_def') {
     match.stats[posSlot.userId]!.passesCompleted += 1;
   }

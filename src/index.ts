@@ -17,7 +17,9 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+  const client = new Client({
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+  });
   const store = await createMatchStore(config, logger);
   const controller = new MatchController(client, store, config, logger);
   const reminderService = new ReminderService(client, store, logger);
@@ -83,6 +85,10 @@ async function main(): Promise<void> {
           .catch(() => {});
       }
     }
+  });
+
+  client.on(Events.MessageCreate, async (message) => {
+    await controller.handleMessage(message).catch((err) => logger.error({ err }, 'Unhandled message handler error'));
   });
 
   process.on('unhandledRejection', (reason) => {
