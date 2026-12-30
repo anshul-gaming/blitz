@@ -258,11 +258,16 @@ export function buildStatsEmbed(username: string, row: CareerStatsRow | null): E
     );
 }
 
-export const PRIVACY_POLICY_URL = 'https://github.com/anshul-gaming/blitz/blob/main/PRIVACY.md';
-export const TERMS_OF_SERVICE_URL = 'https://github.com/anshul-gaming/blitz/blob/main/TERMS.md';
 export const SUPPORT_SERVER_URL = 'https://discord.gg/JaxNcfbrc4';
 
-export function buildHelpEmbed(): EmbedBuilder {
+export function buildHelpEmbed(urls?: { privacyUrl?: string; termsUrl?: string }): EmbedBuilder {
+  const privacy = urls?.privacyUrl?.trim();
+  const terms = urls?.termsUrl?.trim();
+  const policyParts = [
+    privacy ? `[Privacy Policy](${privacy})` : 'Click **Privacy Policy** below',
+    terms ? `[Terms of Service](${terms})` : 'Click **Terms of Service** below',
+    `[Support Server](${SUPPORT_SERVER_URL})`,
+  ];
   return new EmbedBuilder()
     .setColor(UI_THEME.embedNeutral)
     .setTitle('Blitz Football Commands')
@@ -274,7 +279,7 @@ export function buildHelpEmbed(): EmbedBuilder {
       { name: 'Community & Staff', value: '`/predict` `/fantasy` `/tournament` `/halloffame` `/lfmadmin` `/gif` `/image` `/botadmin` `/econadmin` `/shopadmin` `/questadmin` `/badgeadmin` `/profileadmin` `/voteadmin` `/predictadmin` `/logsetup`', inline: false },
       {
         name: 'Policies & Support',
-        value: `[Privacy Policy](${PRIVACY_POLICY_URL}) • [Terms of Service](${TERMS_OF_SERVICE_URL}) • [Support Server](${SUPPORT_SERVER_URL})`,
+        value: policyParts.join(' • '),
         inline: false,
       },
     )
