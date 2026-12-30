@@ -170,12 +170,19 @@ export async function buildRatingsBreakdownPayloads(match, targetUserId) {
         const fileName = `impact_${s.userId}.png`;
         const png = await renderImpactCardV2({ stats: s, displayName, teamName, avatarUrl: sl?.avatarUrl });
         files.push(new AttachmentBuilder(png, { name: fileName }));
+        const color = e.rating >= 7 ? UI_THEME.embedLive : UI_THEME.embedWarning;
         embeds.push(new EmbedBuilder()
-            .setColor(e.rating >= 7 ? UI_THEME.embedLive : UI_THEME.embedWarning)
+            .setColor(color)
             .setAuthor({ name: `${displayName} · Match Impact` })
             .setDescription(`Match Rating: **${e.rating.toFixed(1)} / 10** · Rank Change: **${rpStr} RP** · Impact: **${e.impactPoints.toFixed(1)} pts**`)
             .setImage(`attachment://${fileName}`)
-            .setFooter({ text: `Blitz Football · Match ${match.id}` }));
+            .setFooter(filtered.length === 1 ? null : { text: `Blitz Football · Match ${match.id}` }));
+        if (filtered.length === 1) {
+            const bannerEmbed = new EmbedBuilder().setColor(color).setFooter({ text: `Blitz Football · Match ${match.id}` });
+            files.push(...attachImageOverrideOrLocal(bannerEmbed, 'match_impact_cover', null, false));
+            if (bannerEmbed.data.image?.url)
+                embeds.push(bannerEmbed);
+        }
     }
     return { embeds, files };
 }
