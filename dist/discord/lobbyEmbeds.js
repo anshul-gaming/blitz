@@ -189,16 +189,21 @@ export function buildStatsEmbed(username, row) {
         `Goals / Assists: **${row.goals} / ${row.assists}** · Shots: **${row.shotsTaken}**\n` +
         `Saves: **${row.saves}** · Interceptions: **${row.interceptions}** · Tackles: **${row.tacklesWon}**`);
 }
-export const PRIVACY_POLICY_URL = 'https://github.com/anshul-gaming/blitz/blob/main/PRIVACY.md';
-export const TERMS_OF_SERVICE_URL = 'https://github.com/anshul-gaming/blitz/blob/main/TERMS.md';
 export const SUPPORT_SERVER_URL = 'https://discord.gg/JaxNcfbrc4';
-export function buildHelpEmbed() {
+export function buildHelpEmbed(urls) {
+    const privacy = urls?.privacyUrl?.trim();
+    const terms = urls?.termsUrl?.trim();
+    const policyParts = [
+        privacy ? `[Privacy Policy](${privacy})` : 'Click **Privacy Policy** below',
+        terms ? `[Terms of Service](${terms})` : 'Click **Terms of Service** below',
+        `[Support Server](${SUPPORT_SERVER_URL})`,
+    ];
     return new EmbedBuilder()
         .setColor(UI_THEME.embedNeutral)
         .setTitle('Blitz Football Commands')
         .addFields({ name: 'Match Play', value: '`/create` `/join` `/leave` `/kick` `/lfm` `/lineup` `/livescore` `/ratings` `/penalty`', inline: false }, { name: 'Tactics & Captains', value: '`/toss` `/start` `/swap` `/sub` `/subconfirm` `/ctn` `/ch` `/cc` `/formation` `/yeet` `/twoleg`', inline: false }, { name: 'Profile & Ranks', value: '`/profile` `/rank` `/stats` `/tprofile` `/badges` `/leaderboard` `/design`', inline: false }, { name: 'Economy & Quests', value: '`/bal` `/give` `/cd` `/daily` `/weekly` `/monthly` `/vote` `/reminders` `/shop` `/buy` `/inv` `/celebration` `/quests`', inline: false }, { name: 'Community & Staff', value: '`/predict` `/fantasy` `/tournament` `/halloffame` `/lfmadmin` `/gif` `/image` `/botadmin` `/econadmin` `/shopadmin` `/questadmin` `/badgeadmin` `/profileadmin` `/voteadmin` `/predictadmin` `/logsetup`', inline: false }, {
         name: 'Policies & Support',
-        value: `[Privacy Policy](${PRIVACY_POLICY_URL}) • [Terms of Service](${TERMS_OF_SERVICE_URL}) • [Support Server](${SUPPORT_SERVER_URL})`,
+        value: policyParts.join(' • '),
         inline: false,
     })
         .setFooter({ text: 'Use /botadmin for server permissions & staff commands' });

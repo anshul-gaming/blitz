@@ -4,7 +4,7 @@ import { handleGifCommand, handleGifPickerSelect } from './adminCommands.js';
 import { handleBotAdminCommand } from './botAdminCommands.js';
 import { runBotAutoStep } from './botAutoPlay.js';
 import { handleDesignCommand } from './designCommands.js';
-import { buildHelpEmbed } from './embeds.js';
+import { handleHelpButton, handleHelpCommand } from './helpCommands.js';
 import { routeAutocomplete, routeExtraSlashCommand } from './extraCommandRouter.js';
 import { capturePreMatchSnapshots } from './hallOfFameService.js';
 import { handleImpactButton, handleImpactMessageReply, handleImpactSelectMenu } from './matchImpactService.js';
@@ -215,10 +215,8 @@ export class MatchController {
             return;
         }
         const cmd = interaction.commandName;
-        if (cmd === 'help') {
-            await interaction.reply({ embeds: [buildHelpEmbed()], flags: MessageFlags.Ephemeral });
-            return;
-        }
+        if (cmd === 'help')
+            return handleHelpCommand(interaction, this.config);
         if (!this.ownerIds.has(interaction.user.id)) {
             if (await this.store.economy.isBlacklisted(interaction.guildId, interaction.user.id)) {
                 await interaction.reply({ content: '🚫 You are globally blacklisted from Blitz Football.', flags: MessageFlags.Ephemeral });
@@ -279,6 +277,8 @@ export class MatchController {
         await this.enqueue(interaction.channelId, () => executeMatchCommand(this, interaction));
     }
     handleButton(interaction) {
+        if (interaction.customId.startsWith('blitz_help:'))
+            return handleHelpButton(interaction, this.config);
         if (interaction.customId.startsWith('blitz_quest:'))
             return handleQuestTabButton(interaction, this.store);
         if (interaction.customId.startsWith('blitz_rank:'))
