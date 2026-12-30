@@ -5,6 +5,7 @@ import { ALL_STADIUMS } from '../engine/venueHelper.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
 import { renderBadgesVaultCard } from '../renderers/badgesCardCanvas.js';
 import { getOptionalImage } from './imageHelper.js';
+import { safeDefer, safeRespond } from './interactionReply.js';
 import { hasBotPermission, isBotOwner } from './permissionHelper.js';
 export async function handleBadgeAutocomplete(interaction, ownerIds) {
     const q = interaction.options.getFocused(true).value.trim().toLowerCase();
@@ -106,6 +107,7 @@ export async function handlePredictCommand(interaction, store, ownerIds) {
     const cmd = interaction.commandName;
     const sub = interaction.options.getSubcommand(true);
     if (cmd === 'predict') {
+        const deferred = await safeDefer(interaction, sub === 'submit');
         if (sub === 'list') {
             const list = await store.economy.listPredictions(guildId);
             const desc = list.length
@@ -117,7 +119,7 @@ export async function handlePredictCommand(interaction, store, ownerIds) {
                 })
                     .join('\n\n')
                 : '*No prediction matches created yet.*';
-            await interaction.reply({ embeds: [new EmbedBuilder().setColor(0x2f81f7).setTitle('🔮 Prediction Matches').setDescription(desc.slice(0, 4000))] });
+            await safeRespond(interaction, { embeds: [new EmbedBuilder().setColor(0x2f81f7).setTitle('🔮 Prediction Matches').setDescription(desc.slice(0, 4000))] }, deferred);
             return;
         }
         if (sub === 'leaderboard') {
@@ -125,7 +127,7 @@ export async function handlePredictCommand(interaction, store, ownerIds) {
             const desc = rows.length
                 ? rows.map((r, i) => `**${i + 1}.** <@${r.userId}> — **${r.points}** pts (${r.entriesCount} entries)`).join('\n')
                 : '*No prediction entries scored yet.*';
-            await interaction.reply({ embeds: [new EmbedBuilder().setColor(0x2f81f7).setTitle('🔮 Predictions Leaderboard!').setDescription(desc)] });
+            await safeRespond(interaction, { embeds: [new EmbedBuilder().setColor(0x2f81f7).setTitle('🔮 Predictions Leaderboard!').setDescription(desc)] }, deferred);
             return;
         }
         const matchId = interaction.options.getInteger('match_id', true);
@@ -135,10 +137,10 @@ export async function handlePredictCommand(interaction, store, ownerIds) {
             .map((s) => s.trim())
             .filter(Boolean);
         const res = await store.economy.submitPrediction(guildId, matchId, interaction.user.id, answers);
-        await interaction.reply({
+        await safeRespond(interaction, {
             content: res.ok ? `✅ Prediction locked in for match **#${matchId}**: \`${answers.join(', ')}\`` : `❌ ${res.error}`,
             flags: MessageFlags.Ephemeral,
-        });
+        }, deferred);
         return;
     }
     // /predictadmin

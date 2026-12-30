@@ -2,6 +2,7 @@ import { EmbedBuilder, MessageFlags } from 'discord.js';
 import { BSC_EMOJI, TOKEN_EMOJI } from '../engine/shopCatalog.js';
 import { DAY_MS, GIVE_COOLDOWN_MS, MONTH_MS, WEEK_MS, evaluatePeriodClaim, evaluateVoteClaim } from '../storage/economyLogic.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
+import { safeDefer, safeRespond } from './interactionReply.js';
 export { handleQuestsCommand } from './questCommands.js';
 function formatPeriodCooldownBlock(label, cmdName, econ, kind, now) {
     const ev = evaluatePeriodClaim(econ, kind, now);
@@ -15,6 +16,7 @@ export async function handleBalanceOrClaimCommand(interaction, store) {
     const guildId = interaction.guildId;
     const cmd = interaction.commandName;
     if (cmd === 'cd') {
+        const deferred = await safeDefer(interaction);
         const target = interaction.options.getUser('player') ?? interaction.user;
         const safeName = resolveSafeDisplayName(target.displayName || target.globalName, target.username);
         const now = Date.now();
@@ -50,7 +52,7 @@ export async function handleBalanceOrClaimCommand(interaction, store) {
             voteBlock,
             `──────────────────────\n🔥 **Daily Streak:** **${econ.dailyStreak}** day(s)`,
         ].join('\n\n'));
-        await interaction.reply({ embeds: [embed] });
+        await safeRespond(interaction, { embeds: [embed] }, deferred);
         return;
     }
     if (cmd === 'give') {
@@ -60,19 +62,20 @@ export async function handleBalanceOrClaimCommand(interaction, store) {
             await interaction.reply({ content: '❌ Pick another human player to transfer BFC to.', flags: MessageFlags.Ephemeral });
             return;
         }
+        const deferred = await safeDefer(interaction);
         if (await store.economy.isBlacklisted(guildId, target.id)) {
-            await interaction.reply({ content: '🚫 Cannot transfer BFC to a blacklisted user.', flags: MessageFlags.Ephemeral });
+            await safeRespond(interaction, { content: '🚫 Cannot transfer BFC to a blacklisted user.', flags: MessageFlags.Ephemeral }, deferred);
             return;
         }
         const now = Date.now();
         const res = await store.economy.transferCash(guildId, interaction.user.id, target.id, amount, now);
         if (!res.ok) {
             const cdMsg = res.nextAt ? ` Next transfer available <t:${Math.floor(res.nextAt / 1000)}:R>.` : '';
-            await interaction.reply({ content: `❌ ${res.error}${cdMsg}`, flags: MessageFlags.Ephemeral });
+            await safeRespond(interaction, { content: `❌ ${res.error}${cdMsg}`, flags: MessageFlags.Ephemeral }, deferred);
             return;
         }
         const nextUnix = Math.floor((res.nextAt ?? now + GIVE_COOLDOWN_MS) / 1000);
-        await interaction.reply({
+        await safeRespond(interaction, {
             embeds: [
                 new EmbedBuilder()
                     .setColor(0x22c55e)
@@ -82,10 +85,11 @@ export async function handleBalanceOrClaimCommand(interaction, store) {
                     `• **Recipient Balance:** **${res.recipientCash.toLocaleString()}** ${BSC_EMOJI}\n` +
                     `• **Cooldown (10m):** Next \`/give\` ready <t:${nextUnix}:R>`),
             ],
-        });
+        }, deferred);
         return;
     }
     if (cmd === 'bal') {
+        const deferred = await safeDefer(interaction);
         const target = interaction.options.getUser('player') ?? interaction.user;
         const safeName = resolveSafeDisplayName(target.displayName || target.globalName, target.username);
         const econ = await store.economy.getEconomy(guildId, target.id);
@@ -99,18 +103,19 @@ export async function handleBalanceOrClaimCommand(interaction, store) {
             '',
             `🔥 **Daily Streak:** ${econ.dailyStreak} day(s)`,
         ].join('\n'));
-        await interaction.reply({ embeds: [embed] });
+        await safeRespond(interaction, { embeds: [embed] }, deferred);
         return;
     }
+    const deferred = await safeDefer(interaction);
     const kind = cmd === 'weekly' ? 'weekly' : cmd === 'monthly' ? 'monthly' : 'daily';
     const now = Date.now();
     const res = await store.economy.claimPeriodReward(guildId, interaction.user.id, kind, now);
     if (!res.ok) {
         const nextUnix = Math.floor((res.nextAt ?? now) / 1000);
-        await interaction.reply({
+        await safeRespond(interaction, {
             embeds: [new EmbedBuilder().setColor(0xef4444).setTitle(`⏳ ${kind.toUpperCase()} Cooldown`).setDescription(`Next claim available <t:${nextUnix}:R>.`)],
             flags: MessageFlags.Ephemeral,
-        });
+        }, deferred);
         return;
     }
     const offset = kind === 'daily' ? DAY_MS : kind === 'weekly' ? WEEK_MS : MONTH_MS;
@@ -122,5 +127,5 @@ export async function handleBalanceOrClaimCommand(interaction, store) {
         .setDescription(`**+${res.amount.toLocaleString()}** ${BSC_EMOJI} added!\n` +
         `Balance: **${res.econ.cash.toLocaleString()}** ${BSC_EMOJI}` +
         (kind === 'daily' ? `\n🔥 Daily Streak: **${res.streak} day(s)**` : ''));
-    await interaction.reply({ embeds: [embed] });
+    await safeRespond(interaction, { embeds: [embed] }, deferred);
 }

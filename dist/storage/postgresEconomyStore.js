@@ -69,12 +69,14 @@ export class PostgresEconomyStore extends PostgresCommunityStore {
     }
     async addCash(guildId, userId, deltaCash, deltaTokens = 0) {
         const scope = toGlobalScope(guildId);
+        const cleanCash = Math.max(-1_000_000_000_000_000, Math.min(1_000_000_000_000_000, Math.trunc(deltaCash)));
+        const cleanTokens = Math.max(-2_000_000_000, Math.min(2_000_000_000, Math.trunc(deltaTokens)));
         const res = await this.pgPool.query(`INSERT INTO user_economy (guild_id, user_id, cash, tokens, stamina, stamina_updated_at)
-       VALUES ($1, $2, GREATEST(0, 5000 + $3), GREATEST(0, $4), 5, $5)
+       VALUES ($1, $2, GREATEST(0::bigint, 5000::bigint + $3::bigint), GREATEST(0, $4::int), 5, $5::bigint)
        ON CONFLICT (guild_id, user_id) DO UPDATE SET
-         cash = GREATEST(0, user_economy.cash + $3),
-         tokens = GREATEST(0, user_economy.tokens + $4)
-       RETURNING *`, [scope, userId, Math.trunc(deltaCash), Math.trunc(deltaTokens), Date.now()]);
+         cash = GREATEST(0::bigint, user_economy.cash + $3::bigint),
+         tokens = GREATEST(0, user_economy.tokens + $4::int)
+       RETURNING *`, [scope, userId, cleanCash, cleanTokens, Date.now()]);
         return this.mapEconRow(res.rows[0], scope, userId);
     }
     async purchaseShopItem(guildId, userId, kind, key, priceBsc, now = Date.now()) {
@@ -87,7 +89,7 @@ export class PostgresEconomyStore extends PostgresCommunityStore {
             const cash = Number(row.cash ?? 0);
             if (cash < priceBsc)
                 return { ok: false, cash };
-            const upd = await client.query('UPDATE user_economy SET cash = cash - $1 WHERE guild_id = $2 AND user_id = $3 RETURNING cash', [priceBsc, scope, userId]);
+            const upd = await client.query('UPDATE user_economy SET cash = GREATEST(0::bigint, cash - $1::bigint) WHERE guild_id = $2 AND user_id = $3 RETURNING cash', [priceBsc, scope, userId]);
             await client.query('INSERT INTO user_inventory (guild_id, user_id, item_kind, item_key, acquired_at) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING', [scope, userId, kind, normKey, now]);
             return { ok: true, cash: Number(upd.rows[0]?.cash ?? cash - priceBsc) };
         });
@@ -100,7 +102,7 @@ export class PostgresEconomyStore extends PostgresCommunityStore {
             if (!ev.ok)
                 return { ok: false, nextAt: ev.nextAt, error: ev.error, econ };
             const col = kind === 'daily' ? 'last_daily_at' : kind === 'weekly' ? 'last_weekly_at' : 'last_monthly_at';
-            const upd = await client.query(`UPDATE user_economy SET cash = cash + $1, daily_streak = $2, ${col} = $3 WHERE guild_id = $4 AND user_id = $5 RETURNING *`, [ev.amount, ev.nextStreak, ev.nextClaimedAt, scope, userId]);
+            const upd = await client.query(`UPDATE user_economy SET cash = cash + $1::bigint, daily_streak = $2, ${col} = $3::bigint WHERE guild_id = $4 AND user_id = $5 RETURNING *`, [ev.amount, ev.nextStreak, ev.nextClaimedAt, scope, userId]);
             return { ok: true, amount: ev.amount, streak: ev.nextStreak, econ: this.mapEconRow(upd.rows[0], scope, userId) };
         });
     }
@@ -174,12 +176,12 @@ export class PostgresEconomyStore extends PostgresCommunityStore {
         const sets = [];
         const args = [];
         if (p.cash !== undefined) {
-            args.push(Math.max(0, Math.trunc(p.cash)));
-            sets.push(`cash = $${args.length}`);
+            args.push(Math.max(0, Math.min(1_000_000_000_000_000, Math.trunc(p.cash))));
+            sets.push(`cash = $${args.length}::bigint`);
         }
         if (p.tokens !== undefined) {
-            args.push(Math.max(0, Math.trunc(p.tokens)));
-            sets.push(`tokens = $${args.length}`);
+            args.push(Math.max(0, Math.min(2_000_000_000, Math.trunc(p.tokens))));
+            sets.push(`tokens = $${args.length}::int`);
         }
         if (sets.length === 0)
             return this.getEconomy(scope, userId);

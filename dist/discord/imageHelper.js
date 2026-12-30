@@ -32,119 +32,25 @@ const STADIUM_IMAGE_SPECS = STADIUM_IMAGE_META.map((s) => ({
     defaultFile: s.defaultFile,
 }));
 export const BOT_IMAGE_SPECS = [
-    {
-        key: 'classic_lobby',
-        label: 'Classic Lobby Image',
-        description: 'Big image shown in Classic lobbies (/create, /join, /lineup).',
-        defaultFolder: 'modes',
-        defaultFile: 'classic_start.jpg',
-    },
-    {
-        key: 'knockout_lobby',
-        label: 'Knockout Lobby Image',
-        description: 'Big image shown in Knockout lobbies (/create, /join, /lineup).',
-        defaultFolder: 'modes',
-        defaultFile: 'knockout_start.jpg',
-    },
-    {
-        key: 'tournament_lobby',
-        label: 'Tournament Lobby Image',
-        description: 'Big image shown in Tournament lobbies (/create, /join, /lineup).',
-        defaultFolder: 'modes',
-        defaultFile: 'knockout_start.jpg',
-    },
+    { key: 'classic_lobby', label: 'Classic Lobby Image', description: 'Optional override for Classic lobbies (/create).', defaultFolder: 'modes', defaultFile: 'classic_start.jpg' },
+    { key: 'knockout_lobby', label: 'Knockout Lobby Image', description: 'Optional override for Knockout lobbies (/create).', defaultFolder: 'modes', defaultFile: 'knockout_start.jpg' },
+    { key: 'tournament_lobby', label: 'Tournament Lobby Image', description: 'Optional override for Tournament lobbies (/create).', defaultFolder: 'modes', defaultFile: 'knockout_start.jpg' },
     ...STADIUM_IMAGE_SPECS,
-    {
-        key: 'kickoff_base',
-        label: 'Kickoff Lineup Image (/start)',
-        description: 'Main "Kick Off!" image on /start with Team 1 vs Team 2 lineups & 0:0.',
-        defaultFolder: 'match',
-        defaultFile: 'kickoff_stadium_base.png',
-    },
-    {
-        key: 'vs_cover',
-        label: 'Duel VS Card Background',
-        description: 'Optional background behind both player avatars during turn duels.',
-        defaultFolder: 'match',
-        defaultFile: 'vs_match.png',
-    },
-    {
-        key: 'scoreboard_cover',
-        label: 'Modern Live Scoreboard Backdrop',
-        description: 'Background behind Modern Live Scoreboard & Full Lineup cards.',
-        defaultFolder: 'match',
-        defaultFile: 'scoreboard_default.png',
-    },
-    {
-        key: 'legacy_scoreboard_cover',
-        label: 'Legacy Match Scoreboard Backdrop',
-        description: 'Background behind Legacy Design scoreboard cards (MATCH sidebar).',
-        defaultFolder: 'match',
-        defaultFile: 'legacy_scoreboard_default.png',
-    },
-    {
-        key: 'halftime_cover',
-        label: 'Half-Time Break Card Backdrop',
-        description: 'Background behind Half-Time (45\') scoreboard cards (Modern & Legacy).',
-        defaultFolder: 'match',
-        defaultFile: 'halftime_default.png',
-    },
-    {
-        key: 'goal_cover',
-        label: 'Goal Livescore Card Backdrop',
-        description: 'Background behind the compact Goal Livescore banner after each goal.',
-        defaultFolder: 'match',
-        defaultFile: 'goal_scoreboard_default.png',
-    },
-    {
-        key: 'fulltime_cover',
-        label: 'Full-Time Report Card Backdrop',
-        description: 'Background behind Full-Time MOTM & Ratings report cards.',
-        defaultFolder: 'match',
-        defaultFile: 'fulltime_report_default.png',
-    },
-    {
-        key: 'badges_cover',
-        label: 'Badges Vault Card Backdrop (/badges)',
-        description: 'Background behind the /badges visual vault card.',
-        defaultFolder: 'match',
-        defaultFile: 'badges_vault_default.png',
-    },
-    {
-        key: 'default_profile_banner',
-        label: 'Default Profile Banner (/profile)',
-        description: 'Fallback profile banner when a player has not equipped a custom banner.',
-        defaultFolder: 'match',
-        defaultFile: 'profile_banner_default.png',
-    },
-    {
-        key: 'rank_ladder',
-        label: 'Global Rank Ladder Banner (/rank All Matches)',
-        description: 'Slanted progression banner for Global Division / All Matches (0–1500 RP).',
-        defaultFolder: 'ranks',
-        defaultFile: 'rank_ladder_banner.png',
-    },
-    {
-        key: 'rank_ladder_tournament',
-        label: 'Tournament Rank Ladder Banner (/rank Champions)',
-        description: 'Slanted progression banner for Champions Division / Official Tournaments (0–550 RP).',
-        defaultFolder: 'ranks',
-        defaultFile: 'rank_ladder_tournament.png',
-    },
-    {
-        key: 'match_impact_cover',
-        label: 'Match Impact Banner (Raw Stats Impact Card)',
-        description: 'Banner image shown inside Match Impact embeds from Full-Time Raw Statistics.',
-        defaultFolder: 'match',
-        defaultFile: 'match_impact.jpg',
-    },
-    {
-        key: 'forfeit',
-        label: 'Match Cancel Image (/yeet)',
-        description: 'Optional image shown when a match is cancelled with /yeet.',
-        defaultFolder: 'match',
-        defaultFile: 'forfeit.png',
-    },
+    { key: 'kickoff_base', label: 'Kickoff Lineup Image (/start)', description: 'Optional override for Kick Off graphic on /start.', defaultFolder: 'match', defaultFile: 'kickoff_stadium_base.png' },
+    { key: 'vs_cover', label: 'Duel VS Card Background', description: 'Optional background for VS duel cards.', defaultFolder: 'match', defaultFile: 'vs_match.png' },
+    { key: 'scoreboard_cover', label: 'Modern Live Scoreboard Backdrop', description: 'Background behind Live Scoreboard cards.', defaultFolder: 'match', defaultFile: 'scoreboard_default.png' },
+    { key: 'legacy_scoreboard_cover', label: 'Legacy Match Scoreboard Backdrop', description: 'Background behind Legacy scoreboard cards (MATCH sidebar).', defaultFolder: 'match', defaultFile: 'legacy_scoreboard_default.png' },
+    { key: 'halftime_cover', label: 'Half-Time Break Card Backdrop', description: 'Background behind Half-Time break cards.', defaultFolder: 'match', defaultFile: 'halftime_default.png' },
+    { key: 'goal_cover', label: 'Goal Livescore Card Backdrop', description: 'Background behind the Goal Livescore banner after each goal.', defaultFolder: 'match', defaultFile: 'goal_scoreboard_default.png' },
+    { key: 'fulltime_cover', label: 'Full-Time Report Card Backdrop', description: 'Background behind Full-Time MOTM & Ratings cards.', defaultFolder: 'match', defaultFile: 'fulltime_report_default.png' },
+    { key: 'badges_cover', label: 'Badges Vault Card Backdrop (/badges)', description: 'Background behind the /badges visual vault card.', defaultFolder: 'match', defaultFile: 'badges_vault_default.png' },
+    { key: 'default_profile_banner', label: 'Default Profile Banner (/profile)', description: 'Fallback profile banner when a player has no custom banner.', defaultFolder: 'match', defaultFile: 'profile_banner_default.png' },
+    { key: 'rank_ladder', label: 'Global Rank Ladder Banner (/rank All Matches)', description: 'Slanted progression banner for Global Division (0–1500 RP).', defaultFolder: 'ranks', defaultFile: 'rank_ladder_banner.png' },
+    { key: 'rank_ladder_tournament', label: 'Tournament Rank Ladder Banner (/rank Champions)', description: 'Slanted progression banner for Champions Division (0–550 RP).', defaultFolder: 'ranks', defaultFile: 'rank_ladder_tournament.png' },
+    { key: 'match_impact_cover', label: 'Match Impact Banner (Legacy Fallback)', description: 'Optional banner slot for legacy match impact embeds.', defaultFolder: 'match', defaultFile: 'match_impact.jpg' },
+    { key: 'team1_crest', label: 'Team 1 Default Crest', description: 'Default shield crest shown for Team 1 (Home) across matchday, goal & scoreboard cards.', defaultFolder: 'match', defaultFile: 'team1_crest.jpg' },
+    { key: 'team2_crest', label: 'Team 2 Default Crest', description: 'Default shield crest shown for Team 2 (Away) across matchday, goal & scoreboard cards.', defaultFolder: 'match', defaultFile: 'team2_crest.jpg' },
+    { key: 'forfeit', label: 'Match Cancel Image (/yeet)', description: 'Optional image shown when a match is cancelled with /yeet.', defaultFolder: 'match', defaultFile: 'forfeit.png' },
 ];
 export const IMAGE_SLOT_CHOICES = BOT_IMAGE_SPECS.map((s) => ({
     name: `${s.label} (${s.key})`.slice(0, 100),
@@ -152,9 +58,7 @@ export const IMAGE_SLOT_CHOICES = BOT_IMAGE_SPECS.map((s) => ({
 }));
 export function resolveImageSlotInput(raw) {
     const norm = raw.trim().toLowerCase();
-    return BOT_IMAGE_SPECS.find((s) => s.key === norm ||
-        s.label.toLowerCase() === norm ||
-        `${s.label} (${s.key})`.toLowerCase() === norm);
+    return BOT_IMAGE_SPECS.find((s) => s.key === norm || s.label.toLowerCase() === norm || `${s.label} (${s.key})`.toLowerCase() === norm);
 }
 export function getImageSlotSpec(key) {
     return BOT_IMAGE_SPECS.find((s) => s.key === key) ?? BOT_IMAGE_SPECS[0];
@@ -171,10 +75,7 @@ export function resolveLobbyImageKey(mode, matchType) {
     return 'classic_lobby';
 }
 export function resolveStadiumImageKey(stadiumName) {
-    const low = (stadiumName ?? '')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase();
+    const low = (stadiumName ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     return STADIUM_IMAGE_META.find((s) => s.needles.some((n) => low.includes(n)))?.key ?? 'stadium_venue';
 }
 export async function getOptionalImage(store, _guildId, key) {
@@ -191,6 +92,15 @@ export async function getOptionalImage(store, _guildId, key) {
     catch {
         return null;
     }
+}
+export async function getCrestOverrideUrls(store, guildId) {
+    if (!store)
+        return {};
+    const [t1, t2] = await Promise.all([
+        getOptionalImage(store, guildId, 'team1_crest'),
+        getOptionalImage(store, guildId, 'team2_crest'),
+    ]);
+    return { t1, t2 };
 }
 export async function getScoreboardCoverUrl(store, match) {
     if (!store)
@@ -235,6 +145,10 @@ export async function buildForfeitNoticePayload(store, guildId, headline) {
     if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl)) {
         return { content: headline, embeds: [], components: [], files: [] };
     }
-    const embed = new EmbedBuilder().setColor(0xef4444).setTitle(headline).setImage(cleanUrl);
-    return { content: headline, embeds: [embed], components: [], files: [] };
+    const embed = new EmbedBuilder().setColor(0xef4444).setImage(cleanUrl);
+    if (/\*\*|<[@#]/.test(headline))
+        embed.setDescription(headline);
+    else
+        embed.setTitle(headline);
+    return { content: '', embeds: [embed], components: [], files: [] };
 }

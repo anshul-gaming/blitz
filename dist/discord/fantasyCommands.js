@@ -1,4 +1,5 @@
 import { EmbedBuilder, MessageFlags } from 'discord.js';
+import { safeDefer, safeRespond } from './interactionReply.js';
 import { hasBotPermission } from './permissionHelper.js';
 export async function handleFantasyCommand(interaction, store, ownerIds) {
     const guildId = interaction.guildId;
@@ -26,28 +27,30 @@ export async function handleFantasyCommand(interaction, store, ownerIds) {
             await interaction.reply({ content: '❌ Pick 3 distinct players for your Fantasy squad.', flags: MessageFlags.Ephemeral });
             return;
         }
+        const deferred = await safeDefer(interaction);
         const team = await store.economy.saveFantasyTeam(guildId, interaction.user.id, teamName, ids);
-        await interaction.reply({
+        await safeRespond(interaction, {
             embeds: [
                 new EmbedBuilder()
                     .setColor(0x0ea5e9)
                     .setTitle(`🌟 Fantasy Squad Saved: ${team.teamName}`)
                     .setDescription(team.rosterIds.map((id, i) => `**${i + 1}.** <@${id}>`).join('\n')),
             ],
-        });
+        }, deferred);
         return;
     }
     if (sub === 'myteam') {
+        const deferred = await safeDefer(interaction);
         const target = interaction.options.getUser('player') ?? interaction.user;
         const [team, settings] = await Promise.all([
             store.economy.getFantasyTeam(guildId, target.id),
             store.economy.getFantasySettings(guildId),
         ]);
         if (!team) {
-            await interaction.reply({ content: `*${target.username} hasn't drafted a Fantasy team yet.* Run \`/fantasy create\`.`, flags: MessageFlags.Ephemeral });
+            await safeRespond(interaction, { content: `*${target.username} hasn't drafted a Fantasy team yet.* Run \`/fantasy create\`.`, flags: MessageFlags.Ephemeral }, deferred);
             return;
         }
-        await interaction.reply({
+        await safeRespond(interaction, {
             embeds: [
                 new EmbedBuilder()
                     .setColor(0x38bdf8)
@@ -55,15 +58,16 @@ export async function handleFantasyCommand(interaction, store, ownerIds) {
                     .setDescription(`Status: ${settings.enabled ? '🟢 Active' : '🔴 Paused'} • Total Points: **${team.totalPoints.toFixed(1)}**\n\n` +
                     team.rosterIds.map((id, i) => `**${i + 1}.** <@${id}>`).join('\n')),
             ],
-        });
+        }, deferred);
         return;
     }
     // leaderboard
+    const deferred = await safeDefer(interaction);
     const teams = await store.economy.getFantasyLeaderboard(guildId, 15);
     const desc = teams.length
         ? teams.map((t, i) => `**${i + 1}. ${t.teamName}** (<@${t.userId}>) — **${t.totalPoints.toFixed(1)}** pts`).join('\n')
         : '*No fantasy teams drafted yet. Use `/fantasy create`!*';
-    await interaction.reply({
+    await safeRespond(interaction, {
         embeds: [new EmbedBuilder().setColor(0xfacc15).setTitle('🏆 Fantasy League Leaderboard').setDescription(desc)],
-    });
+    }, deferred);
 }

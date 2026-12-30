@@ -2,6 +2,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlag
 import { BSC_EMOJI } from '../engine/shopCatalog.js';
 import { VOTE_COOLDOWN_MS, evaluateVoteClaim } from '../storage/economyLogic.js';
 import { isValidHttpUrl } from './gifHelper.js';
+import { safeDefer, safeRespond } from './interactionReply.js';
 import { hasBotPermission } from './permissionHelper.js';
 function resolveVotePageUrl(interaction, configuredUrl) {
     if (configuredUrl && isValidHttpUrl(configuredUrl))
@@ -30,6 +31,8 @@ async function checkTopggApiVoted(botId, userId, token) {
 export async function handleVoteCommand(interaction, store) {
     const guildId = interaction.guildId;
     const userId = interaction.user.id;
+    const action = interaction.options.getString('action') ?? 'claim';
+    const deferred = await safeDefer(interaction, action !== 'status');
     const settings = await store.economy.getTopggSettings(guildId);
     const voteUrl = resolveVotePageUrl(interaction, settings.voteUrl);
     if (!settings.unlocked) {
@@ -41,22 +44,21 @@ export async function handleVoteCommand(interaction, store) {
             (settings.weekendBonus ? ' (**2x on Weekends!**)' : '') +
             ' and track your vote timer in `/cd`.')
             .setFooter({ text: 'Admins can run /voteadmin unlock once Top.gg verification completes.' });
-        await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+        await safeRespond(interaction, { embeds: [embed], flags: MessageFlags.Ephemeral }, deferred);
         return;
     }
     const now = Date.now();
     const rec = await store.economy.getTopggVote(guildId, userId);
-    const action = interaction.options.getString('action') ?? 'claim';
     if (action === 'reminder') {
         const updated = await store.economy.setTopggReminder(guildId, userId, !rec.reminderOptIn);
         await store.economy.setReminderEnabled(guildId, userId, updated.reminderOptIn).catch(() => { });
         if (updated.reminderOptIn && rec.lastVoteAt > 0 && rec.lastVoteAt + VOTE_COOLDOWN_MS > now) {
             await store.economy.scheduleReminder(guildId, userId, 'vote', rec.lastVoteAt + VOTE_COOLDOWN_MS).catch(() => { });
         }
-        await interaction.reply({
+        await safeRespond(interaction, {
             content: updated.reminderOptIn ? '🔔 **12h Top.gg Vote Reminder** enabled!' : '🔕 **12h Top.gg Vote Reminder** disabled.',
             flags: MessageFlags.Ephemeral,
-        });
+        }, deferred);
         return;
     }
     const linkRow = new ActionRowBuilder().addComponents(new ButtonBuilder().setLabel('Vote on Top.gg').setStyle(ButtonStyle.Link).setURL(voteUrl));
@@ -68,7 +70,7 @@ export async function handleVoteCommand(interaction, store) {
             .setTitle('⏳ Top.gg Vote Cooldown')
             .setDescription(`You can vote & claim again <t:${nextUnix}:R> (<t:${nextUnix}:t>).\n` +
             `🗳️ **Total Votes:** ${rec.totalVotes} • 🔥 **Vote Streak:** ${rec.voteStreak}`);
-        await interaction.reply({ embeds: [embed], components: [linkRow], flags: MessageFlags.Ephemeral });
+        await safeRespond(interaction, { embeds: [embed], components: [linkRow], flags: MessageFlags.Ephemeral }, deferred);
         return;
     }
     if (action === 'status') {
@@ -78,12 +80,12 @@ export async function handleVoteCommand(interaction, store) {
             .setDescription(`✅ Your **12h Vote** is ready for **+${cd.amount.toLocaleString()}** ${BSC_EMOJI}${cd.isWeekend ? ' *(Weekend 2x!)*' : ''}!\n` +
             `🗳️ **Total Votes:** ${rec.totalVotes} • 🔥 **Streak:** ${rec.voteStreak}\n` +
             'Click below to vote, then run `/vote` to claim.');
-        await interaction.reply({ embeds: [embed], components: [linkRow] });
+        await safeRespond(interaction, { embeds: [embed], components: [linkRow] }, deferred);
         return;
     }
     const token = process.env.TOPGG_TOKEN?.trim() ?? '';
     if (!token) {
-        await interaction.reply({
+        await safeRespond(interaction, {
             embeds: [
                 new EmbedBuilder()
                     .setColor(0xf59e0b)
@@ -92,10 +94,10 @@ export async function handleVoteCommand(interaction, store) {
             ],
             components: [linkRow],
             flags: MessageFlags.Ephemeral,
-        });
+        }, deferred);
         return;
     }
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await safeDefer(interaction, true);
     const botId = interaction.client.user?.id || process.env.DISCORD_CLIENT_ID || '';
     const apiRes = await checkTopggApiVoted(botId, userId, token);
     if (!apiRes.ok) {

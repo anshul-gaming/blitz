@@ -5,6 +5,7 @@ import { computeMatchRankDelta } from '../engine/rankSystem.js';
 import { PostgresAdminStore } from './postgresAdminStore.js';
 import { PostgresEconomyStore } from './postgresEconomyStore.js';
 import { PostgresProfileStore } from './postgresProfileStore.js';
+import { installPgPoolRetry, isTransientPgError } from './pgRetry.js';
 import { buildPgPoolConfig, initPostgresSchema } from './postgresSchema.js';
 import { GLOBAL_SCOPE_ID, METRIC_COLUMNS, computeMvpUserId, toGlobalScope, } from './types.js';
 export { buildPgPoolConfig } from './postgresSchema.js';
@@ -28,12 +29,15 @@ export class PostgresMatchStore {
     profileStore;
     economy;
     constructor(databaseUrlOrPool, sslRejectUnauthorized = false, logger) {
-        this.pool =
-            typeof databaseUrlOrPool === 'string'
-                ? new Pool(buildPgPoolConfig(databaseUrlOrPool, sslRejectUnauthorized))
-                : databaseUrlOrPool;
+        this.pool = installPgPoolRetry(typeof databaseUrlOrPool === 'string'
+            ? new Pool(buildPgPoolConfig(databaseUrlOrPool, sslRejectUnauthorized))
+            : databaseUrlOrPool);
         if (typeof this.pool.on === 'function') {
             this.pool.on('error', (err) => {
+                if (isTransientPgError(err)) {
+                    logger?.debug({ code: err.code }, 'Idle PostgreSQL socket recycled');
+                    return;
+                }
                 if (logger)
                     logger.warn({ err }, 'Idle PostgreSQL pool client error');
                 else
@@ -46,6 +50,12 @@ export class PostgresMatchStore {
     }
     async init() {
         await initPostgresSchema(this.pool);
+        // Warm in-memory governance caches so hot paths (blacklist / LFM settings) don't block slash command ACKs.
+        await Promise.allSettled([
+            this.economy.isBlacklisted(GLOBAL_SCOPE_ID, '__warmup__'),
+            this.economy.getGuildSettings(GLOBAL_SCOPE_ID),
+            this.economy.getTopggSettings(GLOBAL_SCOPE_ID),
+        ]);
     }
     async saveActiveMatch(match) {
         await this.pool.query(`INSERT INTO active_matches (channel_id, match_id, guild_id, state_json, updated_at)

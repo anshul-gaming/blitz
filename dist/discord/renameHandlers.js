@@ -1,7 +1,7 @@
 import { ActionRowBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, } from 'discord.js';
 import { getActorCaptainTeam } from '../engine/matchUtils.js';
 import { changeTeamName } from '../engine/stateMachine.js';
-import { getOptionalImage, getScoreboardCoverUrl, resolveLobbyImageKey } from './imageHelper.js';
+import { getCrestOverrideUrls, getOptionalImage, getScoreboardCoverUrl, resolveLobbyImageKey } from './imageHelper.js';
 import { buildLineupOrLivescorePayloadAsync } from './lobbyEmbeds.js';
 export async function handleRenameTeamButton(ctx, interaction, matchId, teamId) {
     const match = ctx.matches.get(interaction.channelId);
@@ -56,9 +56,12 @@ export async function handleRenameTeamModal(ctx, interaction) {
             return;
         }
         await ctx.persistAndReschedule(match);
-        const lobbyImg = await getOptionalImage(ctx.store, match.guildId, resolveLobbyImageKey(match.mode));
-        const sbCover = await getScoreboardCoverUrl(ctx.store, match);
-        const updatedPayload = await buildLineupOrLivescorePayloadAsync(match, res.events.join('\n'), lobbyImg, sbCover);
+        const [lobbyImg, sbCover, crestUrls] = await Promise.all([
+            getOptionalImage(ctx.store, match.guildId, resolveLobbyImageKey(match.mode, match.matchType)),
+            getScoreboardCoverUrl(ctx.store, match),
+            getCrestOverrideUrls(ctx.store, match.guildId),
+        ]);
+        const updatedPayload = await buildLineupOrLivescorePayloadAsync(match, undefined, lobbyImg, sbCover, crestUrls);
         const ch = await ctx.getSendableChannel(channelId);
         if (interaction.message && ch && 'messages' in ch) {
             await ch.messages

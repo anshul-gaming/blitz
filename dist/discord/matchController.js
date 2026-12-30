@@ -10,6 +10,7 @@ import { capturePreMatchSnapshots } from './hallOfFameService.js';
 import { handleImpactButton, handleImpactMessageReply, handleImpactSelectMenu } from './matchImpactService.js';
 import { PenaltyDuelController } from './penaltyDuelController.js';
 import { handleLeaderboardCommand, handleLeaderboardSelect } from './leaderboardCommands.js';
+import { safeDefer } from './interactionReply.js';
 import { handleLfmCommand } from './lfmCommands.js';
 import { handleRenameTeamModal } from './renameHandlers.js';
 import { resolveOwnerIds } from './gifHelper.js';
@@ -222,8 +223,11 @@ export class MatchController {
             return this.penaltyDuels.handleSlashCommand(interaction);
         if (cmd === 'lfm' || cmd === 'lfmadmin')
             return handleLfmCommand(this, interaction);
-        if (cmd === 'twoleg')
+        if (cmd === 'twoleg') {
+            if (interaction.options.getSubcommand(false) !== 'status')
+                await safeDefer(interaction);
             return this.enqueue(interaction.channelId, () => handleTwoLegCommand(this, interaction));
+        }
         if (cmd === 'botadmin') {
             if (interaction.options.getSubcommand() === 'fillbots')
                 return handleFillBotsCommand(this, interaction);

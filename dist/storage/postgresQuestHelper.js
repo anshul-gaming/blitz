@@ -1,20 +1,32 @@
 import { resolvePlayerQuestsForPeriod } from '../engine/matchRewards.js';
+import { isTransientPgError } from './pgRetry.js';
 import { GLOBAL_SCOPE_ID, toGlobalScope } from './types.js';
 const dailyQuestCache = new Map();
 export async function withPgTransaction(pool, fn) {
-    const client = await pool.connect();
-    try {
-        await client.query('BEGIN');
-        const result = await fn(client);
-        await client.query('COMMIT');
-        return result;
-    }
-    catch (err) {
-        await client.query('ROLLBACK').catch(() => { });
-        throw err;
-    }
-    finally {
-        client.release();
+    for (let attempt = 0;; attempt++) {
+        const client = await pool.connect();
+        let bodyStarted = false;
+        let failed = false;
+        try {
+            await client.query('BEGIN');
+            bodyStarted = true;
+            const result = await fn(client);
+            await client.query('COMMIT');
+            return result;
+        }
+        catch (err) {
+            failed = true;
+            await client.query('ROLLBACK').catch(() => { });
+            const code = err?.code ?? '';
+            const retryable = attempt < 2 &&
+                (code === '40001' || code === '40P01' || (!bodyStarted && isTransientPgError(err)));
+            if (!retryable)
+                throw err;
+        }
+        finally {
+            client.release(failed ? true : undefined);
+        }
+        await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
     }
 }
 async function getDailyQuestOverridesPg(pool, guildId, questDate) {
@@ -111,8 +123,8 @@ export async function applyQuestIncrementsPg(pool, guildId, userId, questDate, i
         }
         if (totalReward > 0) {
             await client.query(`INSERT INTO user_economy (guild_id, user_id, cash, tokens, stamina, stamina_updated_at)
-         VALUES ($1, $2, 5000 + $3, 0, 5, $4)
-         ON CONFLICT (guild_id, user_id) DO UPDATE SET cash = user_economy.cash + $3`, [scope, userId, totalReward, Date.now()]);
+         VALUES ($1, $2, 5000::bigint + $3::bigint, 0, 5, $4::bigint)
+         ON CONFLICT (guild_id, user_id) DO UPDATE SET cash = user_economy.cash + $3::bigint`, [scope, userId, totalReward, Date.now()]);
         }
         return completedNow;
     });

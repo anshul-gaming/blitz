@@ -192,7 +192,7 @@ export async function claimRankRewardsPg(pool, guildId, userId, grants, now = Da
             }
         }
         if (totalBsc > 0) {
-            await client.query('UPDATE user_economy SET cash = cash + $1 WHERE guild_id = $2 AND user_id = $3', [totalBsc, scope, userId]);
+            await client.query('UPDATE user_economy SET cash = cash + $1::bigint WHERE guild_id = $2 AND user_id = $3', [totalBsc, scope, userId]);
         }
         const bal = await client.query('SELECT cash FROM user_economy WHERE guild_id = $1 AND user_id = $2', [scope, userId]);
         return { claimed, totalBsc, cash: Number(bal.rows[0]?.cash ?? 5000) };
@@ -218,8 +218,8 @@ export async function transferCashPg(pool, guildId, fromId, toId, amount, now = 
         });
         if (!ev.ok)
             return ev;
-        await client.query('UPDATE user_economy SET cash = cash - $1, last_give_at = $2 WHERE guild_id = $3 AND user_id = $4', [ev.cleanAmount, now, scope, fromId]);
-        await client.query('UPDATE user_economy SET cash = cash + $1 WHERE guild_id = $2 AND user_id = $3', [ev.cleanAmount, scope, toId]);
+        await client.query('UPDATE user_economy SET cash = cash - $1::bigint, last_give_at = $2::bigint WHERE guild_id = $3 AND user_id = $4', [ev.cleanAmount, now, scope, fromId]);
+        await client.query('UPDATE user_economy SET cash = cash + $1::bigint WHERE guild_id = $2 AND user_id = $3', [ev.cleanAmount, scope, toId]);
         return { ok: true, senderCash: senderCash - ev.cleanAmount, recipientCash: recipCash + ev.cleanAmount, nextAt: now + 600_000 };
     });
 }

@@ -1,6 +1,7 @@
 import { EmbedBuilder, MessageFlags, SlashCommandBuilder } from 'discord.js';
 import { getRequiredPlayerCount } from '../engine/stateMachine.js';
 import { hasAnyBotPermission } from './permissionHelper.js';
+import { safeDefer, safeRespond } from './interactionReply.js';
 export const lfmCommandBuilders = [
     new SlashCommandBuilder()
         .setName('lfm')
@@ -74,12 +75,13 @@ export async function handleLfmCommand(ctx, interaction) {
         await interaction.reply({ content: '❌ The match in this channel is already full or live.', flags: MessageFlags.Ephemeral });
         return;
     }
+    const deferred = await safeDefer(interaction);
     const res = await ctx.store.economy.tryTriggerLfmPing(guildId, Date.now());
     if (!res.ok) {
         const msg = res.missingRole
             ? '❌ No LFM role has been set yet. A server moderator can configure one with `/lfmadmin set_role role:@Role`.'
             : `⏳ \`/lfm\` is on cooldown! Try again <t:${Math.ceil((res.nextAt ?? Date.now()) / 1000)}:R>.`;
-        await interaction.reply({ content: msg, flags: MessageFlags.Ephemeral });
+        await safeRespond(interaction, { content: msg, flags: MessageFlags.Ephemeral }, deferred);
         return;
     }
     const lobby = findOpenLobbyForGuild(ctx.matches, guildId, interaction.channelId);
@@ -103,9 +105,9 @@ export async function handleLfmCommand(ctx, interaction) {
         .setTitle('📣 Looking For Members!')
         .setDescription(lines.join('\n'))
         .setFooter({ text: 'Blitz Football • 5-minute cooldown between /lfm pings' });
-    await interaction.reply({
+    await safeRespond(interaction, {
         content: `<@&${res.roleId}>`,
         embeds: [embed],
         allowedMentions: { roles: [res.roleId] },
-    });
+    }, deferred);
 }

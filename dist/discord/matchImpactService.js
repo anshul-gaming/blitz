@@ -2,9 +2,9 @@ import { AttachmentBuilder, EmbedBuilder, MessageFlags, } from 'discord.js';
 import { calculateImpactPoints, calculateMatchRating } from '../engine/matchStats.js';
 import { computeMatchRankDelta } from '../engine/rankSystem.js';
 import { CORRECT_EMOJI, WRONG_EMOJI } from '../engine/shopCatalog.js';
-import { renderLegacyRatingBox } from '../renderers/profileCardCanvas.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
-import { attachImageOverrideOrLocal, getOptionalImage } from './imageHelper.js';
+import { UI_THEME } from '../renderers/broadcastTheme.js';
+import { renderImpactCardV2 } from '../renderers/broadcastPlayerCanvas.js';
 const RAW_STATS_HEADER = 'Raw statistics for the match :';
 const RAW_LINE_RE = /^\*?([a-zA-Z0-9_-]+)\s+(-?\d+)\s+(-?\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)$/;
 const MATCH_ID_RE = /Match ID:\s*`?([a-zA-Z0-9_-]+)`?/i;
@@ -57,39 +57,42 @@ export function formatMatchPerformanceLines(s) {
         `Saves Made : ${s.saves} ${mark(s.saves)}`,
     ];
 }
-export function buildMatchImpactPayload(params) {
+export async function buildMatchImpactPayload(params) {
     const s = params.stats;
     const impact = calculateImpactPoints(s);
     const rating = calculateMatchRating(impact);
     const rpDelta = computeMatchRankDelta(impact);
     const rpText = rpDelta >= 0 ? `+${rpDelta}` : `${rpDelta}`;
-    const files = [
-        new AttachmentBuilder(renderLegacyRatingBox(rating), { name: `impact_${s.userId}.png` }),
-    ];
+    const teamName = params.teamName ?? `Team ${s.team}`;
+    const fileName = `impact_${s.userId}.png`;
+    const imgBuf = await renderImpactCardV2({
+        stats: s,
+        displayName: params.displayName,
+        teamName,
+        avatarUrl: params.avatarUrl,
+    });
     const embed = new EmbedBuilder()
-        .setColor(rating >= 7 ? 0x22c55e : rating >= 6 ? 0xf59e0b : 0xef4444)
-        .setAuthor({ name: `${params.displayName}'s Impact!`, iconURL: params.avatarUrl || undefined })
-        .setThumbnail(`attachment://impact_${s.userId}.png`)
-        .setDescription([
-        ...formatMatchPerformanceLines(s),
-        '',
-        '# Ratings & Fantasy Points',
-        `Rating : ${rpText}`,
-        `Fantasy Points : ${impact.toFixed(1)} 🔺`,
-    ].join('\n'))
-        .setFooter({ text: `Blitz Football${params.matchId ? ` • Match ${params.matchId}` : ''}` })
-        .setTimestamp();
-    files.push(...attachImageOverrideOrLocal(embed, 'match_impact_cover', params.impactBannerUrl, false));
-    return { embeds: [embed], files };
+        .setColor(rating >= 7 ? UI_THEME.embedLive : UI_THEME.embedWarning)
+        .setAuthor({ name: `${params.displayName} · Match Impact` })
+        .setDescription(`Match Rating: **${rating.toFixed(1)} / 10** · Rank Change: **${rpText} RP** · Impact: **${impact.toFixed(1)} pts**`)
+        .setImage(`attachment://${fileName}`)
+        .setFooter({ text: `Blitz Football${params.matchId ? ` · Match ${params.matchId}` : ''}` });
+    return { embeds: [embed], files: [new AttachmentBuilder(imgBuf, { name: fileName })] };
 }
 async function resolveImpactStats(store, guildId, matchId, targetUserId, rawText) {
     if (matchId && store.getMatchStatsById) {
-        const dbMap = await store.getMatchStatsById(guildId, matchId).catch(() => null);
-        if (dbMap && dbMap[targetUserId])
-            return dbMap[targetUserId];
+        const [dbMap, rec] = await Promise.all([
+            store.getMatchStatsById(guildId, matchId).catch(() => null),
+            store.getMatchHistoryById ? store.getMatchHistoryById(guildId, matchId).catch(() => null) : Promise.resolve(null),
+        ]);
+        const st = dbMap?.[targetUserId] ?? null;
+        if (st) {
+            const teamName = rec ? (st.team === 1 ? rec.team1Name : rec.team2Name) : `Team ${st.team}`;
+            return { stats: st, teamName };
+        }
     }
     const parsed = parseRawStatsBlock(rawText);
-    return parsed.statsByUser.get(targetUserId) ?? null;
+    return { stats: parsed.statsByUser.get(targetUserId) ?? null };
 }
 async function resolveDisplayTarget(guild, client, userId, fallbackName) {
     const member = guild ? await guild.members.fetch(userId).catch(() => null) : null;
@@ -117,19 +120,18 @@ export async function handleImpactButton(interaction, store) {
     if (!guildId)
         return;
     await interaction.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => { });
-    const stats = await resolveImpactStats(store, guildId, matchId, interaction.user.id, interaction.message.content ?? '');
+    const { stats, teamName } = await resolveImpactStats(store, guildId, matchId, interaction.user.id, interaction.message.content ?? '');
     if (!stats) {
         await interaction.editReply('❌ Your stats were not found in this match. Use the player dropdown below to inspect a participant.');
         return;
     }
-    const impactBannerUrl = await getOptionalImage(store, guildId, 'match_impact_cover');
     const displayName = resolveSafeDisplayName(interaction.user.displayName || interaction.user.globalName, interaction.user.username);
-    const payload = buildMatchImpactPayload({
+    const payload = await buildMatchImpactPayload({
         stats,
         displayName,
+        teamName,
         avatarUrl: interaction.user.displayAvatarURL({ size: 256 }),
         matchId,
-        impactBannerUrl,
     });
     await interaction.editReply(payload);
 }
@@ -143,21 +145,18 @@ export async function handleImpactSelectMenu(interaction, store) {
     if (!guildId || !targetId)
         return;
     await interaction.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => { });
-    const stats = await resolveImpactStats(store, guildId, matchId, targetId, interaction.message.content ?? '');
+    const { stats, teamName } = await resolveImpactStats(store, guildId, matchId, targetId, interaction.message.content ?? '');
     if (!stats) {
         await interaction.editReply('❌ Could not load stats for that player.');
         return;
     }
-    const [impactBannerUrl, targetMeta] = await Promise.all([
-        getOptionalImage(store, guildId, 'match_impact_cover'),
-        resolveDisplayTarget(interaction.guild, interaction.client, targetId, stats.username),
-    ]);
-    const payload = buildMatchImpactPayload({
+    const targetMeta = await resolveDisplayTarget(interaction.guild, interaction.client, targetId, stats.username);
+    const payload = await buildMatchImpactPayload({
         stats,
         displayName: targetMeta.displayName,
+        teamName,
         avatarUrl: targetMeta.avatarUrl,
         matchId,
-        impactBannerUrl,
     });
     await interaction.editReply(payload);
 }
@@ -182,19 +181,18 @@ export async function handleImpactMessageReply(message, store) {
     const targetDisplayFallback = targetUserId === message.author.id
         ? resolveSafeDisplayName(message.author.displayName || message.author.globalName, message.author.username)
         : (message.mentions.users.get(targetUserId)?.username ?? targetUserId);
-    const stats = await resolveImpactStats(store, message.guildId, matchId, targetUserId, refMsg.content);
+    const { stats, teamName } = await resolveImpactStats(store, message.guildId, matchId, targetUserId, refMsg.content);
     if (!stats) {
         await message.reply({ content: `❌ **${targetDisplayFallback}**'s stats were not found in that raw statistics message.` }).catch(() => { });
         return true;
     }
-    const impactBannerUrl = await getOptionalImage(store, message.guildId, 'match_impact_cover');
     const targetMeta = await resolveDisplayTarget(message.guild, message.client, targetUserId, stats.username);
-    const payload = buildMatchImpactPayload({
+    const payload = await buildMatchImpactPayload({
         stats,
         displayName: targetMeta.displayName,
+        teamName,
         avatarUrl: targetMeta.avatarUrl,
         matchId,
-        impactBannerUrl,
     });
     await message.reply(payload).catch(() => { });
     return true;
