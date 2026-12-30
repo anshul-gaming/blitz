@@ -1,6 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags } from 'discord.js';
 import { BSC_EMOJI } from '../engine/shopCatalog.js';
 import { VOTE_COOLDOWN_MS, evaluateVoteClaim } from '../storage/economyLogic.js';
+import { logAuditEvent, logCurrencyUpdate } from './botLogBus.js';
 import { isValidHttpUrl } from './gifHelper.js';
 import { safeDefer, safeRespond } from './interactionReply.js';
 import { hasBotPermission } from './permissionHelper.js';
@@ -117,6 +118,9 @@ export async function handleVoteCommand(interaction, store) {
         return;
     }
     void store.economy.scheduleReminder(guildId, userId, 'vote', now + VOTE_COOLDOWN_MS).catch(() => { });
+    const voteMsg = `Top.gg Vote Reward (Total: ${claim.record.totalVotes}, Streak: ${claim.record.voteStreak}${claim.isWeekend ? ', Weekend 2x' : ''})`;
+    logCurrencyUpdate({ username: interaction.user.username, userId, action: 'Add', amountText: `💵 ${claim.amount.toLocaleString()}`, reason: voteMsg });
+    logAuditEvent('vote-logs', '🗳️ Top.gg Vote Claimed', 0x22c55e, [`**User:** ${interaction.user.username} — <@${userId}> (\`${userId}\`)`, `**Reward:** 💵 ${claim.amount.toLocaleString()}`, `**Reason:** ${voteMsg}`]);
     const nextUnix = Math.floor((now + VOTE_COOLDOWN_MS) / 1000);
     await interaction.editReply({
         embeds: [

@@ -1,5 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, SlashCommandBuilder, StringSelectMenuBuilder, } from 'discord.js';
 import { selectTournamentSetup } from '../engine/stateMachine.js';
+import { logAuditEvent } from './botLogBus.js';
 import { getCrestOverrideUrls, getOptionalImage, resolveLobbyImageKey } from './imageHelper.js';
 import { buildMatchCreatedPayloadAsync } from './matchPreGameEmbeds.js';
 import { isBotOwner } from './permissionHelper.js';
@@ -77,10 +78,14 @@ export async function handleTournamentCommand(interaction, store, ownerIds) {
     const rawName = interaction.options.getString('name', true);
     if (sub === 'add') {
         const res = await store.addTournament(guildId, rawName, interaction.user.id);
+        if (res.ok)
+            logAuditEvent('tournament-logs', '🏆 Tournament Added', 0x0ea5e9, [`**Owner:** <@${interaction.user.id}> (\`${interaction.user.id}\`)`, `**Tournament:** ${res.name}`]);
         await interaction.editReply(res.ok ? `🏆 Added tournament **${res.name}**! Hosts can now pick it in \`/create type:Tournament\`.` : `❌ ${res.error}`);
         return;
     }
     const removed = await store.removeTournament(guildId, rawName);
+    if (removed)
+        logAuditEvent('tournament-logs', '🗑️ Tournament Removed', 0xf59e0b, [`**Owner:** <@${interaction.user.id}> (\`${interaction.user.id}\`)`, `**Tournament:** ${rawName.trim()}`]);
     await interaction.editReply(removed ? `🗑️ Removed tournament **${rawName.trim()}**.` : `❌ Tournament \`${rawName.trim()}\` not found.`);
 }
 /** Handle Host clicking `Casual Match` or selecting a Tournament Name on the `/create` card. */

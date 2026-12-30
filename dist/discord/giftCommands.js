@@ -1,5 +1,6 @@
 import { EmbedBuilder, SlashCommandBuilder, } from 'discord.js';
 import { BSC_EMOJI, TOKEN_EMOJI, normalizeShopItemKey } from '../engine/shopCatalog.js';
+import { logAuditEvent, logCurrencyUpdate } from './botLogBus.js';
 import { isValidHttpUrl } from './gifHelper.js';
 import { hasBotPermission } from './permissionHelper.js';
 export const giftCommandBuilders = [
@@ -56,6 +57,18 @@ export async function handleGiftCommand(interaction, store, ownerIds) {
         }
         const econ = await store.economy.addCash(guildId, target.id, amount, tokens);
         const tokenSuffix = tokens > 0 ? ` + **${tokens.toLocaleString()}** ${TOKEN_EMOJI}` : '';
+        logCurrencyUpdate({
+            username: target.username, userId: target.id, action: 'Add',
+            amountText: `💵 ${amount.toLocaleString()}${tokens > 0 ? ` • 🪙 ${tokens.toLocaleString()}` : ''}`,
+            balanceText: `💵 ${econ.cash.toLocaleString()} • 🪙 ${econ.tokens.toLocaleString()}`,
+            reason: `Gifted by ${interaction.user.username}${note ? ` (${note})` : ''}`,
+        });
+        logAuditEvent('gift-logs', '🎁 Coins Gifted', 0x22c55e, [
+            `**Staff:** <@${interaction.user.id}> (\`${interaction.user.id}\`)`,
+            `**Recipient:** ${target.username} — <@${target.id}> (\`${target.id}\`)`,
+            `**Gifted:** 💵 ${amount.toLocaleString()}${tokens > 0 ? ` + 🪙 ${tokens.toLocaleString()}` : ''}`,
+            note ? `**Note:** ${note}` : '',
+        ].filter(Boolean));
         const embed = new EmbedBuilder()
             .setColor(0x22c55e)
             .setTitle('🎁 Coins Gifted!')
@@ -92,6 +105,12 @@ export async function handleGiftCommand(interaction, store, ownerIds) {
     if (equip) {
         await store.setProfileField(guildId, target.id, 'avatar', finalUrl);
     }
+    logAuditEvent('gift-logs', '🎁 Avatar Gifted', 0x38bdf8, [
+        `**Staff:** <@${interaction.user.id}> (\`${interaction.user.id}\`)`,
+        `**Recipient:** ${target.username} — <@${target.id}> (\`${target.id}\`)`,
+        `**Avatar:** ${shopMatch ? `${shopMatch.name} (\`${shopMatch.key}\`)` : finalUrl}`,
+        `**Equipped:** ${equip ? 'Yes' : 'No'}`,
+    ]);
     const embed = new EmbedBuilder()
         .setColor(0x38bdf8)
         .setTitle('🎁 Avatar Gifted!')

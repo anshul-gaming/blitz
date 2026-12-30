@@ -198,6 +198,9 @@ export class PostgresMatchStore {
     deleteImage(g, k) { return this.adminStore.deleteImage(g, k); }
     getImage(g, k) { return this.adminStore.getImage(g, k); }
     listImages(g) { return this.adminStore.listImages(g); }
+    getBotSetting(k) { return this.adminStore.getBotSetting(k); }
+    setBotSetting(k, v, by) { return this.adminStore.setBotSetting(k, v, by); }
+    getStorageSummary() { return this.adminStore.getStorageSummary(); }
     addBotAdmin(g, u, by) { return this.adminStore.addBotAdmin(g, u, by); }
     removeBotAdmin(g, u) { return this.adminStore.removeBotAdmin(g, u); }
     listBotAdmins(g) { return this.adminStore.listBotAdmins(g); }

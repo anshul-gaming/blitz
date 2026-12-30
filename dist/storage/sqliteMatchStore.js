@@ -239,6 +239,9 @@ export class SqliteMatchStore {
     async deleteImage(g, k) { return this.adminStore.deleteImage(g, k); }
     async getImage(g, k) { return this.adminStore.getImage(g, k); }
     async listImages(g) { return this.adminStore.listImages(g); }
+    async getBotSetting(k) { return this.adminStore.getBotSetting(k); }
+    async setBotSetting(k, v, by) { this.adminStore.setBotSetting(k, v, by); }
+    async getStorageSummary() { return this.adminStore.getStorageSummary(); }
     async addBotAdmin(g, u, by) { this.adminStore.addBotAdmin(g, u, by); }
     async removeBotAdmin(g, u) { return this.adminStore.removeBotAdmin(g, u); }
     async listBotAdmins(g) { return this.adminStore.listBotAdmins(g); }

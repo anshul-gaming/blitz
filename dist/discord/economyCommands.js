@@ -2,6 +2,7 @@ import { EmbedBuilder, MessageFlags } from 'discord.js';
 import { BSC_EMOJI, TOKEN_EMOJI } from '../engine/shopCatalog.js';
 import { DAY_MS, GIVE_COOLDOWN_MS, MONTH_MS, WEEK_MS, evaluatePeriodClaim, evaluateVoteClaim } from '../storage/economyLogic.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
+import { logCurrencyUpdate } from './botLogBus.js';
 import { safeDefer, safeRespond } from './interactionReply.js';
 export { handleQuestsCommand } from './questCommands.js';
 function formatPeriodCooldownBlock(label, cmdName, econ, kind, now) {
@@ -75,6 +76,8 @@ export async function handleBalanceOrClaimCommand(interaction, store) {
             return;
         }
         const nextUnix = Math.floor((res.nextAt ?? now + GIVE_COOLDOWN_MS) / 1000);
+        logCurrencyUpdate({ username: interaction.user.username, userId: interaction.user.id, action: 'Remove', amountText: `💵 ${amount.toLocaleString()}`, balanceText: `💵 ${res.senderCash.toLocaleString()}`, reason: `Transferred to ${target.username}` });
+        logCurrencyUpdate({ username: target.username, userId: target.id, action: 'Add', amountText: `💵 ${amount.toLocaleString()}`, balanceText: `💵 ${res.recipientCash.toLocaleString()}`, reason: `Received from ${interaction.user.username}` });
         await safeRespond(interaction, {
             embeds: [
                 new EmbedBuilder()
@@ -120,6 +123,14 @@ export async function handleBalanceOrClaimCommand(interaction, store) {
     }
     const offset = kind === 'daily' ? DAY_MS : kind === 'weekly' ? WEEK_MS : MONTH_MS;
     void store.economy.scheduleReminder(guildId, interaction.user.id, kind, now + offset).catch(() => { });
+    logCurrencyUpdate({
+        username: interaction.user.username,
+        userId: interaction.user.id,
+        action: 'Add',
+        amountText: `💵 ${res.amount.toLocaleString()}`,
+        balanceText: `💵 ${res.econ.cash.toLocaleString()}`,
+        reason: `${kind[0].toUpperCase()}${kind.slice(1)} Reward${kind === 'daily' ? ` (Streak: ${res.streak})` : ''}`,
+    });
     const embed = new EmbedBuilder()
         .setColor(0x22c55e)
         .setTitle(`${BSC_EMOJI} ${kind[0].toUpperCase()}${kind.slice(1)} Claimed!`)

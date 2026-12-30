@@ -4,6 +4,7 @@ import { BADGE_DEFS, computeUnlockedMilestoneBadgeIds } from '../engine/shopCata
 import { ALL_STADIUMS } from '../engine/venueHelper.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
 import { renderBadgesVaultCard } from '../renderers/badgesCardCanvas.js';
+import { logAuditEvent } from './botLogBus.js';
 import { getOptionalImage } from './imageHelper.js';
 import { safeDefer, safeRespond } from './interactionReply.js';
 import { hasBotPermission, isBotOwner } from './permissionHelper.js';
@@ -95,10 +96,13 @@ export async function handleBadgesCommand(interaction, store, ownerIds) {
     }
     if (sub === 'add') {
         await store.economy.addBadge(guildId, target.id, def.id, interaction.user.id);
+        logAuditEvent('gift-logs', '🏷️ Badge Awarded', 0x22c55e, [`**Staff:** <@${interaction.user.id}> (\`${interaction.user.id}\`)`, `**Recipient:** ${target.username} — <@${target.id}>`, `**Badge:** ${def.label} (\`${def.id}\`)`]);
         await interaction.editReply(`✅ Awarded ${def.emoji} **${def.label}** to <@${target.id}>.`);
     }
     else {
         const ok = await store.economy.removeBadge(guildId, target.id, def.id);
+        if (ok)
+            logAuditEvent('gift-logs', '🗑️ Badge Removed', 0xf59e0b, [`**Staff:** <@${interaction.user.id}> (\`${interaction.user.id}\`)`, `**Target:** ${target.username} — <@${target.id}>`, `**Badge:** ${def.label} (\`${def.id}\`)`]);
         await interaction.editReply(ok ? `🗑️ Removed **${def.label}** from <@${target.id}>.` : `User didn't have **${def.label}**.`);
     }
 }

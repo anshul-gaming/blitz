@@ -10,19 +10,21 @@ import { capturePreMatchSnapshots } from './hallOfFameService.js';
 import { handleImpactButton, handleImpactMessageReply, handleImpactSelectMenu } from './matchImpactService.js';
 import { PenaltyDuelController } from './penaltyDuelController.js';
 import { handleLeaderboardCommand, handleLeaderboardSelect } from './leaderboardCommands.js';
+import { logAuditEvent, logMatchSummary } from './botLogBus.js';
+import { handleLogSetupCommand } from './logAdminCommands.js';
 import { safeDefer } from './interactionReply.js';
 import { handleLfmCommand } from './lfmCommands.js';
 import { handleRenameTeamModal } from './renameHandlers.js';
 import { resolveOwnerIds } from './gifHelper.js';
 import { buildForfeitNoticePayload } from './imageHelper.js';
-import { dispatchPostTransitionEffects, handleButtonInteraction, handleSelectMenuInteraction, } from './interactionHandlers.js';
+import { dispatchPostTransitionEffects, handleButtonInteraction, handleSelectMenuInteraction } from './interactionHandlers.js';
 import { executeMatchCommand } from './matchCommands.js';
 import { handleFillBotsCommand, sendTurnOutcomeToChannel } from './matchPostEffects.js';
 import { MatchTimerManager, getPendingTurnUserIds } from './matchTimers.js';
 import { handleRankButton } from './rankCommands.js';
 import { handleTwoLegCommand } from './twoLegCommands.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
-import { handleProfileAdminCommand, handleProfileCommand, } from './profileCommands.js';
+import { handleProfileAdminCommand, handleProfileCommand } from './profileCommands.js';
 import { buildProfileDisplayPayload, buildTournamentProfilePayload } from './profileEmbeds.js';
 import { handleQuestTabButton } from './questCommands.js';
 export class MatchController {
@@ -36,6 +38,7 @@ export class MatchController {
     timerMgr;
     penaltyDuels;
     ownerIds = new Set();
+    logService = null;
     constructor(client, store, config, logger) {
         this.client = client;
         this.store = store;
@@ -76,7 +79,13 @@ export class MatchController {
         const prev = this.channelQueues.get(channelId) ?? Promise.resolve();
         const next = prev
             .then(work)
-            .catch((err) => this.logger.error({ err, channelId }, 'Match queue failed'))
+            .catch((err) => {
+            this.logger.error({ err, channelId }, 'Match queue failed');
+            logAuditEvent('command-error-logs', 'Match Queue Error', 0xef4444, [
+                `**Channel:** <#${channelId}> (\`${channelId}\`)`,
+                `\`\`\`\n${String(err?.stack ?? err).slice(0, 900)}\n\`\`\``,
+            ]);
+        })
             .finally(() => { if (this.channelQueues.get(channelId) === next)
             this.channelQueues.delete(channelId); });
         this.channelQueues.set(channelId, next);
@@ -100,11 +109,8 @@ export class MatchController {
         if (pendingIds.length === 0)
             return;
         const channel = await this.getSendableChannel(channelId);
-        if (channel) {
-            await channel.send({
-                content: `⏰ ${pendingIds.map((id) => `<@${id}>`).join(' ')} **${remainingSec}s left** before auto-turn / possession forfeit!`,
-            }).catch(() => { });
-        }
+        if (channel)
+            await channel.send({ content: `⏰ ${pendingIds.map((id) => `<@${id}>`).join(' ')} **${remainingSec}s left** before auto-turn / possession forfeit!` }).catch(() => { });
     }
     async handleLobbyInactivityWarning(channelId, matchId) {
         const match = this.matches.get(channelId);
@@ -188,10 +194,12 @@ export class MatchController {
             }
             await this.store.recordCompletedMatch(match);
             this.matches.delete(match.channelId);
+            logMatchSummary(match, 'ENDED', this.client.guilds.cache.get(match.guildId)?.name);
         }
         else if (match.status === 'YEETED') {
             await this.store.deleteActiveMatch(match.channelId);
             this.matches.delete(match.channelId);
+            logMatchSummary(match, 'YEETED', this.client.guilds.cache.get(match.guildId)?.name, match.hostId);
         }
         else {
             await this.store.saveActiveMatch(match);
@@ -233,6 +241,8 @@ export class MatchController {
                 return handleFillBotsCommand(this, interaction);
             return handleBotAdminCommand(interaction, this.store, this.ownerIds);
         }
+        if (cmd === 'logsetup')
+            return handleLogSetupCommand(interaction, this.store, this.ownerIds, this.logService);
         if (await routeExtraSlashCommand(interaction, this.store, this.ownerIds))
             return;
         if (cmd === 'design')

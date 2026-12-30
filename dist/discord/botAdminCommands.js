@@ -1,4 +1,5 @@
 import { EmbedBuilder, MessageFlags, SlashCommandBuilder, } from 'discord.js';
+import { logAdminRoleChange } from './botLogBus.js';
 import { ACCESS_PRESETS, BOT_ACCESS_CHOICES, formatPermissionTags, grantBotAccess, hasAnyBotStaffAccess, isBotOwner, resolveRoleTitle, revokeBotAccess, } from './permissionHelper.js';
 export const botadminCommandBuilder = new SlashCommandBuilder()
     .setName('botadmin')
@@ -75,6 +76,7 @@ export async function handleBotAdminCommand(interaction, store, ownerIds) {
             return;
         }
         const count = await store.clearAllUserPermissions(guildId);
+        logAdminRoleChange({ action: 'Clear', ownerName: interaction.user.username, ownerId: interaction.user.id, details: `Cleared **${count}** delegated staff record(s)` });
         await interaction.editReply(`🧹 Cleared **${count}** delegated staff record(s). Only **Bot Owner** currently holds admin powers.`);
         return;
     }
@@ -92,6 +94,7 @@ export async function handleBotAdminCommand(interaction, store, ownerIds) {
         const replace = interaction.options.getBoolean('replace') ?? false;
         const next = await grantBotAccess(guildId, target.id, accessKey, interaction.user.id, store, replace);
         const meta = ACCESS_PRESETS[accessKey];
+        logAdminRoleChange({ action: 'Add', ownerName: interaction.user.username, ownerId: interaction.user.id, targetName: target.username, targetId: target.id, details: `${meta.label} (${formatPermissionTags(next)})` });
         const embed = new EmbedBuilder()
             .setColor(0x22c55e)
             .setTitle('✅ Permissions Updated')
@@ -108,6 +111,10 @@ export async function handleBotAdminCommand(interaction, store, ownerIds) {
             await interaction.editReply(`ℹ️ <@${target.id}> did not have that permission.`);
             return;
         }
+        logAdminRoleChange({
+            action: 'Remove', ownerName: interaction.user.username, ownerId: interaction.user.id, targetName: target.username, targetId: target.id,
+            details: accessKey === 'all' ? 'Removed all delegated permissions' : `Revoked ${accessKey} (Remaining: ${formatPermissionTags(res.remaining) || 'None'})`,
+        });
         const detail = res.remaining.length > 0
             ? `Remaining powers: **${resolveRoleTitle(res.remaining)}** (${formatPermissionTags(res.remaining)})`
             : 'All delegated powers removed.';

@@ -1,5 +1,6 @@
-import { ALL_BOT_PERMISSIONS, normalizeBotPermissions, normalizeTournamentName, toGlobalScope, } from './types.js';
+import { ALL_BOT_PERMISSIONS, GLOBAL_SCOPE_ID, normalizeBotPermissions, normalizeTournamentName, toGlobalScope, } from './types.js';
 const IMAGE_KEY_PREFIX = 'img:';
+const SETTING_KEY_PREFIX = 'cfg:';
 export class SqliteAdminStore {
     db;
     constructor(db) {
@@ -40,10 +41,32 @@ export class SqliteAdminStore {
             .all(toGlobalScope(guildId));
         const map = {};
         for (const r of rows) {
-            if (!r.event_key.startsWith(IMAGE_KEY_PREFIX))
+            if (!r.event_key.startsWith(IMAGE_KEY_PREFIX) && !r.event_key.startsWith(SETTING_KEY_PREFIX))
                 map[r.event_key] = r.url;
         }
         return map;
+    }
+    getBotSetting(key) {
+        return this.getAssetKey(GLOBAL_SCOPE_ID, `${SETTING_KEY_PREFIX}${key}`);
+    }
+    setBotSetting(key, value, updatedBy) {
+        const rawKey = `${SETTING_KEY_PREFIX}${key}`;
+        if (value === null || value === '') {
+            this.deleteAssetKey(GLOBAL_SCOPE_ID, rawKey);
+            return;
+        }
+        this.setAssetKey(GLOBAL_SCOPE_ID, rawKey, value, updatedBy);
+    }
+    getStorageSummary() {
+        const cnt = (tbl) => Number(this.db.prepare(`SELECT COUNT(*) AS n FROM ${tbl}`).get()?.n ?? 0);
+        return {
+            backend: 'sqlite',
+            players: cnt('player_career_stats'),
+            economyAccounts: cnt('user_economy'),
+            matchesRecorded: cnt('match_history'),
+            activeMatches: cnt('active_matches'),
+            tournaments: cnt('server_tournaments'),
+        };
     }
     setImage(guildId, imageKey, url, updatedBy) {
         this.setAssetKey(guildId, `${IMAGE_KEY_PREFIX}${imageKey}`, url, updatedBy);

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { MessageFlags, } from 'discord.js';
 import { DEFAULT_GIF_URLS, getPenaltyComboGifUrl, isStockShootoutGifUrl } from '../engine/defaultGifs.js';
 import { choosePenaltyDuelOrder, createPenaltyDuel, forceResolvePenaltyDuelTimeout, getPenaltyDuelOrder, respondPenaltyDuelChallenge, submitPenaltyDuelSave, submitPenaltyDuelShot, } from '../engine/penaltyDuelEngine.js';
+import { logAuditEvent } from './botLogBus.js';
 import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
 import { buildForfeitNoticePayload } from './imageHelper.js';
 import { toUserIdentity } from './matchCommands.js';
@@ -75,6 +76,7 @@ export class PenaltyDuelController {
         if (duel.status === 'CANCELLED') {
             this.clearTimer(duel.channelId);
             this.activeDuels.delete(duel.channelId);
+            logAuditEvent('penalty-duel-logs', '🥅 1v1 Penalty Duel Cancelled', 0xf59e0b, [`**Matchup:** ${duel.challenger.displayName} vs ${duel.opponent.displayName}`, `**Guild:** \`${duel.guildId}\` • <#${duel.channelId}>`]);
             await channel.send({ content: res.eventText ?? '❌ Shootout cancelled.', embeds: [], components: [] }).catch(() => { });
             return;
         }
@@ -106,6 +108,10 @@ export class PenaltyDuelController {
             this.clearTimer(duel.channelId);
             this.activeDuels.delete(duel.channelId);
             const finalEmbed = buildFinalShootoutResultEmbed(duel, prefixTimeout && !rec);
+            logAuditEvent('penalty-duel-logs', '🥅 1v1 Penalty Duel Finished', 0x22c55e, [
+                `**Players:** <@${duel.challenger.id}> vs <@${duel.opponent.id}>`,
+                `**Score:** \`${duel.scores[1]} - ${duel.scores[2]}\` • **Guild:** \`${duel.guildId}\` • <#${duel.channelId}>`,
+            ]);
             await channel.send({ embeds: [finalEmbed] }).catch(() => { });
             return;
         }
@@ -234,7 +240,7 @@ export class PenaltyDuelController {
     async handleTextResponse(message) {
         if (message.author.bot || !message.guildId)
             return false;
-        const clean = message.content.trim().toLowerCase();
+        const clean = message.content.replace(/^<@!?\d+>\s*/, '').trim().toLowerCase();
         if (clean !== 'accept' && clean !== 'reject')
             return false;
         const duel = this.activeDuels.get(message.channelId);

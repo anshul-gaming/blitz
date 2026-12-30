@@ -1,5 +1,6 @@
-import { ALL_BOT_PERMISSIONS, normalizeBotPermissions, normalizeTournamentName, toGlobalScope, } from './types.js';
+import { ALL_BOT_PERMISSIONS, GLOBAL_SCOPE_ID, normalizeBotPermissions, normalizeTournamentName, toGlobalScope, } from './types.js';
 const IMAGE_KEY_PREFIX = 'img:';
+const SETTING_KEY_PREFIX = 'cfg:';
 export class PostgresAdminStore {
     pool;
     gifCache = new Map();
@@ -50,10 +51,39 @@ export class PostgresAdminStore {
         const all = await this.ensureAssetMap(guildId);
         const out = {};
         for (const [k, v] of Object.entries(all)) {
-            if (!k.startsWith(IMAGE_KEY_PREFIX))
+            if (!k.startsWith(IMAGE_KEY_PREFIX) && !k.startsWith(SETTING_KEY_PREFIX))
                 out[k] = v;
         }
         return out;
+    }
+    async getBotSetting(key) {
+        const map = await this.ensureAssetMap(GLOBAL_SCOPE_ID);
+        return map[`${SETTING_KEY_PREFIX}${key}`] ?? null;
+    }
+    async setBotSetting(key, value, updatedBy) {
+        const rawKey = `${SETTING_KEY_PREFIX}${key}`;
+        if (value === null || value === '') {
+            await this.deleteAssetKey(GLOBAL_SCOPE_ID, rawKey);
+            return;
+        }
+        await this.setAssetKey(GLOBAL_SCOPE_ID, rawKey, value, updatedBy);
+    }
+    async getStorageSummary() {
+        const res = await this.pool.query(`SELECT
+        (SELECT COUNT(*) FROM player_career_stats) AS players,
+        (SELECT COUNT(*) FROM user_economy) AS eco,
+        (SELECT COUNT(*) FROM match_history) AS hist,
+        (SELECT COUNT(*) FROM active_matches) AS act,
+        (SELECT COUNT(*) FROM server_tournaments) AS tourn`);
+        const r = res.rows[0];
+        return {
+            backend: 'postgres',
+            players: Number(r?.players ?? 0),
+            economyAccounts: Number(r?.eco ?? 0),
+            matchesRecorded: Number(r?.hist ?? 0),
+            activeMatches: Number(r?.act ?? 0),
+            tournaments: Number(r?.tourn ?? 0),
+        };
     }
     async getGif(guildId, eventKey) {
         const map = await this.ensureAssetMap(guildId);

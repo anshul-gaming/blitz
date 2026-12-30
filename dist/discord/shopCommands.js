@@ -1,5 +1,6 @@
 import { EmbedBuilder, MessageFlags } from 'discord.js';
 import { BSC_EMOJI, normalizeShopItemKey, SHOP_CATALOG } from '../engine/shopCatalog.js';
+import { logCurrencyUpdate } from './botLogBus.js';
 import { isValidHttpUrl } from './gifHelper.js';
 import { safeDefer, safeRespond } from './interactionReply.js';
 function formatShopCategoryLines(items, ownedKeys, emptyMsg) {
@@ -136,6 +137,7 @@ export async function handleShopAndInventoryCommand(interaction, store) {
     if (item.assetPath && (item.kind === 'avatar' || item.kind === 'banner')) {
         await store.setProfileField(guildId, userId, item.kind, item.assetPath);
     }
+    logCurrencyUpdate({ username: interaction.user.username, userId, action: 'Remove', amountText: `💵 ${item.priceBsc.toLocaleString()}`, reason: `Shop Purchase: ${item.name} (${item.key})` });
     await safeRespond(interaction, {
         embeds: [
             new EmbedBuilder()

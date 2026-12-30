@@ -1,5 +1,6 @@
 import { EmbedBuilder, MessageFlags, SlashCommandBuilder, } from 'discord.js';
 import { BSC_EMOJI, normalizeShopItemKey } from '../engine/shopCatalog.js';
+import { logAuditEvent } from './botLogBus.js';
 import { hasBotPermission } from './permissionHelper.js';
 import { isValidHttpUrl } from './gifHelper.js';
 import { probeRemoteImageDimensions } from './gifValidation.js';
@@ -111,6 +112,7 @@ async function handleAddShopItem(interaction, store, guildId) {
     }
     const item = { kind, key, name, priceBsc, description: desc, assetPath: rawInput };
     await store.economy.upsertCustomShopItem(guildId, item, interaction.user.id);
+    logAuditEvent('config-logs', '🏪 Shop Item Added/Updated', 0x22c55e, [`**Staff:** <@${interaction.user.id}> (\`${interaction.user.id}\`)`, `**Item:** ${name} (\`${key}\` • ${kind})`, `**Price:** ${priceBsc.toLocaleString()} BFC`]);
     const warning = kind === 'banner' && dims && dims.width < dims.height
         ? `⚠️ **Saved (${dims.width}×${dims.height}):** Landscape banners (width > height) look best on \`/profile\`.`
         : undefined;
@@ -129,6 +131,8 @@ async function handleAddShopItem(interaction, store, guildId) {
 async function handleRemoveShopItem(interaction, store, guildId) {
     const key = normalizeShopItemKey(interaction.options.getString('key', true));
     const removed = await store.economy.deleteCustomShopItem(guildId, key);
+    if (removed)
+        logAuditEvent('config-logs', '🗑️ Shop Item Removed', 0xf59e0b, [`**Staff:** <@${interaction.user.id}> (\`${interaction.user.id}\`)`, `**Key:** \`${key}\``]);
     await interaction.editReply(removed
         ? `🗑️ Removed \`${key}\` from the global shop.`
         : `❌ No custom shop item found with key \`${key}\`.`);
@@ -136,6 +140,8 @@ async function handleRemoveShopItem(interaction, store, guildId) {
 async function handleClearShopItems(interaction, store, guildId) {
     const scope = interaction.options.getString('type') ?? 'all';
     const count = await store.economy.clearCustomShopItems(guildId, scope);
+    if (count > 0)
+        logAuditEvent('config-logs', '🧹 Shop Items Cleared', 0xef4444, [`**Staff:** <@${interaction.user.id}> (\`${interaction.user.id}\`)`, `**Scope:** \`${scope}\` (${count} item(s))`]);
     const label = scope === 'all' ? 'avatar/banner' : scope;
     await interaction.editReply(`🧹 Cleared **${count}** custom ${label} item(s) from the global shop.`);
 }

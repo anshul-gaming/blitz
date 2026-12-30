@@ -6,6 +6,7 @@ import { BSC_EMOJI } from '../engine/shopCatalog.js';
 import { canShowLivescore, evaluateHiddenBadgeUnlocks, getBotTurnStepKey, isCasualBotLobbyMatch, isOfficialTournamentMatch, joinMatch, prelockBotDuelSidesIfMixed, } from '../engine/stateMachine.js';
 import { MATCH_CASH_PAYOUTS_ENABLED, computeMatchRewards, getIstDateKey, getIstWeekKey, getUtcDateKey } from '../engine/matchRewards.js';
 import { computeMvpUserId } from '../storage/types.js';
+import { logMatchEconomyBatch } from './botLogBus.js';
 import { buildTurnOutcomePayload } from './duelEmbeds.js';
 import { buildActivePhasePromptAsync, buildLivescorePayloadAsync, buildLobbyPayloadAsync, buildShootoutPromptPayload } from './embeds.js';
 import { resolveGifFromStore } from './gifHelper.js';
@@ -97,9 +98,8 @@ export async function handleFillBotsCommand(ctx, interaction) {
         if (!match || match.status !== 'LOBBY')
             return fail('❌ Need an open `LOBBY` in this channel.');
         const canFill = await hasAnyBotPermission(interaction.guildId, interaction.user.id, ['fillbots', 'moderation'], ctx.store, ctx.ownerIds ?? new Set());
-        if (!canFill) {
+        if (!canFill)
             return fail('❌ Only the **Bot Owner** or users granted **Fillbots** access (`/botadmin grant`) can fill practice bots.');
-        }
         const added = fillLobbyWithPracticeBots(match);
         await ctx.persistAndReschedule(match);
         const [lobbyImg, crestUrls] = await Promise.all([
@@ -189,6 +189,7 @@ export async function applyPostMatchEconomyAndRewards(store, channel, match, pre
     const winnerTeam = match.shootout?.winnerTeam ?? (match.teams[1].score > match.teams[2].score ? 1 : match.teams[2].score > match.teams[1].score ? 2 : null);
     const stadiumName = match.matchVenue?.stadium;
     const payoutSummary = [];
+    const economyLogRows = [];
     const secretUnlocksByUser = new Map();
     for (const p of payouts) {
         if (p.userId.startsWith('bot_'))
@@ -196,12 +197,14 @@ export async function applyPostMatchEconomyAndRewards(store, channel, match, pre
         if (await store.economy.isBlacklisted(match.guildId, p.userId).catch(() => false))
             continue;
         pointsMap[p.userId] = p.fantasyPoints;
+        let bfcGranted = 0;
         if (MATCH_CASH_PAYOUTS_ENABLED) {
             const bscAward = guildSettings?.earnLimitEnabled
                 ? await store.economy.applyCappedDailyMatchBsc(match.guildId, p.userId, dateKey, p.bscEarned, guildSettings.dailyEarnCapBsc).catch(() => p.bscEarned)
                 : p.bscEarned;
             if (bscAward > 0)
                 await store.economy.addCash(match.guildId, p.userId, bscAward).catch(() => { });
+            bfcGranted = bscAward;
             payoutSummary.push(`<@${p.userId}> +${bscAward.toLocaleString()} ${BSC_EMOJI}`);
         }
         const playerTeam = match.stats[p.userId]?.team;
@@ -222,13 +225,20 @@ export async function applyPostMatchEconomyAndRewards(store, channel, match, pre
             if (freshSecrets.length > 0)
                 secretUnlocksByUser.set(p.userId, freshSecrets);
         }
+        const pQuestLines = [];
         for (const q of dailyDone) {
-            questDoneLines.push(`☀️ <@${p.userId}> completed Daily Quest **${q.title}** (+**${q.rewardBsc.toLocaleString()}** ${BSC_EMOJI})!`);
+            const line = `☀️ <@${p.userId}> completed Daily Quest **${q.title}** (+**${q.rewardBsc.toLocaleString()}** ${BSC_EMOJI})!`;
+            questDoneLines.push(line);
+            pQuestLines.push(line);
         }
         for (const q of weeklyDone) {
-            questDoneLines.push(`🗓️ <@${p.userId}> completed Weekly Quest **${q.title}** (+**${q.rewardBsc.toLocaleString()}** ${BSC_EMOJI})!`);
+            const line = `🗓️ <@${p.userId}> completed Weekly Quest **${q.title}** (+**${q.rewardBsc.toLocaleString()}** ${BSC_EMOJI})!`;
+            questDoneLines.push(line);
+            pQuestLines.push(line);
         }
+        economyLogRows.push({ userId: p.userId, username: match.stats[p.userId]?.username ?? p.userId, bfc: bfcGranted, questLines: pQuestLines });
     }
+    logMatchEconomyBatch(match, economyLogRows);
     if (fantasySettings?.enabled) {
         await store.economy.applyFantasyMatchPoints(match.guildId, pointsMap).catch(() => { });
     }
