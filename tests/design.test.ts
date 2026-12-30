@@ -157,7 +157,8 @@ describe('Visual Designs (/design), Legacy & Modern Renderers, and Room Snapshot
     expect(duelPromptLegacy).not.toBeNull();
 
     const activeDuel = await buildActivePhasePromptAsync(match, 999999);
-    expect(activeDuel?.files?.length).toBe(0);
+    expect(activeDuel?.files?.some((f) => f.name === 'duel_vs.webp')).toBe(true);
+    expect(activeDuel?.embeds[0]?.toJSON().image?.url).toBe('attachment://duel_vs.webp');
     expect(activeDuel?.embeds[0]?.toJSON().author?.name).toContain('Zone');
 
     const vsLegacy = await renderDuelVsCard({
