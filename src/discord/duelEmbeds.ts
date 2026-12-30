@@ -1,7 +1,9 @@
-import { EmbedBuilder } from 'discord.js';
-import { formatMatchMinuteHeadline } from '../engine/clock.js';
+import { AttachmentBuilder, EmbedBuilder } from 'discord.js';
+import { formatMatchMinuteHeadline, turnToMinute } from '../engine/clock.js';
+import { getDuelOptionSet } from '../engine/stateMachine.js';
 import { ASSIST_EMOJI, GOAL_EMOJI } from '../engine/shopCatalog.js';
 import { UI_THEME } from '../renderers/broadcastTheme.js';
+import { renderDuelVsCard } from '../renderers/duelCardCanvas.js';
 import type { EngineResult, GifEventKey, MatchState } from '../types/match.js';
 import { attachGifToPayload } from './gifHelper.js';
 import { buildMatchShootoutOutcomePayload } from './shootoutEmbeds.js';
@@ -195,6 +197,27 @@ export function buildTurnOutcomePayload(
   );
 }
 
-export async function buildActivePhasePromptAsync(match: MatchState, timeoutUnixSec: number, _vsCoverUrl?: string | null) {
-  return buildActivePhasePayload(match, timeoutUnixSec);
+export async function buildActivePhasePromptAsync(match: MatchState, timeoutUnixSec: number, vsCoverUrl?: string | null) {
+  const payload = buildActivePhasePayload(match, timeoutUnixSec);
+  if (!payload || match.subPhase !== 'DUEL' || !match.duel || payload.embeds.length === 0) return payload;
+  const optSet = getDuelOptionSet(match);
+  const posSlot = optSet.possessionSlot;
+  const facSlot = optSet.effectiveFacingSlot;
+  const minute = turnToMinute(match.turn, match.teamSize ?? '3v3');
+  const buf = await renderDuelVsCard({
+    posSlot,
+    facSlot,
+    zone: optSet.zone,
+    minute,
+    minuteLabel: formatMatchMinuteHeadline(match),
+    scoreText: `${match.teams[1].score} - ${match.teams[2].score}`,
+    design: match.design ?? 'legacy',
+    vsCoverUrl,
+  });
+  const fileName = 'duel_vs.webp';
+  payload.embeds[0]!.setImage(`attachment://${fileName}`);
+  return {
+    ...payload,
+    files: [new AttachmentBuilder(buf, { name: fileName })],
+  };
 }
