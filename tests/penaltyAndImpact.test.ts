@@ -50,7 +50,10 @@ describe('Raw Stats Match Impact & /cd + Match UI Cleanup', () => {
     expect(embedJson.description).toContain('Rank Change:');
     expect(embedJson.description).toContain('Impact:');
     expect(embedJson.image?.url).toBe('attachment://impact_u1.png');
+    expect(card.embeds).toHaveLength(2);
+    expect(card.embeds[1]?.toJSON().image?.url).toBe('attachment://match_impact.jpg');
     expect(card.files.some((f) => f.name === 'impact_u1.png')).toBe(true);
+    expect(card.files.some((f) => f.name === 'match_impact.jpg')).toBe(true);
 
     // Reply "Impact" with Discord's reply-ping mentioning the bot still resolves author u1!
     let msgReply: unknown = null;
