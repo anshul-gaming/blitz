@@ -4,6 +4,8 @@ import { BOT_LOG_CHANNEL_DEFS, DEFAULT_LOG_GUILD_ID, LOG_CATEGORY_NAME, LOG_SETT
 import { emitBotLog, logGuildEvent, logShardEvent, setBotLogSink } from './botLogBus.js';
 import { formatLogTimestamp } from './botLogFormatters.js';
 const BACKUP_HEARTBEAT_MS = 2 * 60 * 60 * 1000;
+const GUILD_SETTING_TTL_MS = 30_000;
+const CHANNEL_FETCH_COOLDOWN_MS = 30_000;
 const MAX_QUEUE_SIZE = 250;
 export class BotLogService {
     client;
@@ -13,6 +15,8 @@ export class BotLogService {
     channelCache = new Map();
     queue = [];
     cachedLogGuildId = undefined;
+    cachedGuildAt = 0;
+    lastChannelFetchAt = 0;
     draining = false;
     backupTimer = null;
     startupTimer = null;
@@ -40,13 +44,16 @@ export class BotLogService {
     }
     invalidateCache() {
         this.cachedLogGuildId = undefined;
+        this.cachedGuildAt = 0;
+        this.lastChannelFetchAt = 0;
         this.channelCache.clear();
     }
     attachLifecycleListeners() {
         this.client.on('guildCreate', (guild) => logGuildEvent('join', guild, this.collectBotTotals()));
         this.client.on('guildDelete', (guild) => logGuildEvent('leave', guild, this.collectBotTotals()));
-        this.client.on('shardReady', (id) => {
-            logShardEvent(id, 'Online', 0x22c55e, `Connected across **${this.client.guilds.cache.size}** servers`);
+        this.client.once('clientReady', () => {
+            logShardEvent(0, 'Online', 0x22c55e, `Connected across **${this.client.guilds.cache.size}** servers`);
+            void this.drainQueue();
             if (!this.startupTimer) {
                 this.startupTimer = setTimeout(() => void this.emitBackupHeartbeat(), 15_000);
                 this.startupTimer.unref();
@@ -69,7 +76,8 @@ export class BotLogService {
     async resolveTargetGuild() {
         if (!this.client.isReady())
             return null;
-        if (this.cachedLogGuildId === undefined) {
+        const now = Date.now();
+        if (this.cachedLogGuildId === undefined || now - this.cachedGuildAt > GUILD_SETTING_TTL_MS) {
             const dbSetting = await this.store.getBotSetting?.(LOG_SETTING_KEY).catch(() => null);
             if (dbSetting === 'off')
                 this.cachedLogGuildId = null;
@@ -79,30 +87,47 @@ export class BotLogService {
                 this.cachedLogGuildId = this.config.LOG_GUILD_ID.trim();
             else
                 this.cachedLogGuildId = DEFAULT_LOG_GUILD_ID;
+            this.cachedGuildAt = now;
         }
         if (!this.cachedLogGuildId)
             return null;
         return (this.client.guilds.cache.get(this.cachedLogGuildId) ??
             (await this.client.guilds.fetch(this.cachedLogGuildId).catch(() => null)));
     }
+    findChannelInCache(guild, key) {
+        const cachedId = this.channelCache.get(key);
+        if (cachedId) {
+            const ch = guild.channels.cache.get(cachedId);
+            if (ch && ch.isTextBased() && !ch.isThread() && 'send' in ch)
+                return ch;
+            this.channelCache.delete(key);
+        }
+        const match = guild.channels.cache.find((c) => c.isTextBased() && !c.isThread() && !c.isVoiceBased() && normalizeChannelSlug(c.name) === key);
+        if (match && match.isTextBased() && 'send' in match) {
+            this.channelCache.set(key, match.id);
+            return match;
+        }
+        return null;
+    }
     async resolveLogChannel(guild, key) {
         const def = BOT_LOG_CHANNEL_DEFS.find((d) => d.key === key);
         const tryKeys = def?.fallback ? [key, def.fallback] : [key];
         if (guild.channels.cache.size === 0) {
+            this.lastChannelFetchAt = Date.now();
             await guild.channels.fetch().catch(() => null);
         }
         for (const k of tryKeys) {
-            const cachedId = this.channelCache.get(k);
-            if (cachedId) {
-                const ch = guild.channels.cache.get(cachedId);
-                if (ch && ch.isTextBased() && !ch.isThread() && 'send' in ch)
+            const ch = this.findChannelInCache(guild, k);
+            if (ch)
+                return ch;
+        }
+        if (Date.now() - this.lastChannelFetchAt > CHANNEL_FETCH_COOLDOWN_MS) {
+            this.lastChannelFetchAt = Date.now();
+            await guild.channels.fetch().catch(() => null);
+            for (const k of tryKeys) {
+                const ch = this.findChannelInCache(guild, k);
+                if (ch)
                     return ch;
-                this.channelCache.delete(k);
-            }
-            const match = guild.channels.cache.find((c) => c.type === ChannelType.GuildText && normalizeChannelSlug(c.name) === k);
-            if (match && match.isTextBased() && 'send' in match) {
-                this.channelCache.set(k, match.id);
-                return match;
             }
         }
         return null;
@@ -115,6 +140,8 @@ export class BotLogService {
             void this.drainQueue();
     }
     async drainQueue() {
+        if (this.draining || !this.client.isReady())
+            return;
         this.draining = true;
         try {
             while (this.queue.length > 0) {
