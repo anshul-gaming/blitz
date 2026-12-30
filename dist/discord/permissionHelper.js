@@ -9,6 +9,7 @@ export const PERMISSION_LABELS = {
     moderation: 'Moderation (Limits, 5v5, Yeet, CH, Kick)',
     fillbots: 'Fillbots (/botadmin fillbots)',
     limit: 'Give Limit Control (/econadmin limit)',
+    gift: 'Gift Rewards (/giftcoins, /giftavatar)',
 };
 export const ACCESS_PRESETS = {
     econ_shop: {
@@ -66,6 +67,11 @@ export const ACCESS_PRESETS = {
         permissions: ['limit'],
         summary: 'Toggle /give 30k transfer limit ON or OFF',
     },
+    gift: {
+        label: 'Gift Rewards (/giftcoins, /giftavatar)',
+        permissions: ['gift'],
+        summary: 'Gift BFC coins, tokens & shop/custom avatars to players',
+    },
 };
 export const BOT_ACCESS_CHOICES = Object.entries(ACCESS_PRESETS).map(([value, meta]) => ({ name: meta.label, value }));
 /** Return true if userId belongs to the configured Bot Owner set. */
@@ -114,6 +120,7 @@ export function resolveRoleTitle(perms) {
             moderation: '⚖️ Moderator',
             fillbots: '🤖 Fillbots Staff',
             limit: '🚦 Limit Manager',
+            gift: '🎁 Gift Manager',
         };
         return single[norm[0]];
     }
@@ -131,6 +138,7 @@ export function formatPermissionTags(perms) {
         moderation: 'Moderation',
         fillbots: 'Fillbots',
         limit: 'Limit',
+        gift: 'Gift',
     };
     return normalizeBotPermissions(perms)
         .map((p) => `\`${short[p]}\``)

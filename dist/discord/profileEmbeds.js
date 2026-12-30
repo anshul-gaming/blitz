@@ -129,10 +129,8 @@ export async function buildProfileDisplayPayload(params) {
     const embed = new EmbedBuilder()
         .setColor(UI_THEME.embedBrand)
         .setAuthor({ name: `${params.username} · Player Profile` })
-        .setDescription(params.profile.bio || DEFAULT_BIO)
         .setImage('attachment://profile_card.webp')
-        .setFooter({ text: 'Blitz Football · Modern Profile · /design profile:legacy', iconURL: params.botIconUrl })
-        .setTimestamp();
+        .setFooter({ text: 'Blitz Football', iconURL: params.botIconUrl });
     return { embeds: [embed], files };
 }
 export function buildTournamentProfilePayload(params) {
