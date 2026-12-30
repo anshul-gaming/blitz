@@ -216,7 +216,6 @@ export const commandBuilders = [
         .addChoices(
           { name: 'Global Rank Points', value: 'rank_points' },
           { name: 'Champions Rank Points', value: 'tournament_rank_points' },
-          { name: 'Total Impact', value: 'impact' },
           { name: 'Matches Played', value: 'matches_played' },
           { name: 'Goals', value: 'goals' },
           { name: 'Assists', value: 'assists' },

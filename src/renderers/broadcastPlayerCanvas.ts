@@ -131,3 +131,76 @@ export async function renderImpactCardV2(params: {
 
   return canvas.toBuffer('image/png');
 }
+
+export interface TeamRatingRow {
+  roleLabel: string;
+  displayName: string;
+  rating: number;
+}
+
+/** Render a compact Team 1 or Team 2 Ratings strip card matching the classic left-stripe + middle-name + rating-square design. */
+export function renderTeamRatingsCard(params: {
+  players: readonly TeamRatingRow[];
+}): Buffer {
+  const rows = params.players.slice(0, 5);
+  const compact = rows.length > 3;
+  const W = compact ? 640 : 560;
+  const padX = 12;
+  const padY = 10;
+  const gap = compact ? 7 : 8;
+  const rowH = compact ? 62 : 88;
+  const H = padY * 2 + Math.max(1, rows.length) * rowH + Math.max(0, rows.length - 1) * gap;
+  const rowW = W - padX * 2;
+  const boxS = compact ? 48 : 72;
+
+  const canvas = createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = UI_THEME.bgBase;
+  ctx.fillRect(0, 0, W, H);
+
+  rows.forEach((p, idx) => {
+    const ry = padY + idx * (rowH + gap);
+    const barColor = p.rating >= 8.5 ? '#ca8a04' : p.rating >= 7.0 ? '#16a34a' : p.rating >= 6.0 ? '#d97706' : '#dc2626';
+    const boxColor = p.rating >= 8.5 ? '#ca8a04' : p.rating >= 7.0 ? '#15803d' : p.rating >= 6.0 ? '#d97706' : '#b91c1c';
+
+    ctx.fillStyle = '#181E2C';
+    drawRoundedRectPath(ctx, padX, ry, rowW, rowH, 12);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Left colored stripe matching rating tier
+    ctx.fillStyle = barColor;
+    drawRoundedRectPath(ctx, padX, ry, 6, rowH, 3);
+    ctx.fill();
+
+    // Top-left role header
+    ctx.fillStyle = '#CBD5E1';
+    ctx.font = `bold ${compact ? 13 : 15}px ${FONT_SANS}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(p.roleLabel, padX + 20, ry + (compact ? 18 : 22));
+
+    // Rating square just beside the middle-aligned player name
+    const boxX = padX + rowW - boxS - (compact ? 18 : 24);
+    const boxY = ry + (rowH - boxS) / 2;
+    ctx.fillStyle = boxColor;
+    drawRoundedRectPath(ctx, boxX, boxY, boxS, boxS, compact ? 11 : 15);
+    ctx.fill();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `bold ${compact ? 23 : 33}px ${FONT_SANS}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(p.rating.toFixed(1), boxX + boxS / 2, boxY + boxS / 2 + 1);
+
+    // Player name centered in the middle space cleanly beside the rating square
+    const leftAreaEnd = boxX - 18;
+    const centerX = Math.round((padX + 20 + leftAreaEnd) / 2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `bold ${compact ? 22 : 27}px ${FONT_SANS}`;
+    ctx.fillText(truncateCanvasText(ctx, p.displayName, leftAreaEnd - (padX + 24)), centerX, ry + (compact ? 42 : 54));
+  });
+
+  return canvas.toBuffer('image/png');
+}

@@ -20,8 +20,10 @@ describe('Neon Blitz Visual Leaderboard, Matches Played & Interactive Dropdown (
     expect(lb).toBeDefined();
     const metricOpt = (lb?.options?.[0] as { choices?: Array<{ name: string; value: string }> })?.choices ?? [];
     expect(metricOpt.some((c) => c.value === 'matches_played' && c.name === 'Matches Played')).toBe(true);
-    expect(LEADERBOARD_CATEGORIES.length).toBe(14);
+    expect(metricOpt.some((c) => c.value === 'impact')).toBe(false);
+    expect(LEADERBOARD_CATEGORIES.length).toBe(13);
     expect(LEADERBOARD_CATEGORIES.some((c) => c.key === 'matches_played')).toBe(true);
+    expect(LEADERBOARD_CATEGORIES.some((c) => c.key === 'impact')).toBe(false);
   });
 
   it('sorts matches_played, renders Neon Blitz leaderboard WebP cards, and swaps cleanly via dropdown', async () => {

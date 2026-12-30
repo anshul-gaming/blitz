@@ -7,6 +7,8 @@ import { ASSIST_EMOJI, GOAL_EMOJI } from '../engine/shopCatalog.js';
 import { formatMatchTypeBadge, formatTwoLegBannerLine, getTeamCaptain, isTournamentMatch } from '../engine/stateMachine.js';
 import { computePossessionPercentages, formatMinutesSeconds, getLobbyRemainingMs } from '../engine/venueHelper.js';
 import { UI_THEME } from '../renderers/broadcastTheme.js';
+import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
+import { renderTeamRatingsCard } from '../renderers/broadcastPlayerCanvas.js';
 import { renderLegacyRatingBox } from '../renderers/profileCardCanvas.js';
 import { buildMatchImpactFields } from './matchImpactService.js';
 import { renderGoalLivescoreWebp } from '../renderers/goalScoreboardCanvas.js';
@@ -199,36 +201,65 @@ export function buildTimeLeftPayload(match: MatchState) {
   };
 }
 
+const FULL_POS_NAME: Record<string, string> = { ATK: 'Attacker', MID: 'Midfielder', DEF: 'Defender' };
+const POS_SORT_ORDER: Record<string, number> = { ATK: 0, MID: 1, DEF: 2 };
+
 export async function buildRatingsBreakdownPayloads(match: MatchState, targetUserId?: string) {
   const entries = buildMatchPlayerReportEntries(match);
   const filtered = targetUserId ? entries.filter((e) => e.stats.userId === targetUserId) : entries;
   if (filtered.length === 0) return null;
 
-  const embeds: EmbedBuilder[] = [];
-  const files: AttachmentBuilder[] = [];
-
-  for (const e of filtered.slice(0, 6)) {
+  if (targetUserId) {
+    const e = filtered[0]!;
     const s = e.stats;
     const sl = Object.values(match.slots).find((x) => x?.userId === s.userId);
-    const displayName = sl?.displayName ?? s.username;
+    const displayName = resolveSafeDisplayName(sl?.displayName, s.username);
     const teamName = match.teams[s.team]?.name ?? `Team ${s.team}`;
     const rp = computeMatchRankDelta(e.impactPoints);
     const rpStr = rp >= 0 ? `+${rp}` : `${rp}`;
     const thumbName = `impact_${s.userId}.png`;
-    files.push(new AttachmentBuilder(renderLegacyRatingBox(e.rating), { name: thumbName }));
-
-    const color = e.rating >= 7 ? UI_THEME.embedLive : UI_THEME.embedWarning;
+    const files: AttachmentBuilder[] = [new AttachmentBuilder(renderLegacyRatingBox(e.rating), { name: thumbName })];
     const embed = new EmbedBuilder()
-      .setColor(color)
+      .setColor(e.rating >= 7 ? UI_THEME.embedLive : UI_THEME.embedWarning)
       .setAuthor({ name: `${displayName} · Match Impact`, iconURL: sl?.avatarUrl || undefined })
       .setThumbnail(`attachment://${thumbName}`)
       .setDescription(`Match Rating: **${e.rating.toFixed(1)} / 10** · Rank Change: **${rpStr} RP** · Impact: **${e.impactPoints.toFixed(1)} pts**`)
       .addFields(...buildMatchImpactFields(s))
       .setFooter({ text: `Blitz Football · ${teamName} · Match ${match.id}` });
-    if (filtered.length === 1) {
-      files.push(...attachImageOverrideOrLocal(embed, 'match_impact_cover', null, false));
-    }
-    embeds.push(embed);
+    files.push(...attachImageOverrideOrLocal(embed, 'match_impact_cover', null, false));
+    return { embeds: [embed], files };
+  }
+
+  const embeds: EmbedBuilder[] = [];
+  const files: AttachmentBuilder[] = [];
+
+  for (const teamId of [1, 2] as const) {
+    const teamEntries = filtered
+      .filter((e) => e.stats.team === teamId)
+      .sort((a, b) => {
+        const sa = Object.values(match.slots).find((x) => x?.userId === a.stats.userId);
+        const sb = Object.values(match.slots).find((x) => x?.userId === b.stats.userId);
+        return (POS_SORT_ORDER[sa?.position ?? 'DEF'] ?? 9) - (POS_SORT_ORDER[sb?.position ?? 'DEF'] ?? 9);
+      });
+    if (teamEntries.length === 0) continue;
+
+    const rows = teamEntries.map((e) => {
+      const sl = Object.values(match.slots).find((x) => x?.userId === e.stats.userId);
+      const posName = sl?.role5v5 ?? FULL_POS_NAME[sl?.position ?? ''] ?? sl?.position ?? 'Player';
+      return {
+        roleLabel: `Team ${teamId} ${posName}`,
+        displayName: resolveSafeDisplayName(sl?.displayName, e.stats.username),
+        rating: e.rating,
+      };
+    });
+    const fileName = `ratings_team${teamId}.png`;
+    files.push(new AttachmentBuilder(renderTeamRatingsCard({ players: rows }), { name: fileName }));
+    embeds.push(
+      new EmbedBuilder()
+        .setColor(teamId === 1 ? UI_THEME.brandBlue : UI_THEME.embedDanger)
+        .setTitle(`${teamId === 1 ? '🔵' : '🔴'} ${match.teams[teamId].name} · Match Ratings`)
+        .setImage(`attachment://${fileName}`),
+    );
   }
 
   return { embeds, files };
