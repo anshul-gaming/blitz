@@ -56,14 +56,15 @@ export async function renderModernProfileCard(params: {
 }): Promise<Buffer> {
   const safeName = resolveSafeDisplayName(params.username, params.username);
   const s = params.stats;
-  const W = 640;
-  const pad = 16;
-  const bw = W - pad * 2;
-  const bannerH = 342;
-  const badgeRowH = 68;
-  const tileGap = 12;
-  const tileH = 112;
-  const H = pad + bannerH + 14 + badgeRowH + 14 + tileH * 3 + tileGap * 2 + pad; // 824
+  const W = 1040;
+  const H = 520;
+  const pad = 18;
+  const leftW = 420;
+  const heroH = 302;
+  const badgeTop = pad + heroH + 14;
+  const badgeH = H - pad - badgeTop;
+  const rightX = pad + leftW + 16;
+  const rightW = W - rightX - pad;
 
   const maxBadges = Math.max(0, Math.min(8, params.badgeLimit ?? 5));
   const totalBadges = params.badgeIds ?? [];
@@ -91,79 +92,79 @@ export async function renderModernProfileCard(params: {
   const ctx = canvas.getContext('2d');
   drawCleanBackdrop(ctx, W, H, UI_THEME.brandBlue, UI_THEME.pitchGreen);
 
+  // Left hero card (banner + rank pills + rating + avatar + bio)
   ctx.save();
-  drawRoundedRectPath(ctx, pad, pad, bw, bannerH, 14);
+  drawRoundedRectPath(ctx, pad, pad, leftW, heroH, 14);
   ctx.clip();
-
   if (bannerImg) {
-    drawCoverImage(ctx, bannerImg, pad, pad, bw, bannerH, 0.35);
+    drawCoverImage(ctx, bannerImg, pad, pad, leftW, heroH, 0.35);
   } else {
-    const bg = ctx.createLinearGradient(pad, pad, pad + bw, pad + bannerH);
+    const bg = ctx.createLinearGradient(pad, pad, pad + leftW, pad + heroH);
     bg.addColorStop(0, '#0F172A');
     bg.addColorStop(0.55, '#172554');
     bg.addColorStop(1, '#09111E');
     ctx.fillStyle = bg;
-    ctx.fillRect(pad, pad, bw, bannerH);
+    ctx.fillRect(pad, pad, leftW, heroH);
   }
 
-  const scrim = ctx.createLinearGradient(0, pad + bannerH - 155, 0, pad + bannerH);
+  const scrim = ctx.createLinearGradient(0, pad + heroH - 145, 0, pad + heroH);
   scrim.addColorStop(0, 'rgba(11, 15, 23, 0)');
-  scrim.addColorStop(0.45, 'rgba(11, 15, 23, 0.68)');
-  scrim.addColorStop(1, 'rgba(11, 15, 23, 0.95)');
+  scrim.addColorStop(0.45, 'rgba(11, 15, 23, 0.72)');
+  scrim.addColorStop(1, 'rgba(11, 15, 23, 0.96)');
   ctx.fillStyle = scrim;
-  ctx.fillRect(pad, pad + bannerH - 155, bw, 155);
+  ctx.fillRect(pad, pad + heroH - 145, leftW, 145);
 
-  const topScrim = ctx.createLinearGradient(0, pad, 0, pad + 82);
+  const topScrim = ctx.createLinearGradient(0, pad, 0, pad + 72);
   topScrim.addColorStop(0, 'rgba(11, 15, 23, 0.72)');
   topScrim.addColorStop(1, 'rgba(11, 15, 23, 0)');
   ctx.fillStyle = topScrim;
-  ctx.fillRect(pad, pad, bw, 82);
+  ctx.fillRect(pad, pad, leftW, 72);
   ctx.restore();
 
   ctx.strokeStyle = UI_THEME.borderStrong;
   ctx.lineWidth = 1.5;
-  drawRoundedRectPath(ctx, pad, pad, bw, bannerH, 14);
+  drawRoundedRectPath(ctx, pad, pad, leftW, heroH, 14);
   ctx.stroke();
 
   const drawRankPill = (rx: number, ry: number, title: string, icon: Image | null, accentColor: string): number => {
     ctx.save();
-    ctx.font = `bold 14px ${FONT_SANS}`;
+    ctx.font = `bold 13px ${FONT_SANS}`;
     const textW = ctx.measureText(title).width;
-    const iconW = icon ? 26 : 0;
-    const pw = Math.ceil(12 + iconW + (icon ? 8 : 0) + textW + 14);
-    const ph = 38;
+    const iconW = icon ? 22 : 0;
+    const pw = Math.ceil(10 + iconW + (icon ? 6 : 0) + textW + 12);
+    const ph = 34;
     ctx.fillStyle = 'rgba(11, 15, 23, 0.86)';
     drawRoundedRectPath(ctx, rx, ry, pw, ph, 9);
     ctx.fill();
     ctx.strokeStyle = accentColor;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.4;
     ctx.stroke();
-    if (icon) ctx.drawImage(icon, rx + 10, ry + 6, 26, 26);
+    if (icon) ctx.drawImage(icon, rx + 8, ry + 6, 22, 22);
     ctx.fillStyle = UI_THEME.textPrimary;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(title, rx + 12 + (icon ? 32 : 0), ry + ph / 2 + 0.5);
+    ctx.fillText(title, rx + 10 + (icon ? 28 : 0), ry + ph / 2 + 0.5);
     ctx.restore();
     return pw;
   };
 
-  const gW = drawRankPill(pad + 14, pad + 14, `${globalTier.name.toUpperCase()} ${globalRp}`, globalRankImg, 'rgba(59,130,246,0.65)');
+  const gW = drawRankPill(pad + 12, pad + 12, `${globalTier.name.toUpperCase()} ${globalRp}`, globalRankImg, 'rgba(59,130,246,0.68)');
   if (champRp > 0 || s.tournamentMatches > 0) {
-    drawRankPill(pad + 14 + gW + 10, pad + 14, `CHAMP ${champRp}`, champRankImg, 'rgba(245,158,11,0.65)');
+    drawRankPill(pad + 12 + gW + 8, pad + 12, `CHAMP ${champRp}`, champRankImg, 'rgba(245,158,11,0.68)');
   }
 
   ctx.fillStyle = avgNum >= 7.0 ? UI_THEME.pitchGreen : UI_THEME.cardAmber;
-  drawRoundedRectPath(ctx, pad + bw - 126, pad + 14, 112, 46, 10);
+  drawRoundedRectPath(ctx, pad + leftW - 110, pad + 12, 98, 40, 10);
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = `bold 21px ${FONT_SANS}`;
+  ctx.font = `bold 19px ${FONT_SANS}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`${avg} AVG`, pad + bw - 70, pad + 37);
+  ctx.fillText(`${avg} AVG`, pad + leftW - 61, pad + 32);
 
-  const avatarR = 46;
-  const avatarX = pad + 18 + avatarR;
-  const avatarY = pad + bannerH - 16 - avatarR;
+  const avatarR = 40;
+  const avatarX = pad + 16 + avatarR;
+  const avatarY = pad + heroH - 16 - avatarR;
   if (avatarImg) {
     ctx.save();
     ctx.beginPath();
@@ -173,67 +174,76 @@ export async function renderModernProfileCard(params: {
     ctx.restore();
     ctx.beginPath();
     ctx.arc(avatarX, avatarY, avatarR, 0, Math.PI * 2);
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = 3;
     ctx.strokeStyle = '#FFFFFF';
     ctx.stroke();
   } else {
     drawMonogramCircle(ctx, avatarX, avatarY, avatarR, safeName, UI_THEME.home);
   }
 
-  const nameX = avatarX + avatarR + 18;
-  const nameMaxW = bw - nameX - 18;
+  const nameX = avatarX + avatarR + 14;
+  const nameMaxW = pad + leftW - nameX - 14;
   ctx.fillStyle = UI_THEME.textPrimary;
-  ctx.font = `bold 32px ${FONT_SANS}`;
+  ctx.font = `bold 27px ${FONT_SANS}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(truncateCanvasText(ctx, safeName, nameMaxW), nameX, avatarY - 12);
+  ctx.fillText(truncateCanvasText(ctx, safeName, nameMaxW), nameX, avatarY - 11);
 
   ctx.fillStyle = UI_THEME.textSecondary;
-  ctx.font = `bold 16px ${FONT_SANS}`;
-  ctx.fillText(truncateCanvasText(ctx, params.bio || 'Blitz Football Player', nameMaxW), nameX, avatarY + 20);
+  ctx.font = `bold 14.5px ${FONT_SANS}`;
+  ctx.fillText(truncateCanvasText(ctx, params.bio || 'Blitz Football Player', nameMaxW), nameX, avatarY + 17);
 
-  const bY = pad + bannerH + 14;
+  // Bottom-left Badges card
   ctx.fillStyle = UI_THEME.bgElevated;
-  drawRoundedRectPath(ctx, pad, bY, bw, badgeRowH, 12);
+  drawRoundedRectPath(ctx, pad, badgeTop, leftW, badgeH, 14);
   ctx.fill();
   ctx.strokeStyle = UI_THEME.borderSubtle;
+  ctx.lineWidth = 1.2;
   ctx.stroke();
 
   ctx.fillStyle = UI_THEME.textMuted;
-  ctx.font = `bold 14px ${FONT_SANS}`;
+  ctx.font = `bold 13px ${FONT_SANS}`;
   ctx.textAlign = 'left';
-  ctx.fillText(`BADGES (${totalBadges.length})`, pad + 18, bY + badgeRowH / 2);
+  ctx.fillText(`BADGES (${totalBadges.length})`, pad + 16, badgeTop + 26);
+
+  ctx.fillStyle = UI_THEME.textSecondary;
+  ctx.textAlign = 'right';
+  ctx.fillText(`Global ${globalRp} RP • Champ ${champRp} RP`, pad + leftW - 16, badgeTop + 26);
 
   const validBadges = badgeImgs.filter((img): img is Image => Boolean(img));
+  const badgeRowMidY = badgeTop + 104;
   if (maxBadges === 0) {
     ctx.fillStyle = UI_THEME.textSecondary;
     ctx.font = `bold 15px ${FONT_SANS}`;
-    ctx.textAlign = 'right';
-    ctx.fillText('Hidden (/profile badge_limit)', pad + bw - 18, bY + badgeRowH / 2);
+    ctx.textAlign = 'center';
+    ctx.fillText('Hidden (/profile badge_limit)', pad + leftW / 2, badgeRowMidY);
   } else if (validBadges.length === 0) {
     ctx.fillStyle = UI_THEME.textSecondary;
     ctx.font = `bold 15px ${FONT_SANS}`;
-    ctx.textAlign = 'right';
-    ctx.fillText('Debutant • Play matches to unlock', pad + bw - 18, bY + badgeRowH / 2);
+    ctx.textAlign = 'center';
+    ctx.fillText('Debutant • Play matches to unlock badges', pad + leftW / 2, badgeRowMidY);
   } else {
-    const iconS = 46;
-    const gap = 10;
+    const iconS = 54;
+    const gap = 12;
     const extraW = extraCount > 0 ? 44 : 0;
-    let bx = pad + bw - 16 - (validBadges.length * iconS + (validBadges.length - 1) * gap + extraW);
+    const totalW = validBadges.length * iconS + (validBadges.length - 1) * gap + extraW;
+    let bx = pad + Math.max(16, (leftW - totalW) / 2);
     validBadges.forEach((bImg) => {
-      ctx.drawImage(bImg, bx, bY + 11, iconS, iconS);
+      ctx.drawImage(bImg, bx, badgeRowMidY - iconS / 2, iconS, iconS);
       bx += iconS + gap;
     });
     if (extraCount > 0) {
       ctx.fillStyle = UI_THEME.textSecondary;
-      ctx.font = `bold 18px ${FONT_SANS}`;
+      ctx.font = `bold 19px ${FONT_SANS}`;
       ctx.textAlign = 'left';
-      ctx.fillText(`+${extraCount}`, bx, bY + badgeRowH / 2);
+      ctx.fillText(`+${extraCount}`, bx, badgeRowMidY);
     }
   }
 
-  const tilesY = bY + badgeRowH + 14;
-  const tw = (bw - tileGap) / 2;
+  // Right 2x3 Spacious Broadcast Stat Grid (fits full width on PC!)
+  const tileGap = 14;
+  const tw = (rightW - tileGap) / 2;
+  const tileH = (H - pad * 2 - tileGap * 2) / 3;
   const tiles = [
     { label: 'MATCHES  •  WIN RATE', val: `${s.matchesPlayed}  (${winRate}%)`, sub: `${s.wins}W - ${s.draws}D - ${s.losses}L` },
     { label: 'GOALS  •  ASSISTS', val: `${s.goals}G  /  ${s.assists}A`, sub: `${s.goals + s.assists} G/A • ${s.mvps} MVPs`, hi: true },
@@ -246,27 +256,28 @@ export async function renderModernProfileCard(params: {
   tiles.forEach((t, i) => {
     const col = i % 2;
     const row = Math.floor(i / 2);
-    const x = pad + col * (tw + tileGap);
-    const y = tilesY + row * (tileH + tileGap);
+    const x = rightX + col * (tw + tileGap);
+    const y = pad + row * (tileH + tileGap);
 
     ctx.fillStyle = UI_THEME.bgElevated;
-    drawRoundedRectPath(ctx, x, y, tw, tileH, 12);
+    drawRoundedRectPath(ctx, x, y, tw, tileH, 13);
     ctx.fill();
-    ctx.strokeStyle = t.hi ? 'rgba(16,185,129,0.35)' : t.amber ? 'rgba(245,158,11,0.32)' : UI_THEME.borderSubtle;
+    ctx.strokeStyle = t.hi ? 'rgba(16,185,129,0.38)' : t.amber ? 'rgba(245,158,11,0.34)' : UI_THEME.borderSubtle;
+    ctx.lineWidth = 1.2;
     ctx.stroke();
 
     ctx.fillStyle = UI_THEME.textMuted;
-    ctx.font = `bold 13px ${FONT_SANS}`;
+    ctx.font = `bold 13.5px ${FONT_SANS}`;
     ctx.textAlign = 'left';
-    ctx.fillText(t.label, x + 18, y + 24);
+    ctx.fillText(t.label, x + 20, y + 30);
 
     ctx.fillStyle = t.hi ? '#6EE7B7' : t.amber ? '#FCD34D' : UI_THEME.textPrimary;
-    ctx.font = `bold 29px ${FONT_SANS}`;
-    ctx.fillText(truncateCanvasText(ctx, t.val, tw - 36), x + 18, y + 59);
+    ctx.font = `bold 32px ${FONT_SANS}`;
+    ctx.fillText(truncateCanvasText(ctx, t.val, tw - 40), x + 20, y + 78);
 
     ctx.fillStyle = UI_THEME.textSecondary;
-    ctx.font = `bold 14px ${FONT_SANS}`;
-    ctx.fillText(truncateCanvasText(ctx, t.sub, tw - 36), x + 18, y + 90);
+    ctx.font = `bold 15px ${FONT_SANS}`;
+    ctx.fillText(truncateCanvasText(ctx, t.sub, tw - 40), x + 20, y + 120);
   });
 
   return canvas.toBuffer('image/webp', 92);
