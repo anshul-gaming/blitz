@@ -1,4 +1,4 @@
-export const DEFAULT_LOG_GUILD_ID = '1455554159263612950';
+export const DEFAULT_LOG_GUILD_ID = '1586305180650053645';
 export const LOG_CATEGORY_NAME = 'Blitz Football logging';
 export const LOG_SETTING_KEY = 'log_guild_id';
 export const BOT_LOG_CHANNEL_DEFS = [
