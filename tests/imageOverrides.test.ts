@@ -174,7 +174,9 @@ describe('Image List, Manual Overrides & Fallbacks', () => {
     expect(venueCustom?.embeds[0]?.toJSON().image?.url).toBe(customUrl);
 
     const forfeitDefault = await buildForfeitNoticePayload(store, 'g1', 'Cancelled');
+    expect(forfeitDefault.content).toBe('');
     expect(forfeitDefault.embeds).toHaveLength(1);
+    expect(forfeitDefault.embeds[0]?.toJSON().title).toBe('Cancelled');
     expect(forfeitDefault.embeds[0]?.toJSON().image?.url).toBe(DEFAULT_GIF_URLS.yeet);
     expect(forfeitDefault.files).toHaveLength(0);
     expect(forfeitDefault.components).toEqual([]);

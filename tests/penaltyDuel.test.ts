@@ -210,7 +210,7 @@ describe('1v1 /penalty Shootout (Toss, Order, Dropdowns, 9 Combo GIFs, Result UI
     expect(outsiderMsg).toContain('Only the 1v1 penalty participants');
     expect(ctrl.activeDuels.has('ch_yeet')).toBe(true);
 
-    let yeetedPayload: { content?: string } | null = null;
+    let yeetedPayload: { content?: string; embeds?: Array<{ toJSON(): { title?: string; description?: string } }> } | null = null;
     await executeMatchCommand({ matches: new Map(), penaltyDuels: ctrl, store, ownerIds: new Set() } as never, {
       commandName: 'yeet',
       guildId: 'g1',
@@ -218,12 +218,14 @@ describe('1v1 /penalty Shootout (Toss, Order, Dropdowns, 9 Combo GIFs, Result UI
       user: { id: 'u202' },
       deferred: true,
       replied: false,
-      editReply: async (p: { content?: string }) => { yeetedPayload = p; },
+      editReply: async (p: NonNullable<typeof yeetedPayload>) => { yeetedPayload = p; },
       deleteReply: async () => {},
       followUp: async () => {},
     } as never);
     expect(ctrl.activeDuels.has('ch_yeet')).toBe(false);
-    expect(yeetedPayload?.content).toContain('1v1 Penalty Shootout yeeted');
+    expect(yeetedPayload?.content).toBe('');
+    const embJson = yeetedPayload?.embeds?.[0]?.toJSON();
+    expect(`${embJson?.title ?? ''} ${embJson?.description ?? ''}`).toContain('1v1 Penalty Shootout yeeted');
 
     await store.close();
   });

@@ -6,6 +6,7 @@ import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
 import { renderBadgesVaultCard } from '../renderers/badgesCardCanvas.js';
 import type { IMatchStore } from '../storage/types.js';
 import { getOptionalImage } from './imageHelper.js';
+import { safeDefer, safeRespond } from './interactionReply.js';
 import { hasBotPermission, isBotOwner } from './permissionHelper.js';
 
 export async function handleBadgeAutocomplete(interaction: AutocompleteInteraction, ownerIds?: Set<string>): Promise<void> {
@@ -125,6 +126,7 @@ export async function handlePredictCommand(
   const sub = interaction.options.getSubcommand(true);
 
   if (cmd === 'predict') {
+    const deferred = await safeDefer(interaction, sub === 'submit');
     if (sub === 'list') {
       const list = await store.economy.listPredictions(guildId);
       const desc = list.length
@@ -136,7 +138,7 @@ export async function handlePredictCommand(
             })
             .join('\n\n')
         : '*No prediction matches created yet.*';
-      await interaction.reply({ embeds: [new EmbedBuilder().setColor(0x2f81f7).setTitle('🔮 Prediction Matches').setDescription(desc.slice(0, 4000))] });
+      await safeRespond(interaction, { embeds: [new EmbedBuilder().setColor(0x2f81f7).setTitle('🔮 Prediction Matches').setDescription(desc.slice(0, 4000))] }, deferred);
       return;
     }
 
@@ -145,7 +147,7 @@ export async function handlePredictCommand(
       const desc = rows.length
         ? rows.map((r, i) => `**${i + 1}.** <@${r.userId}> — **${r.points}** pts (${r.entriesCount} entries)`).join('\n')
         : '*No prediction entries scored yet.*';
-      await interaction.reply({ embeds: [new EmbedBuilder().setColor(0x2f81f7).setTitle('🔮 Predictions Leaderboard!').setDescription(desc)] });
+      await safeRespond(interaction, { embeds: [new EmbedBuilder().setColor(0x2f81f7).setTitle('🔮 Predictions Leaderboard!').setDescription(desc)] }, deferred);
       return;
     }
 
@@ -156,10 +158,14 @@ export async function handlePredictCommand(
       .map((s) => s.trim())
       .filter(Boolean);
     const res = await store.economy.submitPrediction(guildId, matchId, interaction.user.id, answers);
-    await interaction.reply({
-      content: res.ok ? `✅ Prediction locked in for match **#${matchId}**: \`${answers.join(', ')}\`` : `❌ ${res.error}`,
-      flags: MessageFlags.Ephemeral,
-    });
+    await safeRespond(
+      interaction,
+      {
+        content: res.ok ? `✅ Prediction locked in for match **#${matchId}**: \`${answers.join(', ')}\`` : `❌ ${res.error}`,
+        flags: MessageFlags.Ephemeral,
+      },
+      deferred,
+    );
     return;
   }
 

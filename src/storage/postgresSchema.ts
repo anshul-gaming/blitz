@@ -17,12 +17,12 @@ export function buildPgPoolConfig(
   return {
     connectionString: parsed.toString(),
     max: 8,
-    idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 10_000,
-    statement_timeout: 15_000,
-    query_timeout: 15_000,
+    idleTimeoutMillis: 15_000,
+    connectionTimeoutMillis: 12_000,
+    statement_timeout: 20_000,
+    query_timeout: 20_000,
     keepAlive: true,
-    keepAliveInitialDelayMillis: 10_000,
+    keepAliveInitialDelayMillis: 5_000,
     ssl: wantsSsl ? { rejectUnauthorized: sslRejectUnauthorized } : false,
   };
 }

@@ -12,6 +12,7 @@ import type { IMatchStore } from '../storage/types.js';
 import type { TeamSize } from '../types/fiveVfive.js';
 import type { ControllerContext } from './interactionHandlers.js';
 import { getCrestOverrideUrls, getOptionalImage, resolveLobbyImageKey } from './imageHelper.js';
+import { safeDefer } from './interactionReply.js';
 import { toUserIdentity } from './matchCommands.js';
 import { buildMatchCreatedPayloadAsync } from './matchPreGameEmbeds.js';
 import { hasAnyBotPermission } from './permissionHelper.js';
@@ -118,7 +119,7 @@ export async function handleTwoLegCommand(ctx: ControllerContext, interaction: C
     return;
   }
 
-  await interaction.deferReply();
+  await safeDefer(interaction);
   const isMod = await hasTwoLegModPower(guildId, interaction.user.id, interaction.memberPermissions, ctx.store, ctx.ownerIds);
   if (!isMod) {
     await interaction.editReply('❌ Only **Mods / Admins / Bot Owner** can configure 2-Legged matches.');

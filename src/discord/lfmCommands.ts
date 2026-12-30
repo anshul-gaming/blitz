@@ -3,6 +3,7 @@ import { getRequiredPlayerCount } from '../engine/stateMachine.js';
 import type { IMatchStore } from '../storage/types.js';
 import type { MatchState } from '../types/match.js';
 import { hasAnyBotPermission } from './permissionHelper.js';
+import { safeDefer, safeRespond } from './interactionReply.js';
 
 export const lfmCommandBuilders = [
   new SlashCommandBuilder()
@@ -91,12 +92,13 @@ export async function handleLfmCommand(
     return;
   }
 
+  const deferred = await safeDefer(interaction);
   const res = await ctx.store.economy.tryTriggerLfmPing(guildId, Date.now());
   if (!res.ok) {
     const msg = res.missingRole
       ? '❌ No LFM role has been set yet. A server moderator can configure one with `/lfmadmin set_role role:@Role`.'
       : `⏳ \`/lfm\` is on cooldown! Try again <t:${Math.ceil((res.nextAt ?? Date.now()) / 1000)}:R>.`;
-    await interaction.reply({ content: msg, flags: MessageFlags.Ephemeral });
+    await safeRespond(interaction, { content: msg, flags: MessageFlags.Ephemeral }, deferred);
     return;
   }
 
@@ -121,9 +123,13 @@ export async function handleLfmCommand(
     .setDescription(lines.join('\n'))
     .setFooter({ text: 'Blitz Football • 5-minute cooldown between /lfm pings' });
 
-  await interaction.reply({
-    content: `<@&${res.roleId}>`,
-    embeds: [embed],
-    allowedMentions: { roles: [res.roleId!] },
-  });
+  await safeRespond(
+    interaction,
+    {
+      content: `<@&${res.roleId}>`,
+      embeds: [embed],
+      allowedMentions: { roles: [res.roleId!] },
+    },
+    deferred,
+  );
 }

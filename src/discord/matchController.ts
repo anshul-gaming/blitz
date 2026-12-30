@@ -14,6 +14,7 @@ import { capturePreMatchSnapshots, type PreMatchPlayerSnapshot } from './hallOfF
 import { handleImpactButton, handleImpactMessageReply, handleImpactSelectMenu } from './matchImpactService.js';
 import { PenaltyDuelController } from './penaltyDuelController.js';
 import { handleLeaderboardCommand, handleLeaderboardSelect } from './leaderboardCommands.js';
+import { safeDefer } from './interactionReply.js';
 import { handleLfmCommand } from './lfmCommands.js';
 import { handleRenameTeamModal } from './renameHandlers.js';
 import { resolveOwnerIds } from './gifHelper.js';
@@ -228,7 +229,10 @@ export class MatchController implements ControllerContext {
     if (cmd === 'gif') return handleGifCommand(interaction, this.store, this.ownerIds);
     if (cmd === 'penalty') return this.penaltyDuels.handleSlashCommand(interaction);
     if (cmd === 'lfm' || cmd === 'lfmadmin') return handleLfmCommand(this, interaction);
-    if (cmd === 'twoleg') return this.enqueue(interaction.channelId, () => handleTwoLegCommand(this, interaction));
+    if (cmd === 'twoleg') {
+      if (interaction.options.getSubcommand(false) !== 'status') await safeDefer(interaction);
+      return this.enqueue(interaction.channelId, () => handleTwoLegCommand(this, interaction));
+    }
     if (cmd === 'botadmin') {
       if (interaction.options.getSubcommand() === 'fillbots') return handleFillBotsCommand(this, interaction);
       return handleBotAdminCommand(interaction, this.store, this.ownerIds);

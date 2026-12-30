@@ -18,6 +18,7 @@ import { BSC_EMOJI } from '../engine/shopCatalog.js';
 import { UI_THEME } from '../renderers/broadcastTheme.js';
 import type { IMatchStore } from '../storage/types.js';
 import type { DailyQuestDef, QuestStatType, UserQuestView } from '../types/economy.js';
+import { safeDefer, safeRespond } from './interactionReply.js';
 import { hasBotPermission } from './permissionHelper.js';
 
 const QUEST_SLOT_CHOICES = [1, 2, 3, 4, 5].map((n) => ({ name: `Slot ${n}`, value: n }));
@@ -149,9 +150,10 @@ export async function handleQuestsCommand(
   const weeklyKey = getIstWeekKey(now);
 
   if (interaction.commandName === 'quests') {
+    const deferred = await safeDefer(interaction);
     const viewType = interaction.options.getString('type') === 'weekly' ? 'weekly' : 'daily';
     const payload = await buildQuestsTabPayload(store, guildId, interaction.user.id, viewType, now);
-    await interaction.reply(payload);
+    await safeRespond(interaction, payload, deferred);
     return;
   }
 

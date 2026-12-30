@@ -93,6 +93,12 @@ export async function handleEconAdminCommand(
     const target = interaction.options.getUser('player', true);
     const cash = interaction.options.getInteger('cash') ?? undefined;
     const tokens = interaction.options.getInteger('tokens') ?? undefined;
+    if (cash !== undefined && (!Number.isSafeInteger(cash) || Math.abs(cash) > 1_000_000_000_000_000)) {
+      return void interaction.editReply('❌ Cash amount must be at most **1,000,000,000,000,000** BFC.');
+    }
+    if (tokens !== undefined && (!Number.isSafeInteger(tokens) || Math.abs(tokens) > 2_000_000_000)) {
+      return void interaction.editReply('❌ Tokens amount must be at most **2,000,000,000**.');
+    }
     const econ =
       action === 'set'
         ? await store.economy.setEconomyBalance(guildId, target.id, { cash, tokens })

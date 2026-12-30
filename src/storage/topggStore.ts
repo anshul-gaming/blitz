@@ -98,8 +98,8 @@ export async function claimTopggVoteRewardPg(pool: Pool, guildId: string, userId
     );
     await client.query(
       `INSERT INTO user_economy (guild_id, user_id, cash, tokens, stamina, stamina_updated_at)
-       VALUES ($1, $2, 5000 + $3, 0, 5, $4)
-       ON CONFLICT (guild_id, user_id) DO UPDATE SET cash = user_economy.cash + $3`,
+       VALUES ($1, $2, 5000::bigint + $3::bigint, 0, 5, $4::bigint)
+       ON CONFLICT (guild_id, user_id) DO UPDATE SET cash = user_economy.cash + $3::bigint`,
       [scope, userId, ev.amount, now],
     );
     return { ok: true, amount: ev.amount, isWeekend: ev.isWeekend, record: mapVote(scope, userId, upd.rows[0]) };

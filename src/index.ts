@@ -78,11 +78,23 @@ async function main(): Promise<void> {
         await controller.handleSelectMenu(interaction);
       }
     } catch (err) {
+      const code = (err as { code?: unknown })?.code;
+      if (code === 10062 || code === 40060) {
+        logger.warn(
+          { err, cmd: interaction.isChatInputCommand() ? interaction.commandName : undefined },
+          'Discord interaction expired or already acknowledged',
+        );
+        return;
+      }
       logger.error({ err }, 'Unhandled interaction error');
-      if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) {
-        await interaction
-          .reply({ content: '⚠️ Something went wrong processing that action.', flags: MessageFlags.Ephemeral })
-          .catch(() => {});
+      if (interaction.isRepliable()) {
+        if (interaction.deferred && !interaction.replied) {
+          await interaction.editReply({ content: '⚠️ Something went wrong processing that action.' }).catch(() => {});
+        } else if (!interaction.replied) {
+          await interaction
+            .reply({ content: '⚠️ Something went wrong processing that action.', flags: MessageFlags.Ephemeral })
+            .catch(() => {});
+        }
       }
     }
   });

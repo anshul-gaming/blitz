@@ -185,6 +185,8 @@ export async function buildForfeitNoticePayload(
   if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl)) {
     return { content: headline, embeds: [], components: [], files: [] };
   }
-  const embed = new EmbedBuilder().setColor(0xef4444).setTitle(headline).setImage(cleanUrl);
-  return { content: headline, embeds: [embed], components: [], files: [] };
+  const embed = new EmbedBuilder().setColor(0xef4444).setImage(cleanUrl);
+  if (/\*\*|<[@#]/.test(headline)) embed.setDescription(headline);
+  else embed.setTitle(headline);
+  return { content: '', embeds: [embed], components: [], files: [] };
 }

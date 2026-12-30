@@ -7,6 +7,7 @@ import type { BotImageKey, GifEventKey, MatchState } from '../types/match.js';
 import { PostgresAdminStore } from './postgresAdminStore.js';
 import { PostgresEconomyStore } from './postgresEconomyStore.js';
 import { PostgresProfileStore } from './postgresProfileStore.js';
+import { installPgPoolRetry, isTransientPgError } from './pgRetry.js';
 import { buildPgPoolConfig, initPostgresSchema } from './postgresSchema.js';
 import {
   GLOBAL_SCOPE_ID,
@@ -47,13 +48,18 @@ export class PostgresMatchStore implements IMatchStore {
   readonly economy: PostgresEconomyStore;
 
   constructor(databaseUrlOrPool: string | Pool, sslRejectUnauthorized = false, logger?: Logger) {
-    this.pool =
+    this.pool = installPgPoolRetry(
       typeof databaseUrlOrPool === 'string'
         ? new Pool(buildPgPoolConfig(databaseUrlOrPool, sslRejectUnauthorized))
-        : databaseUrlOrPool;
+        : databaseUrlOrPool,
+    );
 
     if (typeof (this.pool as unknown as { on?: unknown }).on === 'function') {
       this.pool.on('error', (err) => {
+        if (isTransientPgError(err)) {
+          logger?.debug({ code: (err as { code?: string }).code }, 'Idle PostgreSQL socket recycled');
+          return;
+        }
         if (logger) logger.warn({ err }, 'Idle PostgreSQL pool client error');
         else console.warn('Idle PostgreSQL pool client error:', err.message);
       });
@@ -66,6 +72,12 @@ export class PostgresMatchStore implements IMatchStore {
 
   async init(): Promise<void> {
     await initPostgresSchema(this.pool);
+    // Warm in-memory governance caches so hot paths (blacklist / LFM settings) don't block slash command ACKs.
+    await Promise.allSettled([
+      this.economy.isBlacklisted(GLOBAL_SCOPE_ID, '__warmup__'),
+      this.economy.getGuildSettings(GLOBAL_SCOPE_ID),
+      this.economy.getTopggSettings(GLOBAL_SCOPE_ID),
+    ]);
   }
 
   async saveActiveMatch(match: MatchState): Promise<void> {
