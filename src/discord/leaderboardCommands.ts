@@ -24,7 +24,6 @@ export interface LeaderboardMeta {
 export const LEADERBOARD_CATEGORIES: readonly LeaderboardMeta[] = [
   { key: 'rank_points', label: 'Global Rank Points', emoji: '🌐', subtitle: 'All Matches Ranking (0–1500 RP)', unitLabel: 'RP', dropdownDesc: 'All-match season rank points', formatValue: (r) => String(r.rankPoints ?? 0) },
   { key: 'tournament_rank_points', label: 'Champions Rank Points', emoji: '🏆', subtitle: 'Official Tournaments Ranking (0–550 RP)', unitLabel: 'RP', dropdownDesc: 'Official tournament rank points', formatValue: (r) => String(r.tournamentRankPoints ?? 0) },
-  { key: 'impact', label: 'Total Impact', emoji: '⚡', subtitle: 'Career Match Impact Points', unitLabel: 'IMP', dropdownDesc: 'Combined Blitz match impact', formatValue: (r) => r.impactPoints.toFixed(1) },
   { key: 'matches_played', label: 'Matches Played', emoji: '🏟️', subtitle: 'Most Matches Completed', unitLabel: 'MP', dropdownDesc: 'Total career matches played', formatValue: (r) => String(r.matchesPlayed) },
   { key: 'goals', label: 'Goals Scored', emoji: '⚽', subtitle: 'All-Time Top Scorers', unitLabel: 'Goals', dropdownDesc: 'Career goals scored', formatValue: (r) => String(r.goals) },
   { key: 'assists', label: 'Assists Delivered', emoji: '🎯', subtitle: 'Top Playmakers', unitLabel: 'Assists', dropdownDesc: 'Career assists delivered', formatValue: (r) => String(r.assists) },
@@ -39,7 +38,7 @@ export const LEADERBOARD_CATEGORIES: readonly LeaderboardMeta[] = [
 ] as const;
 
 export function getLeaderboardMeta(metric: LeaderboardMetric): LeaderboardMeta {
-  return LEADERBOARD_CATEGORIES.find((c) => c.key === metric) ?? LEADERBOARD_CATEGORIES[2]!;
+  return LEADERBOARD_CATEGORIES.find((c) => c.key === metric) ?? LEADERBOARD_CATEGORIES[0]!;
 }
 
 async function resolveTopAvatars(client: Client | undefined, rows: readonly CareerStatsRow[]): Promise<Map<string, string | null>> {

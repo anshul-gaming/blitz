@@ -5,6 +5,7 @@ import { handleBalanceOrClaimCommand, handleQuestsCommand } from './economyComma
 import { handleEconAdminCommand, handleRemindersCommand } from './econAdminCommands.js';
 import { handleFantasyCommand } from './fantasyCommands.js';
 import { handleGifAutocomplete } from './adminCommands.js';
+import { handleGiftAvatarAutocomplete, handleGiftCommand } from './giftCommands.js';
 import { handleHallOfFameCommand } from './hallOfFameCommands.js';
 import { handleImageAutocomplete, handleImageCommand } from './imageCommands.js';
 import { handleProfileAutocomplete } from './profileCommands.js';
@@ -61,6 +62,10 @@ export async function routeExtraSlashCommand(
     await handleEconAdminCommand(interaction, store, ownerIds);
     return true;
   }
+  if (cmd === 'giftcoins' || cmd === 'giftavatar') {
+    await handleGiftCommand(interaction, store, ownerIds);
+    return true;
+  }
   if (cmd === 'reminders') {
     await handleRemindersCommand(interaction, store);
     return true;
@@ -97,6 +102,7 @@ export async function routeAutocomplete(
     else if (interaction.commandName === 'badgeadmin') await handleBadgeAutocomplete(interaction, ownerIds);
     else if (interaction.commandName === 'tournament') await handleTournamentAutocomplete(interaction, store);
     else if (interaction.commandName === 'twoleg') await handleTwoLegAutocomplete(interaction, store);
+    else if (interaction.commandName === 'giftavatar') await handleGiftAvatarAutocomplete(interaction, store);
     else await handleProfileAutocomplete(interaction, store);
   } catch (err) {
     console.error('[autocomplete] failed:', interaction.commandName, err);

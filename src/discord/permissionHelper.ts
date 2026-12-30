@@ -11,7 +11,8 @@ export type BotAccessKey =
   | 'community'
   | 'moderation'
   | 'fillbots'
-  | 'limit';
+  | 'limit'
+  | 'gift';
 
 export interface AccessPresetMeta {
   label: string;
@@ -29,6 +30,7 @@ export const PERMISSION_LABELS: Record<BotPermission, string> = {
   moderation: 'Moderation (Limits, 5v5, Yeet, CH, Kick)',
   fillbots: 'Fillbots (/botadmin fillbots)',
   limit: 'Give Limit Control (/econadmin limit)',
+  gift: 'Gift Rewards (/giftcoins, /giftavatar)',
 };
 
 export const ACCESS_PRESETS: Record<BotAccessKey, AccessPresetMeta> = {
@@ -86,6 +88,11 @@ export const ACCESS_PRESETS: Record<BotAccessKey, AccessPresetMeta> = {
     label: 'Give Limit Only (/econadmin limit)',
     permissions: ['limit'],
     summary: 'Toggle /give 30k transfer limit ON or OFF',
+  },
+  gift: {
+    label: 'Gift Rewards (/giftcoins, /giftavatar)',
+    permissions: ['gift'],
+    summary: 'Gift BFC coins, tokens & shop/custom avatars to players',
   },
 };
 
@@ -154,6 +161,7 @@ export function resolveRoleTitle(perms: readonly BotPermission[]): string {
       moderation: '⚖️ Moderator',
       fillbots: '🤖 Fillbots Staff',
       limit: '🚦 Limit Manager',
+      gift: '🎁 Gift Manager',
     };
     return single[norm[0]!];
   }
@@ -172,6 +180,7 @@ export function formatPermissionTags(perms: readonly BotPermission[]): string {
     moderation: 'Moderation',
     fillbots: 'Fillbots',
     limit: 'Limit',
+    gift: 'Gift',
   };
   return normalizeBotPermissions(perms)
     .map((p) => `\`${short[p]}\``)

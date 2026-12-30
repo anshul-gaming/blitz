@@ -1,5 +1,6 @@
 import { SlashCommandBuilder } from 'discord.js';
 import { hallOfFameCommandBuilder } from './hallOfFameCommands.js';
+import { giftCommandBuilders } from './giftCommands.js';
 import { lfmCommandBuilders } from './lfmCommands.js';
 import { questadminCommandBuilder, questsCommandBuilder } from './questCommands.js';
 import { shopadminCommandBuilder } from './shopAdminCommands.js';
@@ -117,6 +118,7 @@ export const extraCommandBuilders = [
 
   questsCommandBuilder,
   questadminCommandBuilder,
+  ...giftCommandBuilders,
 
   new SlashCommandBuilder()
     .setName('rank')
