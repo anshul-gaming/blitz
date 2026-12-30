@@ -2,6 +2,7 @@ import { SlashCommandBuilder } from 'discord.js';
 import { GIF_EVENT_GROUPS } from '../engine/constants.js';
 import { botadminCommandBuilder } from './botAdminCommands.js';
 import { extraCommandBuilders } from './commandDefsEconomy.js';
+import { logsetupCommandBuilder } from './logAdminCommands.js';
 import { tournamentCommandBuilder } from './tournamentCommands.js';
 import { twolegCommandBuilder } from './twoLegCommands.js';
 
@@ -253,6 +254,7 @@ export const commandBuilders = [
     .addSubcommand((sub) => sub.setName('defaults').setDescription('Fill any unset interaction GIF slots with curated pro-football defaults')),
 
   botadminCommandBuilder,
+  logsetupCommandBuilder,
   tournamentCommandBuilder,
   twolegCommandBuilder,
 

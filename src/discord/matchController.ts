@@ -14,27 +14,22 @@ import { capturePreMatchSnapshots, type PreMatchPlayerSnapshot } from './hallOfF
 import { handleImpactButton, handleImpactMessageReply, handleImpactSelectMenu } from './matchImpactService.js';
 import { PenaltyDuelController } from './penaltyDuelController.js';
 import { handleLeaderboardCommand, handleLeaderboardSelect } from './leaderboardCommands.js';
+import { logAuditEvent, logMatchSummary } from './botLogBus.js';
+import type { BotLogService } from './botLogService.js';
+import { handleLogSetupCommand } from './logAdminCommands.js';
 import { safeDefer } from './interactionReply.js';
 import { handleLfmCommand } from './lfmCommands.js';
 import { handleRenameTeamModal } from './renameHandlers.js';
 import { resolveOwnerIds } from './gifHelper.js';
 import { buildForfeitNoticePayload } from './imageHelper.js';
-import {
-  dispatchPostTransitionEffects,
-  handleButtonInteraction,
-  handleSelectMenuInteraction,
-  type ControllerContext,
-} from './interactionHandlers.js';
+import { dispatchPostTransitionEffects, handleButtonInteraction, handleSelectMenuInteraction, type ControllerContext } from './interactionHandlers.js';
 import { executeMatchCommand } from './matchCommands.js';
 import { handleFillBotsCommand, sendTurnOutcomeToChannel } from './matchPostEffects.js';
 import { MatchTimerManager, getPendingTurnUserIds } from './matchTimers.js';
 import { handleRankButton } from './rankCommands.js';
 import { handleTwoLegCommand } from './twoLegCommands.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
-import {
-  handleProfileAdminCommand,
-  handleProfileCommand,
-} from './profileCommands.js';
+import { handleProfileAdminCommand, handleProfileCommand } from './profileCommands.js';
 import { buildProfileDisplayPayload, buildTournamentProfilePayload } from './profileEmbeds.js';
 import { handleQuestTabButton } from './questCommands.js';
 
@@ -45,6 +40,7 @@ export class MatchController implements ControllerContext {
   private readonly timerMgr: MatchTimerManager;
   readonly penaltyDuels: PenaltyDuelController;
   ownerIds = new Set<string>();
+  logService: BotLogService | null = null;
 
   constructor(private readonly client: Client, readonly store: IMatchStore, readonly config: AppConfig, private readonly logger: Logger) {
     this.penaltyDuels = new PenaltyDuelController(this);
@@ -83,7 +79,13 @@ export class MatchController implements ControllerContext {
     const prev = this.channelQueues.get(channelId) ?? Promise.resolve();
     const next = prev
       .then(work)
-      .catch((err) => this.logger.error({ err, channelId }, 'Match queue failed'))
+      .catch((err) => {
+        this.logger.error({ err, channelId }, 'Match queue failed');
+        logAuditEvent('command-error-logs', 'Match Queue Error', 0xef4444, [
+          `**Channel:** <#${channelId}> (\`${channelId}\`)`,
+          `\`\`\`\n${String((err as Error)?.stack ?? err).slice(0, 900)}\n\`\`\``,
+        ]);
+      })
       .finally(() => { if (this.channelQueues.get(channelId) === next) this.channelQueues.delete(channelId); });
     this.channelQueues.set(channelId, next);
     return next;
@@ -98,13 +100,7 @@ export class MatchController implements ControllerContext {
     this.penaltyDuels.clearAllTimers();
   }
 
-  private async handleTurnWarning(
-    channelId: string,
-    matchId: string,
-    expectedTurn: number,
-    expectedSub: string | null,
-    remainingSec: number,
-  ): Promise<void> {
+  private async handleTurnWarning(channelId: string, matchId: string, expectedTurn: number, expectedSub: string | null, remainingSec: number): Promise<void> {
     const match = this.matches.get(channelId);
     if (!match || match.id !== matchId || match.turn !== expectedTurn) return;
     const curSub = match.status === 'PENALTY_SHOOTOUT' ? (match.shootout?.stage ?? null) : match.subPhase;
@@ -112,11 +108,7 @@ export class MatchController implements ControllerContext {
     const pendingIds = getPendingTurnUserIds(match);
     if (pendingIds.length === 0) return;
     const channel = await this.getSendableChannel(channelId);
-    if (channel) {
-      await channel.send({
-        content: `⏰ ${pendingIds.map((id) => `<@${id}>`).join(' ')} **${remainingSec}s left** before auto-turn / possession forfeit!`,
-      }).catch(() => {});
-    }
+    if (channel) await channel.send({ content: `⏰ ${pendingIds.map((id) => `<@${id}>`).join(' ')} **${remainingSec}s left** before auto-turn / possession forfeit!` }).catch(() => {});
   }
 
   private async handleLobbyInactivityWarning(channelId: string, matchId: string): Promise<void> {
@@ -197,9 +189,11 @@ export class MatchController implements ControllerContext {
       }
       await this.store.recordCompletedMatch(match);
       this.matches.delete(match.channelId);
+      logMatchSummary(match, 'ENDED', this.client.guilds.cache.get(match.guildId)?.name);
     } else if (match.status === 'YEETED') {
       await this.store.deleteActiveMatch(match.channelId);
       this.matches.delete(match.channelId);
+      logMatchSummary(match, 'YEETED', this.client.guilds.cache.get(match.guildId)?.name, match.hostId);
     } else {
       await this.store.saveActiveMatch(match);
     }
@@ -237,6 +231,7 @@ export class MatchController implements ControllerContext {
       if (interaction.options.getSubcommand() === 'fillbots') return handleFillBotsCommand(this, interaction);
       return handleBotAdminCommand(interaction, this.store, this.ownerIds);
     }
+    if (cmd === 'logsetup') return handleLogSetupCommand(interaction, this.store, this.ownerIds, this.logService);
     if (await routeExtraSlashCommand(interaction, this.store, this.ownerIds)) return;
     if (cmd === 'design') return handleDesignCommand(interaction, this.store);
     if (cmd === 'profile') return handleProfileCommand(interaction, this.store);

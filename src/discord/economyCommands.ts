@@ -4,6 +4,7 @@ import { DAY_MS, GIVE_COOLDOWN_MS, MONTH_MS, WEEK_MS, evaluatePeriodClaim, evalu
 import type { UserEconomy } from '../types/economy.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
 import type { IMatchStore } from '../storage/types.js';
+import { logCurrencyUpdate } from './botLogBus.js';
 import { safeDefer, safeRespond } from './interactionReply.js';
 export { handleQuestsCommand } from './questCommands.js';
 
@@ -92,6 +93,8 @@ export async function handleBalanceOrClaimCommand(
       return;
     }
     const nextUnix = Math.floor((res.nextAt ?? now + GIVE_COOLDOWN_MS) / 1000);
+    logCurrencyUpdate({ username: interaction.user.username, userId: interaction.user.id, action: 'Remove', amountText: `💵 ${amount.toLocaleString()}`, balanceText: `💵 ${res.senderCash!.toLocaleString()}`, reason: `Transferred to ${target.username}` });
+    logCurrencyUpdate({ username: target.username, userId: target.id, action: 'Add', amountText: `💵 ${amount.toLocaleString()}`, balanceText: `💵 ${res.recipientCash!.toLocaleString()}`, reason: `Received from ${interaction.user.username}` });
     await safeRespond(
       interaction,
       {
@@ -151,6 +154,14 @@ export async function handleBalanceOrClaimCommand(
   }
   const offset = kind === 'daily' ? DAY_MS : kind === 'weekly' ? WEEK_MS : MONTH_MS;
   void store.economy.scheduleReminder(guildId, interaction.user.id, kind, now + offset).catch(() => {});
+  logCurrencyUpdate({
+    username: interaction.user.username,
+    userId: interaction.user.id,
+    action: 'Add',
+    amountText: `💵 ${res.amount!.toLocaleString()}`,
+    balanceText: `💵 ${res.econ.cash.toLocaleString()}`,
+    reason: `${kind[0]!.toUpperCase()}${kind.slice(1)} Reward${kind === 'daily' ? ` (Streak: ${res.streak})` : ''}`,
+  });
 
   const embed = new EmbedBuilder()
     .setColor(0x22c55e)

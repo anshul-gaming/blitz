@@ -2,6 +2,7 @@ import { EmbedBuilder, MessageFlags, type AutocompleteInteraction, type ChatInpu
 import { BSC_EMOJI, normalizeShopItemKey, SHOP_CATALOG } from '../engine/shopCatalog.js';
 import type { IMatchStore } from '../storage/types.js';
 import type { ShopCatalogItem } from '../types/economy.js';
+import { logCurrencyUpdate } from './botLogBus.js';
 import { isValidHttpUrl } from './gifHelper.js';
 import { safeDefer, safeRespond } from './interactionReply.js';
 
@@ -175,6 +176,7 @@ export async function handleShopAndInventoryCommand(
   if (item.assetPath && (item.kind === 'avatar' || item.kind === 'banner')) {
     await store.setProfileField(guildId, userId, item.kind, item.assetPath);
   }
+  logCurrencyUpdate({ username: interaction.user.username, userId, action: 'Remove', amountText: `💵 ${item.priceBsc.toLocaleString()}`, reason: `Shop Purchase: ${item.name} (${item.key})` });
   await safeRespond(
     interaction,
     {

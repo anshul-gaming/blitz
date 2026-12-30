@@ -257,6 +257,9 @@ export class PostgresMatchStore implements IMatchStore {
   deleteImage(g: string, k: BotImageKey) { return this.adminStore.deleteImage(g, k); }
   getImage(g: string, k: BotImageKey) { return this.adminStore.getImage(g, k); }
   listImages(g: string) { return this.adminStore.listImages(g); }
+  getBotSetting(k: string) { return this.adminStore.getBotSetting(k); }
+  setBotSetting(k: string, v: string | null, by: string) { return this.adminStore.setBotSetting(k, v, by); }
+  getStorageSummary() { return this.adminStore.getStorageSummary(); }
   addBotAdmin(g: string, u: string, by: string) { return this.adminStore.addBotAdmin(g, u, by); }
   removeBotAdmin(g: string, u: string) { return this.adminStore.removeBotAdmin(g, u); }
   listBotAdmins(g: string) { return this.adminStore.listBotAdmins(g); }
