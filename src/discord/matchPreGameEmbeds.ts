@@ -7,7 +7,8 @@ import { ASSIST_EMOJI, GOAL_EMOJI } from '../engine/shopCatalog.js';
 import { formatMatchTypeBadge, formatTwoLegBannerLine, getTeamCaptain, isTournamentMatch } from '../engine/stateMachine.js';
 import { computePossessionPercentages, formatMinutesSeconds, getLobbyRemainingMs } from '../engine/venueHelper.js';
 import { UI_THEME } from '../renderers/broadcastTheme.js';
-import { renderImpactCardV2 } from '../renderers/broadcastPlayerCanvas.js';
+import { renderLegacyRatingBox } from '../renderers/profileCardCanvas.js';
+import { buildMatchImpactFields } from './matchImpactService.js';
 import { renderGoalLivescoreWebp } from '../renderers/goalScoreboardCanvas.js';
 import { renderStadiumKickoffCard } from '../renderers/kickoffCardCanvas.js';
 import { renderMatchdayCardAsync, renderMatchdayCardSync } from '../renderers/matchdayCanvas.js';
@@ -213,24 +214,21 @@ export async function buildRatingsBreakdownPayloads(match: MatchState, targetUse
     const teamName = match.teams[s.team]?.name ?? `Team ${s.team}`;
     const rp = computeMatchRankDelta(e.impactPoints);
     const rpStr = rp >= 0 ? `+${rp}` : `${rp}`;
-    const fileName = `impact_${s.userId}.png`;
-    const png = await renderImpactCardV2({ stats: s, displayName, teamName, avatarUrl: sl?.avatarUrl });
-    files.push(new AttachmentBuilder(png, { name: fileName }));
+    const thumbName = `impact_${s.userId}.png`;
+    files.push(new AttachmentBuilder(renderLegacyRatingBox(e.rating), { name: thumbName }));
 
     const color = e.rating >= 7 ? UI_THEME.embedLive : UI_THEME.embedWarning;
-    embeds.push(
-      new EmbedBuilder()
-        .setColor(color)
-        .setAuthor({ name: `${displayName} · Match Impact` })
-        .setDescription(`Match Rating: **${e.rating.toFixed(1)} / 10** · Rank Change: **${rpStr} RP** · Impact: **${e.impactPoints.toFixed(1)} pts**`)
-        .setImage(`attachment://${fileName}`)
-        .setFooter(filtered.length === 1 ? null : { text: `Blitz Football · Match ${match.id}` }),
-    );
+    const embed = new EmbedBuilder()
+      .setColor(color)
+      .setAuthor({ name: `${displayName} · Match Impact`, iconURL: sl?.avatarUrl || undefined })
+      .setThumbnail(`attachment://${thumbName}`)
+      .setDescription(`Match Rating: **${e.rating.toFixed(1)} / 10** · Rank Change: **${rpStr} RP** · Impact: **${e.impactPoints.toFixed(1)} pts**`)
+      .addFields(...buildMatchImpactFields(s))
+      .setFooter({ text: `Blitz Football · ${teamName} · Match ${match.id}` });
     if (filtered.length === 1) {
-      const bannerEmbed = new EmbedBuilder().setColor(color).setFooter({ text: `Blitz Football · Match ${match.id}` });
-      files.push(...attachImageOverrideOrLocal(bannerEmbed, 'match_impact_cover', null, false));
-      if (bannerEmbed.data.image?.url) embeds.push(bannerEmbed);
+      files.push(...attachImageOverrideOrLocal(embed, 'match_impact_cover', null, false));
     }
+    embeds.push(embed);
   }
 
   return { embeds, files };

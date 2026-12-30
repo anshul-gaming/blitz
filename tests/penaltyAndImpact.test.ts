@@ -49,9 +49,10 @@ describe('Raw Stats Match Impact & /cd + Match UI Cleanup', () => {
     expect(embedJson.description).toContain('Match Rating: **');
     expect(embedJson.description).toContain('Rank Change:');
     expect(embedJson.description).toContain('Impact:');
-    expect(embedJson.image?.url).toBe('attachment://impact_u1.png');
-    expect(card.embeds).toHaveLength(2);
-    expect(card.embeds[1]?.toJSON().image?.url).toBe('attachment://match_impact.jpg');
+    expect(embedJson.thumbnail?.url).toBe('attachment://impact_u1.png');
+    expect(embedJson.image?.url).toBe('attachment://match_impact.jpg');
+    expect(embedJson.fields).toHaveLength(2);
+    expect(card.embeds).toHaveLength(1);
     expect(card.files.some((f) => f.name === 'impact_u1.png')).toBe(true);
     expect(card.files.some((f) => f.name === 'match_impact.jpg')).toBe(true);
 
@@ -69,9 +70,10 @@ describe('Raw Stats Match Impact & /cd + Match UI Cleanup', () => {
       reply: async (p: unknown) => { msgReply = p; },
     } as never, store);
     expect(replied).toBe(true);
-    const replyJson = (msgReply as { embeds: Array<{ toJSON(): { author?: { name?: string }; image?: { url?: string } } }> }).embeds[0]!.toJSON();
+    const replyJson = (msgReply as { embeds: Array<{ toJSON(): { author?: { name?: string }; image?: { url?: string }; thumbnail?: { url?: string } } }> }).embeds[0]!.toJSON();
     expect(replyJson.author?.name).toBe('Spil · Match Impact');
-    expect(replyJson.image?.url).toBe('attachment://impact_u1.png');
+    expect(replyJson.thumbnail?.url).toBe('attachment://impact_u1.png');
+    expect(replyJson.image?.url).toBe('attachment://match_impact.jpg');
     await store.close();
   });
 
