@@ -2,14 +2,17 @@ import type { Pool } from 'pg';
 import type { BotImageKey, GifEventKey } from '../types/match.js';
 import {
   ALL_BOT_PERMISSIONS,
+  GLOBAL_SCOPE_ID,
   normalizeBotPermissions,
   normalizeTournamentName,
   toGlobalScope,
   type BotPermission,
   type BotPermissionRecord,
+  type StorageSummary,
 } from './types.js';
 
 const IMAGE_KEY_PREFIX = 'img:';
+const SETTING_KEY_PREFIX = 'cfg:';
 
 export class PostgresAdminStore {
   private readonly gifCache = new Map<string, Record<string, string>>();
@@ -71,9 +74,43 @@ export class PostgresAdminStore {
     const all = await this.ensureAssetMap(guildId);
     const out: Record<string, string> = {};
     for (const [k, v] of Object.entries(all)) {
-      if (!k.startsWith(IMAGE_KEY_PREFIX)) out[k] = v;
+      if (!k.startsWith(IMAGE_KEY_PREFIX) && !k.startsWith(SETTING_KEY_PREFIX)) out[k] = v;
     }
     return out;
+  }
+
+  async getBotSetting(key: string): Promise<string | null> {
+    const map = await this.ensureAssetMap(GLOBAL_SCOPE_ID);
+    return map[`${SETTING_KEY_PREFIX}${key}`] ?? null;
+  }
+
+  async setBotSetting(key: string, value: string | null, updatedBy: string): Promise<void> {
+    const rawKey = `${SETTING_KEY_PREFIX}${key}`;
+    if (value === null || value === '') {
+      await this.deleteAssetKey(GLOBAL_SCOPE_ID, rawKey);
+      return;
+    }
+    await this.setAssetKey(GLOBAL_SCOPE_ID, rawKey, value, updatedBy);
+  }
+
+  async getStorageSummary(): Promise<StorageSummary> {
+    const res = await this.pool.query<{ players: string; eco: string; hist: string; act: string; tourn: string }>(
+      `SELECT
+        (SELECT COUNT(*) FROM player_career_stats) AS players,
+        (SELECT COUNT(*) FROM user_economy) AS eco,
+        (SELECT COUNT(*) FROM match_history) AS hist,
+        (SELECT COUNT(*) FROM active_matches) AS act,
+        (SELECT COUNT(*) FROM server_tournaments) AS tourn`,
+    );
+    const r = res.rows[0];
+    return {
+      backend: 'postgres',
+      players: Number(r?.players ?? 0),
+      economyAccounts: Number(r?.eco ?? 0),
+      matchesRecorded: Number(r?.hist ?? 0),
+      activeMatches: Number(r?.act ?? 0),
+      tournaments: Number(r?.tourn ?? 0),
+    };
   }
 
   async getGif(guildId: string, eventKey: GifEventKey): Promise<string | null> {

@@ -1,7 +1,10 @@
-import { Client, Events, GatewayIntentBits, MessageFlags } from 'discord.js';
+import { Client, Events, GatewayIntentBits } from 'discord.js';
 import pino from 'pino';
 import { loadConfig } from './config.js';
 import { registerSlashCommands } from './deployCommands.js';
+import { BotLogService } from './discord/botLogService.js';
+import { BotSpamGuard } from './discord/botSpamGuard.js';
+import { dispatchLoggedInteraction } from './discord/interactionLogger.js';
 import { MatchController } from './discord/matchController.js';
 import { ReminderService } from './discord/reminderService.js';
 import { acquireProcessLock, releaseProcessLock } from './processLock.js';
@@ -18,11 +21,16 @@ async function main(): Promise<void> {
   }
 
   const client = new Client({
-    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages],
   });
   const store = await createMatchStore(config, logger);
   const controller = new MatchController(client, store, config, logger);
   const reminderService = new ReminderService(client, store, logger);
+  const logService = new BotLogService(client, store, config, logger);
+  const spamGuard = new BotSpamGuard();
+  controller.logService = logService;
+  logService.start();
+  logService.attachLifecycleListeners();
 
   client.once(Events.ClientReady, async (readyClient) => {
     logger.info({ bot: readyClient.user.tag, id: readyClient.user.id }, 'Blitz Football Bot online');
@@ -60,43 +68,7 @@ async function main(): Promise<void> {
   });
 
   client.on(Events.InteractionCreate, async (interaction) => {
-    try {
-      if (interaction.isChatInputCommand()) {
-        await controller.handleSlashCommand(interaction);
-      } else if (interaction.isAutocomplete()) {
-        const t0 = Date.now();
-        await controller.handleAutocomplete(interaction);
-        logger.info(
-          { cmd: interaction.commandName, ms: Date.now() - t0, responded: interaction.responded },
-          'Autocomplete handled',
-        );
-      } else if (interaction.isButton()) {
-        await controller.handleButton(interaction);
-      } else if (interaction.isModalSubmit()) {
-        await controller.handleModalSubmit(interaction);
-      } else if (interaction.isStringSelectMenu()) {
-        await controller.handleSelectMenu(interaction);
-      }
-    } catch (err) {
-      const code = (err as { code?: unknown })?.code;
-      if (code === 10062 || code === 40060) {
-        logger.warn(
-          { err, cmd: interaction.isChatInputCommand() ? interaction.commandName : undefined },
-          'Discord interaction expired or already acknowledged',
-        );
-        return;
-      }
-      logger.error({ err }, 'Unhandled interaction error');
-      if (interaction.isRepliable()) {
-        if (interaction.deferred && !interaction.replied) {
-          await interaction.editReply({ content: '⚠️ Something went wrong processing that action.' }).catch(() => {});
-        } else if (!interaction.replied) {
-          await interaction
-            .reply({ content: '⚠️ Something went wrong processing that action.', flags: MessageFlags.Ephemeral })
-            .catch(() => {});
-        }
-      }
-    }
+    await dispatchLoggedInteraction(controller, spamGuard, interaction, logger);
   });
 
   client.on(Events.MessageCreate, async (message) => {
@@ -109,6 +81,7 @@ async function main(): Promise<void> {
 
   const shutdown = async () => {
     logger.info('Shutting down Blitz Football Bot...');
+    logService.stop();
     reminderService.stop();
     controller.clearAllTimers();
     releaseProcessLock();

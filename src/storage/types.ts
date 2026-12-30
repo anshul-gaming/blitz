@@ -164,6 +164,15 @@ export function computeMvpUserId(match: MatchState, _winnerTeam: number | null):
   return computeMatchMvp(match)?.stats.userId ?? null;
 }
 
+export interface StorageSummary {
+  backend: 'postgres' | 'sqlite';
+  players: number;
+  economyAccounts: number;
+  matchesRecorded: number;
+  activeMatches: number;
+  tournaments: number;
+}
+
 export interface IMatchStore {
   readonly economy: IEconomyStore;
   init(): Promise<void>;
@@ -184,6 +193,9 @@ export interface IMatchStore {
   deleteImage(guildId: string, imageKey: BotImageKey): Promise<boolean>;
   getImage(guildId: string, imageKey: BotImageKey): Promise<string | null>;
   listImages(guildId: string): Promise<Record<string, string>>;
+  getBotSetting?(key: string): Promise<string | null>;
+  setBotSetting?(key: string, value: string | null, updatedBy: string): Promise<void>;
+  getStorageSummary?(): Promise<StorageSummary>;
   addBotAdmin(guildId: string, userId: string, addedBy: string): Promise<void>;
   removeBotAdmin(guildId: string, userId: string): Promise<boolean>;
   listBotAdmins(guildId: string): Promise<string[]>;

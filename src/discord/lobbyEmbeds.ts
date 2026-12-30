@@ -258,6 +258,10 @@ export function buildStatsEmbed(username: string, row: CareerStatsRow | null): E
     );
 }
 
+export const PRIVACY_POLICY_URL = 'https://github.com/anshul-gaming/blitz/blob/main/PRIVACY.md';
+export const TERMS_OF_SERVICE_URL = 'https://github.com/anshul-gaming/blitz/blob/main/TERMS.md';
+export const SUPPORT_SERVER_URL = 'https://discord.gg/JaxNcfbrc4';
+
 export function buildHelpEmbed(): EmbedBuilder {
   return new EmbedBuilder()
     .setColor(UI_THEME.embedNeutral)
@@ -267,7 +271,12 @@ export function buildHelpEmbed(): EmbedBuilder {
       { name: 'Tactics & Captains', value: '`/toss` `/start` `/swap` `/sub` `/subconfirm` `/ctn` `/ch` `/cc` `/formation` `/yeet` `/twoleg`', inline: false },
       { name: 'Profile & Ranks', value: '`/profile` `/rank` `/stats` `/tprofile` `/badges` `/leaderboard` `/design`', inline: false },
       { name: 'Economy & Quests', value: '`/bal` `/give` `/cd` `/daily` `/weekly` `/monthly` `/vote` `/reminders` `/shop` `/buy` `/inv` `/celebration` `/quests`', inline: false },
-      { name: 'Community & Staff', value: '`/predict` `/fantasy` `/tournament` `/halloffame` `/lfmadmin` `/gif` `/image` `/botadmin` `/econadmin` `/shopadmin` `/questadmin` `/badgeadmin` `/profileadmin` `/voteadmin` `/predictadmin`', inline: false },
+      { name: 'Community & Staff', value: '`/predict` `/fantasy` `/tournament` `/halloffame` `/lfmadmin` `/gif` `/image` `/botadmin` `/econadmin` `/shopadmin` `/questadmin` `/badgeadmin` `/profileadmin` `/voteadmin` `/predictadmin` `/logsetup`', inline: false },
+      {
+        name: 'Policies & Support',
+        value: `[Privacy Policy](${PRIVACY_POLICY_URL}) • [Terms of Service](${TERMS_OF_SERVICE_URL}) • [Support Server](${SUPPORT_SERVER_URL})`,
+        inline: false,
+      },
     )
     .setFooter({ text: 'Use /botadmin for server permissions & staff commands' });
 }

@@ -2,6 +2,7 @@ import { EmbedBuilder, MessageFlags, type ChatInputCommandInteraction } from 'di
 import { BSC_EMOJI, TOKEN_EMOJI } from '../engine/shopCatalog.js';
 import { DEFAULT_GIVE_LIMIT_BSC, DAY_MS, MONTH_MS, VOTE_COOLDOWN_MS, WEEK_MS } from '../storage/economyLogic.js';
 import type { IMatchStore } from '../storage/types.js';
+import { logAdminRoleChange, logAuditEvent, logBlacklistChange, logCurrencyUpdate } from './botLogBus.js';
 import {
   formatPermissionTags,
   grantBotAccess,
@@ -67,9 +68,11 @@ export async function handleEconAdminCommand(
     if (ownerIds.has(target.id)) return void interaction.editReply('👑 Bot Owners already have full powers.');
     if (action === 'add') {
       await grantBotAccess(guildId, target.id, 'econ_shop', interaction.user.id, store);
+      logAdminRoleChange({ action: 'Add', ownerName: interaction.user.username, ownerId: interaction.user.id, targetName: target.username, targetId: target.id, details: 'Economy & Shop via /econadmin admin' });
       await interaction.editReply(`✅ Granted <@${target.id}> **Economy & Shop** access (Coins + Shop Avatars/Banners).`);
     } else {
       const res = await revokeBotAccess(guildId, target.id, 'econ_shop', interaction.user.id, store);
+      if (res.hadAny) logAdminRoleChange({ action: 'Remove', ownerName: interaction.user.username, ownerId: interaction.user.id, targetName: target.username, targetId: target.id, details: 'Economy & Shop revoked via /econadmin admin' });
       await interaction.editReply(res.hadAny ? `🗑️ Removed Economy & Shop access from <@${target.id}>.` : `<@${target.id}> didn't have Economy & Shop access.`);
     }
     return;
@@ -81,6 +84,7 @@ export async function handleEconAdminCommand(
     if (confirm !== 'CONFIRM') return void interaction.editReply('❌ Type exact `CONFIRM` to execute data reset.');
     const scope = interaction.options.getString('scope', true) as 'economy' | 'stats' | 'all';
     await store.economy.resetGuildData(guildId, scope);
+    logAuditEvent('config-logs', 'Global Data Reset Executed', 0xef4444, [`**Owner:** <@${interaction.user.id}> (\`${interaction.user.id}\`)`, `**Scope:** \`${scope}\``]);
     await interaction.editReply(`🧹 **Reset Complete (\`${scope}\`)!** GIFs, presets & admins were preserved.`);
     return;
   }
@@ -108,6 +112,14 @@ export async function handleEconAdminCommand(
             (action === 'remove' ? -1 : 1) * (cash ?? 0),
             (action === 'remove' ? -1 : 1) * (tokens ?? 0),
           );
+    logCurrencyUpdate({
+      username: target.username,
+      userId: target.id,
+      action: action === 'set' ? 'Set' : action === 'remove' ? 'Remove' : 'Add',
+      amountText: `${cash !== undefined ? `💵 ${cash.toLocaleString()} ` : ''}${tokens !== undefined ? `🪙 ${tokens.toLocaleString()}` : ''}`.trim() || '0',
+      balanceText: `💵 ${econ.cash.toLocaleString()} • 🪙 ${econ.tokens.toLocaleString()}`,
+      reason: `/econadmin balance by ${interaction.user.username} (${interaction.user.id})`,
+    });
     await interaction.editReply(
       `✅ Updated <@${target.id}>: **${econ.cash.toLocaleString()}** ${BSC_EMOJI} • **${econ.tokens.toLocaleString()}** ${TOKEN_EMOJI}`,
     );
@@ -131,9 +143,11 @@ export async function handleEconAdminCommand(
       if (ownerIds.has(target.id)) return void interaction.editReply('❌ Cannot blacklist a Bot Owner.');
       const reason = interaction.options.getString('reason')?.trim() ?? null;
       await store.economy.addBlacklist(guildId, target.id, reason, interaction.user.id);
+      logBlacklistChange({ action: 'Add', moderatorName: interaction.user.username, moderatorId: interaction.user.id, targetId: target.id, reason });
       await interaction.editReply(`🚫 Blacklisted <@${target.id}>${reason ? ` (${reason})` : ''}.`);
     } else {
       const ok = await store.economy.removeBlacklist(guildId, target.id);
+      if (ok) logBlacklistChange({ action: 'Remove', moderatorName: interaction.user.username, moderatorId: interaction.user.id, targetId: target.id });
       await interaction.editReply(ok ? `✅ Removed <@${target.id}> from blacklist.` : `<@${target.id}> is not blacklisted.`);
     }
     return;

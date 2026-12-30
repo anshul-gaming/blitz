@@ -260,6 +260,9 @@ export class SqliteMatchStore implements IMatchStore {
   async deleteImage(g: string, k: BotImageKey) { return this.adminStore.deleteImage(g, k); }
   async getImage(g: string, k: BotImageKey) { return this.adminStore.getImage(g, k); }
   async listImages(g: string) { return this.adminStore.listImages(g); }
+  async getBotSetting(k: string) { return this.adminStore.getBotSetting(k); }
+  async setBotSetting(k: string, v: string | null, by: string) { this.adminStore.setBotSetting(k, v, by); }
+  async getStorageSummary() { return this.adminStore.getStorageSummary(); }
   async addBotAdmin(g: string, u: string, by: string) { this.adminStore.addBotAdmin(g, u, by); }
   async removeBotAdmin(g: string, u: string) { return this.adminStore.removeBotAdmin(g, u); }
   async listBotAdmins(g: string) { return this.adminStore.listBotAdmins(g); }

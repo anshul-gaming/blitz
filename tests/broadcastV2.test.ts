@@ -117,6 +117,7 @@ describe('Broadcast V2 UI Features (/start, 1-line Notices, Extreme Fulltime, Qu
       'Profile & Ranks',
       'Economy & Quests',
       'Community & Staff',
+      'Policies & Support',
     ]);
   });
 });

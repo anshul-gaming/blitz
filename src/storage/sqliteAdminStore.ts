@@ -2,14 +2,17 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { BotImageKey, GifEventKey } from '../types/match.js';
 import {
   ALL_BOT_PERMISSIONS,
+  GLOBAL_SCOPE_ID,
   normalizeBotPermissions,
   normalizeTournamentName,
   toGlobalScope,
   type BotPermission,
   type BotPermissionRecord,
+  type StorageSummary,
 } from './types.js';
 
 const IMAGE_KEY_PREFIX = 'img:';
+const SETTING_KEY_PREFIX = 'cfg:';
 
 export class SqliteAdminStore {
   constructor(private readonly db: DatabaseSync) {}
@@ -57,9 +60,31 @@ export class SqliteAdminStore {
       .all(toGlobalScope(guildId)) as Array<{ event_key: string; url: string }>;
     const map: Record<string, string> = {};
     for (const r of rows) {
-      if (!r.event_key.startsWith(IMAGE_KEY_PREFIX)) map[r.event_key] = r.url;
+      if (!r.event_key.startsWith(IMAGE_KEY_PREFIX) && !r.event_key.startsWith(SETTING_KEY_PREFIX)) map[r.event_key] = r.url;
     }
     return map;
+  }
+
+  getBotSetting(key: string): string | null {
+    return this.getAssetKey(GLOBAL_SCOPE_ID, `${SETTING_KEY_PREFIX}${key}`);
+  }
+
+  setBotSetting(key: string, value: string | null, updatedBy: string): void {
+    const rawKey = `${SETTING_KEY_PREFIX}${key}`;
+    if (value === null || value === '') { this.deleteAssetKey(GLOBAL_SCOPE_ID, rawKey); return; }
+    this.setAssetKey(GLOBAL_SCOPE_ID, rawKey, value, updatedBy);
+  }
+
+  getStorageSummary(): StorageSummary {
+    const cnt = (tbl: string) => Number((this.db.prepare(`SELECT COUNT(*) AS n FROM ${tbl}`).get() as { n: number } | undefined)?.n ?? 0);
+    return {
+      backend: 'sqlite',
+      players: cnt('player_career_stats'),
+      economyAccounts: cnt('user_economy'),
+      matchesRecorded: cnt('match_history'),
+      activeMatches: cnt('active_matches'),
+      tournaments: cnt('server_tournaments'),
+    };
   }
 
   setImage(guildId: string, imageKey: BotImageKey, url: string, updatedBy: string): void {

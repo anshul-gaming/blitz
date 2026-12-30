@@ -1,6 +1,7 @@
 import { EmbedBuilder, MessageFlags, type AutocompleteInteraction, type ChatInputCommandInteraction } from 'discord.js';
 import type { IMatchStore } from '../storage/types.js';
 import type { BotImageKey } from '../types/match.js';
+import { logAuditEvent } from './botLogBus.js';
 import { isValidHttpUrl } from './gifHelper.js';
 import { hasBotPermission } from './permissionHelper.js';
 import { probeRemoteImageDimensions } from './gifValidation.js';
@@ -110,6 +111,7 @@ export async function handleImageCommand(
 
   if (sub === 'reset') {
     const removed = await store.deleteImage(guildId, key);
+    if (removed) logAuditEvent('config-logs', '🖼️ Bot Image Reset', 0xf59e0b, [`**Staff:** <@${interaction.user.id}> (\`${interaction.user.id}\`)`, `**Slot:** \`${spec.key}\``]);
     const text = removed
       ? `♻️ Reverted **${spec.label}** (\`${spec.key}\`) back to \`assets/${spec.defaultFolder}/${spec.defaultFile}\`.`
       : `ℹ️ **${spec.label}** (\`${spec.key}\`) is already using its local default.`;
@@ -142,6 +144,7 @@ export async function handleImageCommand(
   }
 
   await store.setImage(guildId, key, rawInput, interaction.user.id);
+  logAuditEvent('config-logs', '🖼️ Bot Image Updated', 0x38bdf8, [`**Staff:** <@${interaction.user.id}> (\`${interaction.user.id}\`)`, `**Slot:** \`${spec.key}\``, `**URL:** ${rawInput}`]);
   const dimWarn =
     dims && dims.width < dims.height
       ? `⚠️ **Saved (${dims.width}×${dims.height}):** Landscape (16:9 / width > height) images fit Discord embeds best.`
