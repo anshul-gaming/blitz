@@ -59,60 +59,61 @@ export async function renderDuelVsCard(params) {
     ]);
     const builtinCover = customCover ? null : await getDefaultVsCover();
     if (builtinCover) {
-        const W = 760;
-        const H = 506;
+        const W = 896;
+        const H = 504;
         const canvas = createCanvas(W, H);
         const ctx = canvas.getContext('2d');
         ctx.drawImage(builtinCover, 0, 0, W, H);
-        // Minute + Zone pill cleanly in upper center below BLITZ FOOTBALL
+        // Minute + Zone pill cleanly in upper center between BLITZ FOOTBALL and VS
         const clockTag = `${params.minuteLabel ?? `${params.minute}'`} • ${params.zone} ZONE`;
         ctx.save();
         ctx.font = '800 14px sans-serif';
-        const pillW = Math.min(256, Math.max(185, ctx.measureText(clockTag).width + 32));
-        ctx.fillStyle = 'rgba(5, 11, 24, 0.88)';
+        const pillW = Math.min(260, Math.max(190, ctx.measureText(clockTag).width + 32));
+        ctx.fillStyle = 'rgba(5, 11, 24, 0.9)';
         drawRoundedRectPath(ctx, W / 2 - pillW / 2, 102, pillW, 28, 14);
         ctx.fill();
-        ctx.strokeStyle = params.design === 'legacy' ? 'rgba(250, 204, 21, 0.78)' : 'rgba(56, 189, 248, 0.78)';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = params.design === 'legacy' ? 'rgba(250, 204, 21, 0.8)' : 'rgba(56, 189, 248, 0.8)';
+        ctx.lineWidth = 1.6;
         ctx.stroke();
         ctx.fillStyle = '#f8fafc';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(clockTag, W / 2, 116);
         if (params.scoreText) {
-            ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.92)';
             ctx.shadowBlur = 12;
             ctx.fillStyle = '#ffffff';
-            ctx.font = '900 42px sans-serif';
-            ctx.fillText(params.scoreText, W / 2, 166);
+            ctx.font = '900 38px sans-serif';
+            ctx.fillText(params.scoreText, W / 2, 168);
         }
         ctx.restore();
-        // Left slanted blue bar (Ball) & right slanted red bar (Mark) centered inside frames (y: 422..472)
-        const cy = 447;
-        drawCircularAvatar(ctx, 58, cy, 20, posImg, posName, '#38bdf8');
-        drawCircularAvatar(ctx, W - 58, cy, 20, facImg, facName, '#fb7185');
+        // Circular avatar sockets at outer-left blue ring & outer-right red ring
+        drawCircularAvatar(ctx, 76, 445, 35, posImg, posName, '#38bdf8');
+        drawCircularAvatar(ctx, W - 76, 444, 35, facImg, facName, '#fb7185');
+        // Slanted bar labels centered inside left/right nameplate bars (y = 461)
+        const barY = 461;
         const posRole = (params.posSlot.role5v5 ?? params.posSlot.position).replace(/[^\x20-\x7E]/g, '').trim();
         const facRole = (params.facSlot.role5v5 ?? params.facSlot.position).replace(/[^\x20-\x7E]/g, '').trim();
         ctx.save();
         ctx.textBaseline = 'middle';
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.92)';
         ctx.shadowBlur = 6;
         ctx.textAlign = 'left';
         ctx.fillStyle = '#38bdf8';
-        ctx.font = '900 14px sans-serif';
-        ctx.fillText(posRole, 90, cy + 1);
+        ctx.font = '900 15px sans-serif';
+        ctx.fillText(posRole, 132, barY + 1);
         const prW = ctx.measureText(posRole).width;
         ctx.fillStyle = '#ffffff';
-        ctx.font = '900 20px sans-serif';
-        ctx.fillText(truncateCanvasText(ctx, posName, 220 - prW), 100 + prW, cy);
+        ctx.font = '900 22px sans-serif';
+        ctx.fillText(truncateCanvasText(ctx, posName, 232 - prW), 144 + prW, barY);
         ctx.textAlign = 'right';
         ctx.fillStyle = '#fb7185';
-        ctx.font = '900 14px sans-serif';
-        ctx.fillText(facRole, W - 90, cy + 1);
+        ctx.font = '900 15px sans-serif';
+        ctx.fillText(facRole, W - 132, barY + 1);
         const frW = ctx.measureText(facRole).width;
         ctx.fillStyle = '#ffffff';
-        ctx.font = '900 20px sans-serif';
-        ctx.fillText(truncateCanvasText(ctx, facName, 220 - frW), W - 100 - frW, cy);
+        ctx.font = '900 22px sans-serif';
+        ctx.fillText(truncateCanvasText(ctx, facName, 232 - frW), W - 144 - frW, barY);
         ctx.restore();
         return canvas.toBuffer('image/webp', 85);
     }

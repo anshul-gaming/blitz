@@ -4,7 +4,7 @@ import { computeMatchRankDelta } from '../engine/rankSystem.js';
 import { CORRECT_EMOJI, WRONG_EMOJI } from '../engine/shopCatalog.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
 import { UI_THEME } from '../renderers/broadcastTheme.js';
-import { renderImpactCardV2 } from '../renderers/broadcastPlayerCanvas.js';
+import { renderLegacyRatingBox } from '../renderers/profileCardCanvas.js';
 import { attachImageOverrideOrLocal, getOptionalImage } from './imageHelper.js';
 const RAW_STATS_HEADER = 'Raw statistics for the match :';
 const RAW_LINE_RE = /^\*?([a-zA-Z0-9_-]+)\s+(-?\d+)\s+(-?\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)$/;
@@ -58,6 +58,34 @@ export function formatMatchPerformanceLines(s) {
         `Saves Made : ${s.saves} ${mark(s.saves)}`,
     ];
 }
+/** Format inline Attack & Defense fields cleanly so Impact fits in a single PC + mobile embed. */
+export function buildMatchImpactFields(s) {
+    const mark = (v) => (v > 0 ? CORRECT_EMOJI : WRONG_EMOJI);
+    return [
+        {
+            name: '⚡ Attack & Playmaking',
+            value: [
+                `Goals Scored : **${s.goals}** ${mark(s.goals)}`,
+                `Assists : **${s.assists}** ${mark(s.assists)}`,
+                `Shots Taken : **${s.shotsTaken}** ${mark(s.shotsTaken)}`,
+                `Dribbles : **${s.successfulDribbles}** ${mark(s.successfulDribbles)}`,
+                `Passes : **${s.passesCompleted}** ${mark(s.passesCompleted)}`,
+            ].join('\n'),
+            inline: true,
+        },
+        {
+            name: '🛡️ Defense & Control',
+            value: [
+                `Poss Won : **${s.possessionWon}** ${mark(s.possessionWon)}`,
+                `Poss Lost : **${s.possessionLost}** ${mark(s.possessionLost)}`,
+                `Fouls Com : **${s.foulsCommitted}** ${mark(s.foulsCommitted)}`,
+                `Fouls Earned : **${s.foulsEarned}** ${mark(s.foulsEarned)}`,
+                `Saves Made : **${s.saves}** ${mark(s.saves)}`,
+            ].join('\n'),
+            inline: true,
+        },
+    ];
+}
 export async function buildMatchImpactPayload(params) {
     const s = params.stats;
     const impact = calculateImpactPoints(s);
@@ -65,28 +93,21 @@ export async function buildMatchImpactPayload(params) {
     const rpDelta = computeMatchRankDelta(impact);
     const rpText = rpDelta >= 0 ? `+${rpDelta}` : `${rpDelta}`;
     const teamName = params.teamName ?? `Team ${s.team}`;
-    const fileName = `impact_${s.userId}.png`;
-    const imgBuf = await renderImpactCardV2({
-        stats: s,
-        displayName: params.displayName,
-        teamName,
-        avatarUrl: params.avatarUrl,
-    });
+    const thumbName = `impact_${s.userId}.png`;
     const color = rating >= 7 ? UI_THEME.embedLive : UI_THEME.embedWarning;
-    const footerText = `Blitz Football${params.matchId ? ` · Match ${params.matchId}` : ''}`;
+    const footerText = `Blitz Football • ${teamName}${params.matchId ? ` · Match ${params.matchId}` : ''}`;
     const embed = new EmbedBuilder()
         .setColor(color)
-        .setAuthor({ name: `${params.displayName} · Match Impact` })
+        .setAuthor({ name: `${params.displayName} · Match Impact`, iconURL: params.avatarUrl || undefined })
+        .setThumbnail(`attachment://${thumbName}`)
         .setDescription(`Match Rating: **${rating.toFixed(1)} / 10** · Rank Change: **${rpText} RP** · Impact: **${impact.toFixed(1)} pts**`)
-        .setImage(`attachment://${fileName}`);
-    const bannerEmbed = new EmbedBuilder().setColor(color).setFooter({ text: footerText });
-    const bannerFiles = attachImageOverrideOrLocal(bannerEmbed, 'match_impact_cover', params.impactBannerUrl, false);
-    const hasBanner = Boolean(bannerEmbed.data.image?.url);
-    if (!hasBanner)
-        embed.setFooter({ text: footerText });
+        .addFields(...buildMatchImpactFields(s))
+        .setFooter({ text: footerText });
+    const ratingFile = new AttachmentBuilder(renderLegacyRatingBox(rating), { name: thumbName });
+    const bannerFiles = attachImageOverrideOrLocal(embed, 'match_impact_cover', params.impactBannerUrl, false);
     return {
-        embeds: hasBanner ? [embed, bannerEmbed] : [embed],
-        files: [new AttachmentBuilder(imgBuf, { name: fileName }), ...bannerFiles],
+        embeds: [embed],
+        files: [ratingFile, ...bannerFiles],
     };
 }
 async function resolveImpactStats(store, guildId, matchId, targetUserId, rawText) {

@@ -8,13 +8,13 @@ export async function renderBadgesVaultCard(params) {
         ...BADGE_DEFS.map((b) => ({ id: b.id, label: b.label, fallbackType: b.category.toUpperCase() })),
         ...unlockedSecrets.map((b) => ({ id: b.id, label: b.label, fallbackType: 'SECRET' })),
     ];
-    const cols = 4;
+    const cols = 6;
     const rows = Math.ceil(visibleDefs.length / cols);
-    const cellW = 196;
-    const cellH = 122;
-    const padX = 28;
-    const padTop = 78;
-    const gap = 14;
+    const cellW = 176;
+    const cellH = 114;
+    const padX = 24;
+    const padTop = 74;
+    const gap = 12;
     const W = padX * 2 + cols * cellW + (cols - 1) * gap;
     const H = padTop + rows * cellH + (rows - 1) * gap + 28;
     const canvas = createCanvas(W, H);
@@ -66,16 +66,16 @@ export async function renderBadgesVaultCard(params) {
         const img = imgs[idx];
         ctx.globalAlpha = unlocked ? 1 : 0.26;
         if (img) {
-            ctx.drawImage(img, x + cellW / 2 - 28, y + 14, 56, 56);
+            ctx.drawImage(img, x + cellW / 2 - 26, y + 12, 52, 52);
         }
         ctx.globalAlpha = unlocked ? 1 : 0.5;
         ctx.textAlign = 'center';
         ctx.fillStyle = unlocked ? '#fef08a' : '#94a3b8';
         ctx.font = '800 14px sans-serif';
-        ctx.fillText(truncateCanvasText(ctx, b.label, cellW - 20), x + cellW / 2, y + 88);
+        ctx.fillText(truncateCanvasText(ctx, b.label, cellW - 14), x + cellW / 2, y + 81);
         ctx.font = '700 11px sans-serif';
         ctx.fillStyle = unlocked ? '#4ade80' : '#64748b';
-        ctx.fillText(unlocked ? (b.fallbackType === 'SECRET' ? 'SECRET UNLOCKED' : 'UNLOCKED') : b.fallbackType, x + cellW / 2, y + 106);
+        ctx.fillText(unlocked ? (b.fallbackType === 'SECRET' ? 'SECRET UNLOCKED' : 'UNLOCKED') : b.fallbackType, x + cellW / 2, y + 99);
         ctx.restore();
     });
     return canvas.toBuffer('image/png');
