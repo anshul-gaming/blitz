@@ -49,7 +49,7 @@ describe('Stoppage Time Headlines, Marker Guess Broadcast & Compact Post-Goal Ca
     expect(formatMatchClock(match)).toBe("⏱️ 93'/90+6'");
 
     const prompt27 = await buildActivePhasePromptAsync(match, 99999);
-    expect(prompt27?.embeds[0]?.toJSON().title).toContain("93'/90+6'");
+    expect(prompt27?.embeds[0]?.toJSON().author?.name).toContain("93'/90+6'");
   });
 
   it('reveals what marker guessed on missed interception and sends compact goal card without lineups', async () => {
@@ -66,7 +66,7 @@ describe('Stoppage Time Headlines, Marker Guess Broadcast & Compact Post-Goal Ca
     expect(duelRes.events.join('\n')).toContain('Player_u5 guessed **Dribble**');
 
     const outcome = buildTurnOutcomePayload(match, duelRes, null);
-    expect(outcome.content).toContain('Player_u5 guessed **Dribble**');
+    expect(outcome.embeds[0]?.toJSON().description).toContain('Player_u5: **Dribble**');
 
     // Late 93'/90+6' goal -> compact card without lineup section!
     match.turn = 27;
@@ -82,8 +82,8 @@ describe('Stoppage Time Headlines, Marker Guess Broadcast & Compact Post-Goal Ca
 
     const goalPayload = await buildGoalLivescorePayload(match, goalRes.triggeredGoal!, goalRes.events);
     const goalJson = goalPayload.embeds[0]!.toJSON();
-    expect(goalJson.description).not.toContain('Lineup');
-    expect(goalJson.description).toContain("96'/90+6'");
+    expect(goalJson.description ?? '').not.toContain('Lineup');
+    expect(goalJson.footer?.text).toContain("96'/90+6'");
     expect(goalPayload.files[0]?.name).toBe('goal_scoreboard.webp');
 
     const buf = await renderGoalLivescoreWebp(match, goalRes.triggeredGoal!);

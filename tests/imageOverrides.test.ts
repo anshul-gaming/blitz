@@ -50,7 +50,9 @@ function createFakeImageInteraction(params: {
 describe('Image List, Manual Overrides & Fallbacks', () => {
   it('registers /image with autocomplete slot options covering all local default files', async () => {
     expect(IMAGE_SLOT_CHOICES.length).toBe(BOT_IMAGE_SPECS.length);
-    expect(BOT_IMAGE_SPECS.length).toBe(34);
+    expect(BOT_IMAGE_SPECS.length).toBe(36);
+    expect(BOT_IMAGE_SPECS.some((s) => s.key === 'team1_crest')).toBe(true);
+    expect(BOT_IMAGE_SPECS.some((s) => s.key === 'team2_crest')).toBe(true);
     expect(BOT_IMAGE_SPECS.some((s) => s.key === ('kickoff_red' as never) || s.key === ('kickoff_blue' as never))).toBe(false);
     for (const c of IMAGE_SLOT_CHOICES) {
       expect(c.name.length).toBeLessThanOrEqual(100);

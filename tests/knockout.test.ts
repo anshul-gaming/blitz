@@ -29,29 +29,27 @@ describe('Knockout 3v3, Extra Time, Penalty Shootout & /start Mode Images', () =
     const classic = createFullMatch('u1');
     classic.mode = 'Classic';
     const cCreated = buildMatchCreatedPayload(classic);
-    expect(cCreated.files[0]?.name).toBe('classic_start.jpg');
-    expect(cCreated.embeds[0]?.toJSON().description).toContain('### CLASSIC');
-    expect(cCreated.embeds[0]?.toJSON().description).toContain('Host auto-joined');
+    expect(cCreated.files[0]?.name).toBe('lobby_matchday.png');
+    expect(cCreated.embeds[0]?.toJSON().author?.name).toContain('Classic');
 
     const cPayload = buildLobbyPayload(classic);
-    expect(cPayload.files[0]?.name).toBe('classic_start.jpg');
-    expect(cPayload.embeds[0]?.toJSON().image?.url).toBe('attachment://classic_start.jpg');
+    expect(cPayload.files[0]?.name).toBe('lobby_matchday.png');
+    expect(cPayload.embeds[0]?.toJSON().image?.url).toBe('attachment://lobby_matchday.png');
 
     const knockout = createFullMatch('u1');
     knockout.mode = 'Knockout';
     const kCreated = buildMatchCreatedPayload(knockout);
-    expect(kCreated.files[0]?.name).toBe('knockout_start.jpg');
-    expect(kCreated.embeds[0]?.toJSON().description).toContain('### KNOCKOUT');
+    expect(kCreated.files[0]?.name).toBe('lobby_matchday.png');
+    expect(kCreated.embeds[0]?.toJSON().author?.name).toContain('Knockout');
 
     knockout.status = 'LOBBY';
-    const lobbyDesc = buildLobbyEmbed(knockout).toJSON().description ?? '';
-    expect(lobbyDesc).toContain('### 🏟️ Match Lobby');
-    expect(lobbyDesc).not.toContain('Live Match Score');
-    expect(lobbyDesc).toContain(`**#1 • ${ATK_EMOJI} Attack:**\n<@u1> 🧢 👑\n\n**#2 • ${MID_EMOJI} Midfield:**`);
+    const lobbyJson = buildLobbyEmbed(knockout).toJSON();
+    expect(lobbyJson.author?.name).toContain('Knockout');
+    expect(lobbyJson.fields?.[0]?.value).toContain('`ATK` <@u1> 🧢👑');
 
     const kPayload = buildLobbyPayload(knockout);
-    expect(kPayload.files[0]?.name).toBe('knockout_start.jpg');
-    expect(kPayload.embeds[0]?.toJSON().image?.url).toBe('attachment://knockout_start.jpg');
+    expect(kPayload.files[0]?.name).toBe('lobby_matchday.png');
+    expect(kPayload.embeds[0]?.toJSON().image?.url).toBe('attachment://lobby_matchday.png');
   });
 
   it('transitions tied Knockout match -> Extra Time (91-120) -> 3v3 Penalty Shootout & stats', async () => {
@@ -79,7 +77,7 @@ describe('Knockout 3v3, Extra Time, Penalty Shootout & /start Mode Images', () =
     expect(m.turn).toBe(28);
     expect(m.maxTurns).toBe(36);
     const etOutcomeJson = buildTurnOutcomePayload(m, etRes, null).embeds[0]!.toJSON();
-    expect(etOutcomeJson.title).toBe('Pass to Attack!');
+    expect(etOutcomeJson.author?.name).toContain('Pass to Attack');
     expect(etOutcomeJson.description).not.toContain('Extra Time Break');
     const etContent = buildTurnOutcomePayload(m, etRes, null).content;
     expect(etContent).toMatch(/9\d'\/90\+\d'/);
@@ -115,7 +113,7 @@ describe('Knockout 3v3, Extra Time, Penalty Shootout & /start Mode Images', () =
     expect(soRes.triggeredShootout).toBe(true);
     expect(soRes.gifEvent).toBe('interception');
     const soOutcomeJson = buildTurnOutcomePayload(m, soRes, null).embeds[0]!.toJSON();
-    expect(soOutcomeJson.title).toBe('Intercepted!');
+    expect(soOutcomeJson.author?.name).toContain('Intercepted');
     expect(buildTurnOutcomePayload(m, soRes, null).content).toContain("120' ET");
     expect(buildShootoutBeginNoticePayload('Tie', null).embeds[0]!.toJSON().title).toContain('Penalties Will Begin!');
     expect(m.status).toBe('PENALTY_SHOOTOUT');

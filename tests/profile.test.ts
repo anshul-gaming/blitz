@@ -88,17 +88,17 @@ describe('Player Profiles, Presets & Detailed Match Stats', () => {
     });
 
     const json = embed.toJSON();
-    expect(json.title).toBe("moonlitkelly's Profile");
+    expect(json.author?.name).toBe('moonlitkelly · Player Profile');
     expect(json.description).toBe('Champion mentality');
-    expect(json.color).toBe(0xffffff);
+    expect(json.color).toBe(0x2563eb);
     expect(json.thumbnail?.url).toBe('https://cdn.discordapp.com/ronaldo.jpg');
     expect(json.image?.url).toBe('https://cdn.discordapp.com/rodri.png');
     expect(json.fields?.map((f) => f.name)).toEqual([
-      '**Classic Stats**',
-      '**Penalty Stats**',
-      '**Tournament Stats**',
-      '**Season Rank**',
-      '**Badges**',
+      'Season',
+      'Attacking',
+      'Defense & Tourney',
+      'Divisions',
+      'Badges (1)',
     ]);
 
     expect(await store.removeProfilePreset('g1', 'banner', 'rodri')).toBe(true);
@@ -131,9 +131,8 @@ describe('Player Profiles, Presets & Detailed Match Stats', () => {
       profile: { ...localProfile, profileDesign: 'modern' },
       badgeIds: earned,
     });
-    const badgesField = modernWithBadges.embeds[0].toJSON().fields?.find((f) => f.name === 'Badges');
-    expect(badgesField?.value).toContain('Owner');
-    expect(badgesField?.value).toContain('Admin');
+    expect(modernWithBadges.files.some((f) => f.name === 'profile_card.webp')).toBe(true);
+    expect(modernWithBadges.embeds[0].toJSON().image?.url).toBe('attachment://profile_card.webp');
 
     const replyEdits: unknown[] = [];
     const profileCmd = {
@@ -146,7 +145,7 @@ describe('Player Profiles, Presets & Detailed Match Stats', () => {
     } as unknown as ChatInputCommandInteraction;
     await handleProfileCommand(profileCmd, store);
     const cmdEmbed = (replyEdits[0] as { embeds: { toJSON(): { fields?: { name: string; value: string }[] } }[] }).embeds[0]!.toJSON();
-    expect(cmdEmbed.fields?.find((f) => f.name === '**Badges**')?.value).toContain('Owner');
+    expect(cmdEmbed.fields?.find((f) => f.name.startsWith('Badges'))?.value).toContain('Owner');
     expect(cmdEmbed.fields?.some((f) => JSON.stringify(f).includes('Total Impact'))).toBe(false);
 
     // /profile badge_limit
@@ -164,7 +163,7 @@ describe('Player Profiles, Presets & Detailed Match Stats', () => {
       profile: limitedProfile,
       badgeIds: await store.economy.getBadges('g1', 'u2'),
     });
-    const limBadges = limitedPayload.embeds[0].toJSON().fields?.find((f) => f.name === '**Badges**')?.value;
+    const limBadges = limitedPayload.embeds[0].toJSON().fields?.find((f) => f.name.startsWith('Badges'))?.value;
     expect(limBadges).toContain('+2 more');
 
     expect(

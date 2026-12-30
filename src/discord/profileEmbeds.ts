@@ -3,10 +3,12 @@ import path from 'node:path';
 import { AttachmentBuilder, EmbedBuilder } from 'discord.js';
 import { calculateAverageRating } from '../engine/matchStats.js';
 import { getOrderedUnlockedBadgeIds } from '../engine/hiddenBadges.js';
+import { getChampionsRankPoints, getGlobalRankPoints, resolveRankTier } from '../engine/rankSystem.js';
 import { computeUnlockedMilestoneBadgeIds } from '../engine/shopCatalog.js';
+import { UI_THEME } from '../renderers/broadcastTheme.js';
 import { renderModernProfileCard } from '../renderers/profileCardCanvas.js';
 import type { CareerStatsRow, PlayerProfileData, ProfilePreset } from '../storage/types.js';
-import { computeBadges, computeSeasonRank, computeSeasonRankTier, computeTournamentRankTier } from './profileRanks.js';
+import { computeBadges, computeSeasonRankTier } from './profileRanks.js';
 
 const DEFAULT_BIO = 'I love playing Blitz Football!';
 const PROFILE_ASSETS_DIR = path.resolve(process.cwd(), 'assets', 'profiles');
@@ -15,35 +17,12 @@ const DEFAULT_BANNER_DISK_PATH = path.resolve(process.cwd(), 'assets', 'match', 
 
 function emptyStats(guildId: string, userId: string, username: string): CareerStatsRow {
   return {
-    userId,
-    guildId,
-    username,
-    matchesPlayed: 0,
-    wins: 0,
-    draws: 0,
-    losses: 0,
-    goals: 0,
-    assists: 0,
-    shotsTaken: 0,
-    successfulDribbles: 0,
-    passesCompleted: 0,
-    possessionWon: 0,
-    possessionLost: 0,
-    saves: 0,
-    interceptions: 0,
-    tacklesWon: 0,
-    foulsCommitted: 0,
-    foulsEarned: 0,
-    impactPoints: 0,
-    mvps: 0,
-    penaltiesWon: 0,
-    penaltiesLost: 0,
-    penaltyGoals: 0,
-    penaltySaves: 0,
-    tournamentMatches: 0,
-    tournamentGoals: 0,
-    tournamentAssists: 0,
-    tournamentSaves: 0,
+    userId, guildId, username, matchesPlayed: 0, wins: 0, draws: 0, losses: 0,
+    goals: 0, assists: 0, shotsTaken: 0, successfulDribbles: 0, passesCompleted: 0,
+    possessionWon: 0, possessionLost: 0, saves: 0, interceptions: 0, tacklesWon: 0,
+    foulsCommitted: 0, foulsEarned: 0, impactPoints: 0, mvps: 0,
+    penaltiesWon: 0, penaltiesLost: 0, penaltyGoals: 0, penaltySaves: 0,
+    tournamentMatches: 0, tournamentGoals: 0, tournamentAssists: 0, tournamentSaves: 0,
   };
 }
 
@@ -87,44 +66,6 @@ export interface ProfileEmbedParams {
   defaultBannerUrl?: string | null;
 }
 
-function formatDisplayedBadges(stats: CareerStatsRow, badgeIds: string[], limit: number, sep: string): string {
-  const safeLimit = Math.max(0, Math.min(8, limit));
-  if (safeLimit === 0) return '*Hidden (limit set to 0)*';
-  const all = computeBadges(stats, badgeIds);
-  const shown = all.slice(0, safeLimit);
-  const extra = all.length - shown.length;
-  return extra > 0 ? `${shown.join(sep)}${sep}*+${extra} more (/badges)*` : shown.join(sep);
-}
-
-function formatProfileStatBlocks(s: CareerStatsRow, bold = false) {
-  const f = (v: string | number) => (bold ? `**${v}**` : String(v));
-  return {
-    classicLines: [
-      `Matches Played : ${f(s.matchesPlayed)}`,
-      `Record (W-D-L) : ${f(`${s.wins}W - ${s.draws}D - ${s.losses}L`)}`,
-      `Avg Rating : ${f(calculateAverageRating(s.impactPoints, s.matchesPlayed))}`,
-      `Goals : ${f(s.goals)}`,
-      `Assists : ${f(s.assists)}`,
-      `G/A : ${f(s.goals + s.assists)}`,
-      `Dribbles / Passes : ${f(`${s.successfulDribbles} / ${s.passesCompleted}`)}`,
-      `Possession Won : ${f(s.possessionWon)}`,
-      `Interceptions / Tackles : ${f(`${s.interceptions} / ${s.tacklesWon}`)}`,
-      `Saves Made : ${f(s.saves)}`,
-      `MVPs : ${f(s.mvps)}`,
-    ].join('\n'),
-    penaltyLines: [
-      `Penalty Goals : ${f(s.penaltyGoals)}`,
-      `Penalty Saves : ${f(s.penaltySaves)}`,
-    ].join('\n'),
-    tournamentLines: [
-      `Matches Played : ${f(s.tournamentMatches)}`,
-      `Goals : ${f(s.tournamentGoals)}`,
-      `Assists : ${f(s.tournamentAssists)}`,
-      `Saves Made : ${f(s.tournamentSaves)}`,
-    ].join('\n'),
-  };
-}
-
 export function buildRichProfilePayload(params: ProfileEmbedParams): {
   embeds: [EmbedBuilder];
   files: AttachmentBuilder[];
@@ -137,24 +78,57 @@ export function buildRichProfilePayload(params: ProfileEmbedParams): {
     files.push(new AttachmentBuilder(DEFAULT_BANNER_DISK_PATH, { name: 'profile_banner_default.png' }));
     bannerUrl = 'attachment://profile_banner_default.png';
   }
-  const badgeLimit = params.profile.badgeLimit ?? 5;
-  const blocks = formatProfileStatBlocks(s, false);
+
+  const badgeLimit = Math.max(0, Math.min(8, params.profile.badgeLimit ?? 5));
+  const avg = calculateAverageRating(s.impactPoints, s.matchesPlayed);
+  const gRp = getGlobalRankPoints(s);
+  const cRp = getChampionsRankPoints(s);
+  const gTier = resolveRankTier(gRp, 'global');
+  const cTier = resolveRankTier(cRp, 'champions');
+  const allBadges = computeBadges(s, params.badgeIds ?? []);
+  const shown = allBadges.slice(0, badgeLimit);
+  const extra = allBadges.length - shown.length;
+  const badgesText = badgeLimit === 0
+    ? '*Hidden (/profile badge_limit)*'
+    : extra > 0
+      ? `${shown.join(' · ')} *+${extra} more (/badges)*`
+      : shown.join(' · ');
 
   const embed = new EmbedBuilder()
-    .setColor(0xffffff)
-    .setTitle(`${params.username}'s Profile`)
+    .setColor(UI_THEME.embedBrand)
+    .setAuthor({ name: `${params.username} · Player Profile` })
     .setDescription(params.profile.bio || DEFAULT_BIO)
-    .setThumbnail(avatarUrl)
     .addFields(
-      { name: '**Classic Stats**', value: blocks.classicLines, inline: false },
-      { name: '**Penalty Stats**', value: blocks.penaltyLines, inline: false },
-      { name: '**Tournament Stats**', value: blocks.tournamentLines, inline: false },
-      { name: '**Season Rank**', value: computeSeasonRank(s), inline: false },
-      { name: '**Badges**', value: formatDisplayedBadges(s, params.badgeIds ?? [], badgeLimit, '\n'), inline: false },
+      {
+        name: 'Season',
+        value: `Matches: **${s.matchesPlayed}**\nRecord: **${s.wins}W-${s.draws}D-${s.losses}L**\nAvg Rating: **${avg}** · MVPs: **${s.mvps}**`,
+        inline: true,
+      },
+      {
+        name: 'Attacking',
+        value: `Goals: **${s.goals}**\nAssists: **${s.assists}**\nDribbles / Pass: **${s.successfulDribbles} / ${s.passesCompleted}**`,
+        inline: true,
+      },
+      {
+        name: 'Defense & Tourney',
+        value: `Saves: **${s.saves}** · PW: **${s.possessionWon}**\nPenalties: **${s.penaltyGoals}G / ${s.penaltySaves}S**\nTourney: **${s.tournamentGoals}G ${s.tournamentAssists}A ${s.tournamentSaves}S**`,
+        inline: true,
+      },
+      {
+        name: 'Divisions',
+        value: `${gTier.emoji} **${gTier.name}** (${gRp} RP)  ·  ${cTier.emoji} **${cTier.name}** (${cRp} RP)`,
+        inline: false,
+      },
+      {
+        name: `Badges (${allBadges.length})`,
+        value: badgesText,
+        inline: false,
+      },
     )
-    .setFooter({ text: 'Blitz Football • Classic 3v3', iconURL: params.botIconUrl })
+    .setFooter({ text: 'Blitz Football · Legacy Profile · /profile equip', iconURL: params.botIconUrl })
     .setTimestamp();
 
+  if (avatarUrl) embed.setThumbnail(avatarUrl);
   if (bannerUrl) embed.setImage(bannerUrl);
   return { embeds: [embed], files };
 }
@@ -172,43 +146,30 @@ export async function buildProfileDisplayPayload(params: ProfileEmbedParams): Pr
   }
 
   const s = params.stats ?? emptyStats(params.guildId, params.userId, params.username);
-  const files: AttachmentBuilder[] = [];
   const rankTier = computeSeasonRankTier(s);
-  const tourneyTier = computeTournamentRankTier(s);
-  const rankLabel = rankTier.label;
   const badgeLimit = params.profile.badgeLimit ?? 5;
   const unlockedSet = new Set([...(params.badgeIds ?? []), ...computeUnlockedMilestoneBadgeIds(s)]);
   const allBadgeIds = getOrderedUnlockedBadgeIds(unlockedSet);
-  const badges = formatDisplayedBadges(s, allBadgeIds, badgeLimit, ' • ');
 
   const cardBuf = await renderModernProfileCard({
     username: params.username,
+    bio: params.profile.bio || DEFAULT_BIO,
     avatarSrc: params.profile.avatarUrl || params.discordAvatarUrl,
     bannerSrc: params.profile.bannerUrl || params.defaultBannerUrl || null,
-    rankLabel,
+    rankLabel: rankTier.label,
     rankId: rankTier.id,
     stats: s,
     badgeIds: allBadgeIds,
     badgeLimit,
   });
 
-  files.push(new AttachmentBuilder(cardBuf, { name: 'profile_card.webp' }));
+  const files = [new AttachmentBuilder(cardBuf, { name: 'profile_card.webp' })];
   const embed = new EmbedBuilder()
-    .setColor(0xfacc15)
-    .setTitle(`⚡ ${params.username}'s Neon Blitz Profile`)
+    .setColor(UI_THEME.embedBrand)
+    .setAuthor({ name: `${params.username} · Player Profile` })
     .setDescription(params.profile.bio || DEFAULT_BIO)
-    .addFields(
-      { name: 'Global Division', value: rankLabel, inline: true },
-      { name: 'Champions Division', value: tourneyTier.label, inline: true },
-      { name: 'Badges', value: badges, inline: false },
-      {
-        name: '🏆 Tournament Stats',
-        value: `Matches: **${s.tournamentMatches}** • Goals: **${s.tournamentGoals}** • Assists: **${s.tournamentAssists}** • Saves: **${s.tournamentSaves}**`,
-        inline: false,
-      },
-    )
     .setImage('attachment://profile_card.webp')
-    .setFooter({ text: 'Blitz Football • Design: Modern (Neon Blitz)', iconURL: params.botIconUrl })
+    .setFooter({ text: 'Blitz Football · Modern Profile · /design profile:legacy', iconURL: params.botIconUrl })
     .setTimestamp();
 
   return { embeds: [embed], files };
@@ -223,10 +184,9 @@ export function buildTournamentProfilePayload(params: ProfileEmbedParams): {
   const avatarUrl = resolveProfileMedia(params.profile.avatarUrl, params.discordAvatarUrl, files);
   const isLegacy = params.profile.profileDesign === 'legacy';
   const embed = new EmbedBuilder()
-    .setColor(isLegacy ? 0xfee75c : 0xfacc15)
+    .setColor(isLegacy ? UI_THEME.embedBrand : UI_THEME.embedWarning)
     .setTitle(`🏆 ${params.username}'s Tournament Profile`)
     .setDescription(params.profile.bio || DEFAULT_BIO)
-    .setThumbnail(avatarUrl)
     .addFields(
       { name: '⚽ Tournament Goals', value: `**${s.tournamentGoals}**`, inline: true },
       { name: '🎯 Tournament Assists', value: `**${s.tournamentAssists}**`, inline: true },
@@ -236,6 +196,7 @@ export function buildTournamentProfilePayload(params: ProfileEmbedParams): {
     )
     .setFooter({ text: 'Blitz Football • Tournament Record', iconURL: params.botIconUrl })
     .setTimestamp();
+  if (avatarUrl) embed.setThumbnail(avatarUrl);
   return { embeds: [embed], files };
 }
 
@@ -244,11 +205,11 @@ export function buildPresetsEmbed(presets: ProfilePreset[]): EmbedBuilder {
   const banners = presets.filter((p) => p.kind === 'banner').map((p) => `• \`${p.name}\``);
 
   return new EmbedBuilder()
-    .setColor(0xffffff)
+    .setColor(UI_THEME.embedBrand)
     .setTitle('🖼️ Avatars & Banners Gallery')
     .setDescription(
       'Buy avatars & banners in `/shop`, then equip from your inventory with `/profile equip`!\n' +
-        '📐 **Fixed Template Sizes:** Banners `16:9` (`1600×900` / `1920×1080` → card frame `852×479`) • Avatars `1:1` (`512×512`)',
+        '📐 **Fixed Template Sizes:** Banners `16:9` (`1600×900` / `1920×1080`) • Avatars `1:1` (`512×512`)',
     )
     .addFields(
       { name: 'Avatars', value: avatars.join('\n') || '*None added yet*', inline: true },

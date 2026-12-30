@@ -91,7 +91,7 @@ describe('2-Legged Tournament Matches (/twoleg, Aggregate & Direct Penalties at 
     expect(resDec.events.join('\n')).toContain('3-2');
 
     const report = await buildFulltimeReportPayload(mDecided);
-    const json = report.embeds[1]!.toJSON();
+    const json = report.embeds[0]!.toJSON();
     expect(json.description).toContain('3-2 Agg');
     expect(json.footer?.text).toContain(`Match ID: ${mDecided.id}`);
   });

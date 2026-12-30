@@ -15,6 +15,7 @@ import {
   getNextIstWeeklyResetUnix,
 } from '../engine/matchRewards.js';
 import { BSC_EMOJI } from '../engine/shopCatalog.js';
+import { UI_THEME } from '../renderers/broadcastTheme.js';
 import type { IMatchStore } from '../storage/types.js';
 import type { DailyQuestDef, QuestStatType, UserQuestView } from '../types/economy.js';
 import { hasBotPermission } from './permissionHelper.js';
@@ -74,18 +75,13 @@ export const questadminCommandBuilder = new SlashCommandBuilder()
       .addIntegerOption((o) => o.setName('slot').setDescription('Specific slot 1-5 (omit to clear all slots)').setRequired(false).addChoices(...QUEST_SLOT_CHOICES)),
   );
 
-function renderQuestBar(progress: number, target: number): string {
-  const filled = Math.min(10, Math.round((progress / Math.max(1, target)) * 10));
-  return '🟩'.repeat(filled) + '⬛'.repeat(10 - filled);
-}
-
 function formatQuestLines(quests: readonly UserQuestView[]): string {
   return quests
-    .map(
-      (q, idx) =>
-        `**${idx + 1}. ${q.title}** — ${BSC_EMOJI} **${q.rewardBsc.toLocaleString()}**${q.claimed ? ' ✅' : ''}\n` +
-        `${q.description}\n\`${q.progress} / ${q.targetValue}\` ${renderQuestBar(q.progress, q.targetValue)}`,
-    )
+    .map((q, idx) => {
+      const pct = Math.min(100, Math.round((q.progress / Math.max(1, q.targetValue)) * 100));
+      const status = q.claimed ? '✅ Done' : `\`${q.progress}/${q.targetValue}\` (${pct}%)`;
+      return `**${idx + 1}. ${q.title}** · **+${q.rewardBsc.toLocaleString()}** ${BSC_EMOJI}\n${q.description} · ${status}`;
+    })
     .join('\n\n');
 }
 
@@ -101,15 +97,15 @@ export async function buildQuestsTabPayload(
   const quests = await store.economy.getUserQuests(guildId, userId, periodKey);
   const embed = isWeekly
     ? new EmbedBuilder()
-        .setColor(0x0ea5e9)
-        .setTitle(`🗓️ Weekly Quests (Week of ${periodKey.slice(2)} • IST)`)
+        .setColor(UI_THEME.embedBrand)
+        .setTitle(`🗓️ Weekly Quests (${periodKey.slice(2)} • IST)`)
         .setDescription(
-          `⏰ Runs **Sun 00:00 AM – Sat 23:59 PM IST** (Resets <t:${getNextIstWeeklyResetUnix(now)}:R>)\n\n${formatQuestLines(quests)}`,
+          `Resets <t:${getNextIstWeeklyResetUnix(now)}:R> (Sun–Sat IST)\n\n${formatQuestLines(quests)}`,
         )
     : new EmbedBuilder()
-        .setColor(0x36ff00)
+        .setColor(UI_THEME.embedNeutral)
         .setTitle(`☀️ Daily Quests (${periodKey.slice(2)} • IST)`)
-        .setDescription(`⏰ Resets at **00:00 AM IST** (<t:${getNextIstDailyResetUnix(now)}:R>)\n\n${formatQuestLines(quests)}`);
+        .setDescription(`Resets daily at 00:00 IST (<t:${getNextIstDailyResetUnix(now)}:R>)\n\n${formatQuestLines(quests)}`);
 
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()

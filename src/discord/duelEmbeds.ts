@@ -1,74 +1,66 @@
-import { AttachmentBuilder, EmbedBuilder } from 'discord.js';
-import { formatMatchMinuteHeadline, turnToMinute } from '../engine/clock.js';
-import { renderDuelVsCard } from '../renderers/duelCardCanvas.js';
-import { formatMatchTypeBadge } from '../engine/matchVisibility.js';
+import { EmbedBuilder } from 'discord.js';
+import { formatMatchMinuteHeadline } from '../engine/clock.js';
+import { ASSIST_EMOJI, GOAL_EMOJI } from '../engine/shopCatalog.js';
+import { UI_THEME } from '../renderers/broadcastTheme.js';
 import type { EngineResult, GifEventKey, MatchState } from '../types/match.js';
 import { attachGifToPayload } from './gifHelper.js';
 import { buildMatchShootoutOutcomePayload } from './shootoutEmbeds.js';
-import { buildTurnCommentaryBox, findActorSlot, formatPlayerMention, stripPeriodBannerLines } from './turnCommentary.js';
-import { buildActivePhasePayload, buildDuelPromptMeta } from './turnEmbeds.js';
+import { findActorSlot, formatPlayerMention, stripPeriodBannerLines } from './turnCommentary.js';
+import { buildActivePhasePayload } from './turnEmbeds.js';
 
-const LEGACY_TITLES: Partial<Record<GifEventKey, string>> = {
-  kickoff: '⚽ Kick-Off!',
-  kickoff_mid: '⚽ Kick-Off!',
-  kickoff_def: '⚽ Kick-Off!',
-  dribble: '⚡ Dribbled Past!',
-  dribble_shot: '👟 Dribble & Shot!',
-  keep: '🛡️ Kept the ball!',
-  keep_hold: '🛡️ Held & Passed!',
-  steam_through: '🔥 Steamed Through!',
-  whip_cross: '🎯 Whipped Cross!',
-  pass: '🎯 Passed the ball!',
-  pass_to_atk: '🎯 Passed the ball!',
-  pass_to_mid: '🎯 Passed the ball!',
-  pass_to_def: '🎯 Passed the ball!',
-  long_pass_to_atk: '🚀 Long Pass!',
-  through_pass: '⚡ Through Pass!',
-  through_pass_to_def: '⚡ Played the through ball!',
-  pass_back: '↩️ Passed back!',
-  tackle_win: '🛡️ Tackled!',
-  foul_card: '🟨 Foul! Free Kick!',
-  interception: '🛑 Intercepted!',
-  corner_interception: '🛑 Corner Intercepted!',
-  possession_forfeited_def: '💨 Possession Forfeited (DEF)!',
-  possession_forfeited_atk: '💨 Possession Forfeited (ATK)!',
-  long_shot: '🎯 Long Shot!',
-  timed_shot: '🔥 Timed Shot!',
-  shot: '👟 Shot!',
-  kicking: '👟 Kicking!',
-  free_kick_taken: '⚡ Free Kick Taken!',
-  free_kick_cross: '⚡ Free Kick Cross!',
-  free_kick_cross_cleared: '🧱 Free Kick Cross Cleared!',
-  free_kick_save: '🧤 Free Kick Saved!',
-  free_kick: '⚡ Free Kick!',
-  free_kick_header_goal: '⚽🔥 Free Kick Header Goal!',
-  penalty: '🥅 Penalty Kick!',
-  shootout_kick: '🥅 Shootout Step-Up!',
-  shootout_goal: '⚽ Penalty Scored!',
-  shootout_save: '🧤 Penalty Saved!',
-  shootout_left_goal: '⚽ Penalty Scored!',
-  shootout_left_miss: '🧤 Penalty Saved!',
-  shootout_centre_goal: '⚽ Penalty Scored!',
-  shootout_centre_miss: '🧤 Penalty Saved!',
-  shootout_right_goal: '⚽ Penalty Scored!',
-  shootout_right_miss: '🧤 Penalty Saved!',
-  corner: '🚩 Corner Kick!',
-  corner_crossed: '🚩 Corner Crossed!',
-  corner_cleared: '🛡️ Corner Cleared!',
-  corner_header: '⚽🔥 Corner Header Goal!',
-  save: '🧤 Saved!',
-  corner_save: '🧤 Corner Saved!',
-  dribble_shot_corner: '🧤 Tipped to Corner!',
-  goal: '⚽🔥 GOAL!!',
-  long_shot_goal: '⚽🚀 LONG SHOT GOAL!!',
-  timed_shot_goal: '⚽⚡ TIMED SHOT GOAL!!',
+const COMPACT_TITLES: Partial<Record<GifEventKey, string>> = {
+  kickoff: 'Kick-Off',
+  kickoff_mid: 'Kick-Off',
+  kickoff_def: 'Kick-Off',
+  dribble: 'Dribbled Past',
+  dribble_shot: 'Dribble & Shot',
+  dribble_shot_save: 'Shot Saved',
+  keep: 'Held Possession',
+  keep_hold: 'Hold-Up Play',
+  steam_through: 'Midfield Drive',
+  whip_cross: 'Cross Delivered',
+  pass: 'Pass Completed',
+  pass_to_atk: 'Pass to Attack',
+  pass_to_mid: 'Pass to Midfield',
+  pass_to_def: 'Reset to Defense',
+  long_pass_to_atk: 'Long Ball',
+  through_pass: 'Through Ball',
+  through_pass_to_def: 'Overlap Pass',
+  pass_back: 'Back Pass',
+  pass_right: 'Wing Switch',
+  pass_left: 'Wing Switch',
+  shot_clear: 'Cleared',
+  tackle_win: 'Tackle Won',
+  foul_card: 'Foul · Warning Card',
+  interception: 'Intercepted',
+  corner_interception: 'Corner Cleared',
+  possession_forfeited_def: 'Turnover (Timed Out)',
+  possession_forfeited_atk: 'Turnover (Timed Out)',
+  long_shot: 'Long Shot',
+  timed_shot: 'Timed Shot',
+  shot: 'Shot Taken',
+  kicking: 'Shot Taken',
+  free_kick_taken: 'Direct Free Kick',
+  free_kick_cross: 'Indirect Free Kick',
+  free_kick_cross_cleared: 'Free Kick Cleared',
+  free_kick_save: 'Free Kick Saved',
+  free_kick: 'Free Kick Goal!',
+  free_kick_header_goal: 'Free Kick Header Goal!',
+  penalty: 'Penalty Scored!',
+  penalty_save: 'Penalty Saved',
+  corner: 'Corner Kick',
+  corner_crossed: 'Corner Delivered',
+  corner_cleared: 'Corner Cleared',
+  corner_header: 'Corner Header Goal!',
+  save: 'Shot Saved',
+  longshot_save: 'Long Shot Saved',
+  corner_save: 'Parried for a Corner',
+  dribble_shot_corner: 'Deflected to Corner',
+  goal: 'GOAL!',
+  long_shot_goal: 'LONG SHOT GOAL!',
+  timed_shot_goal: 'TIMED SHOT GOAL!',
+  sub: 'Substitution',
 };
-
-function findActorAvatar(match: MatchState, actorUserId?: string): string | null {
-  if (!actorUserId) return null;
-  const slot = Object.values(match.slots).find((s) => s?.userId === actorUserId);
-  return slot?.avatarUrl ?? null;
-}
 
 const GUESS_NOTE_RE = /\s*(?:\*?\(🛡️|🛡️)\s*([^*\n]+?)\s+guessed\s+\*\*([^*\n]+?)\*\*\)?\*?/gi;
 
@@ -78,7 +70,7 @@ export function splitActionAndGuess(events: string[]): { actionText: string; gue
     .map((line) =>
       line
         .replace(GUESS_NOTE_RE, (_m, name: string, choice: string) => {
-          guesses.push(`🛡️ ${name.trim()} guessed **${choice.trim()}**`);
+          guesses.push(`🛡️ ${name.trim()}: **${choice.trim()}**`);
           return '';
         })
         .trim(),
@@ -86,7 +78,7 @@ export function splitActionAndGuess(events: string[]): { actionText: string; gue
     .filter(Boolean);
   return {
     actionText: cleanedLines.join('\n\n') || 'Action resolved.',
-    guessText: guesses.length ? guesses.join(' • ') : null,
+    guessText: guesses.length ? guesses.join(' · ') : null,
   };
 }
 
@@ -98,75 +90,111 @@ export function buildTurnOutcomePayload(
   if (res.shootoutKickResult) {
     return buildMatchShootoutOutcomePayload(match, res.shootoutKickResult, gifUrl);
   }
-  const minLabel = formatMatchMinuteHeadline(match);
+  const clockLabel = formatMatchMinuteHeadline(match);
   const filteredEvents = stripPeriodBannerLines(res.events);
-  const { actionText, guessText } = splitActionAndGuess(filteredEvents.length ? filteredEvents : res.events);
-  const isGuessOnlyFeedback = !gifUrl && res.events.length > 0 && res.events.every((e) => e.trimStart().startsWith('❌'));
-
-  if (match.design === 'legacy') {
-    if (isGuessOnlyFeedback) {
-      return { content: `# ⏱️  ${minLabel}\n${res.events.join('\n')}`, embeds: [], components: [], files: [] };
-    }
-    const title = (res.gifEvent ? LEGACY_TITLES[res.gifEvent] : undefined) ?? '⚡ Match Action!';
-    const embed = new EmbedBuilder().setColor(0x5865f2).setTitle(title).setDescription(actionText);
-    const avatarUrl = findActorAvatar(match, res.actorUserId);
-    if (avatarUrl) embed.setThumbnail(avatarUrl);
-    const content = guessText ? `# ⏱️  ${minLabel}\n\n${guessText}` : `# ⏱️  ${minLabel}`;
-    return attachGifToPayload({ content, embeds: [embed], components: [], files: [] }, gifUrl);
-  }
-
+  const sourceEvents = filteredEvents.length ? filteredEvents : res.events;
+  const isGuessOnlyFeedback = !gifUrl && sourceEvents.length > 0 && sourceEvents.every((e) => e.trimStart().startsWith('❌'));
   if (isGuessOnlyFeedback) {
-    return { content: res.events.join('\n\n'), embeds: [], components: [], files: [] };
+    return { content: sourceEvents.join('\n\n'), embeds: [], components: [], files: [] };
   }
 
-  const box = buildTurnCommentaryBox(match, res, actionText);
-  const actorSlot = findActorSlot(match, res.actorUserId);
-  const embed = new EmbedBuilder()
-    .setColor(box.color)
-    .setTitle(box.title)
-    .setDescription(box.description)
-    .setFooter({ text: `Blitz Football • ${formatMatchTypeBadge(match)}` })
-    .setTimestamp();
-  if (actorSlot) {
-    embed.setAuthor({ name: actorSlot.displayName, iconURL: actorSlot.avatarUrl });
-    if (actorSlot.avatarUrl) embed.setThumbnail(actorSlot.avatarUrl);
+  let shotChosen: string | null = null;
+  const gkTries: string[] = [];
+  let inGkGuesses = false;
+  const guesses: string[] = [];
+  const cleaned: string[] = [];
+
+  for (const raw of sourceEvents.flatMap((e) => e.split('\n'))) {
+    const line = raw.trim();
+    if (!line) continue;
+
+    const shotMatch = line.match(/^🎯\s*\*?\*?Shot:\*?\*?\s*\*?\*?(.+?)\*?\*?$/i);
+    if (shotMatch) {
+      shotChosen = shotMatch[1]!.replace(/\*\*/g, '').trim();
+      inGkGuesses = false;
+      continue;
+    }
+    if (/^[•*]?\s*🧤\s*\*?\*?GK Guessed:?\*?\*?/i.test(line)) {
+      const restAfter = line.replace(/^[•*]?\s*🧤\s*\*?\*?GK Guessed:?\*?\*?/i, '').trim();
+      if (restAfter && restAfter.toLowerCase() !== 'none') gkTries.push(restAfter);
+      inGkGuesses = true;
+      continue;
+    }
+    if (inGkGuesses) {
+      const numMatch = line.match(/^\d+\.\s*(.+)$/);
+      if (numMatch) {
+        gkTries.push(numMatch[1]!.trim());
+        continue;
+      }
+      inGkGuesses = false;
+    }
+
+    const withoutGuessNote = line
+      .replace(GUESS_NOTE_RE, (_m, n: string, c: string) => {
+        guesses.push(`🛡️ ${n.trim()}: **${c.trim()}**`);
+        return '';
+      })
+      .replace(/⚽🔥/g, GOAL_EMOJI)
+      .replace(/🔥/g, '')
+      .replace(/^[•]\s+/, '')
+      .replace(/\s+—\s+/g, ' · ')
+      .trim();
+
+    if (withoutGuessNote) cleaned.push(withoutGuessNote);
   }
-  const content = guessText ? `⏱️ **${minLabel}**\n\n${guessText}` : `⏱️ **${minLabel}**`;
-  return attachGifToPayload({ content, embeds: [embed], components: [], files: [] }, gifUrl);
+
+  const finalDescLines = shotChosen
+    ? cleaned.map((l) => {
+        if (!l.includes('GOAL!!')) return l;
+        const escaped = shotChosen!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return l.replace(new RegExp(`\\s*\\(\\*\\*?${escaped}\\*\\*?\\)`, 'i'), '').trim();
+      })
+    : [...cleaned];
+
+  if (res.triggeredGoal?.assistId && !finalDescLines.some((l) => l.toLowerCase().includes('assist'))) {
+    finalDescLines.push(`${ASSIST_EMOJI} **Assist:** ${formatPlayerMention(match, res.triggeredGoal.assistId)}`);
+  }
+
+  const title = (res.gifEvent ? COMPACT_TITLES[res.gifEvent] : undefined) ?? 'Match Action';
+  const actor = findActorSlot(match, res.actorUserId);
+  const color = res.triggeredGoal
+    ? UI_THEME.embedLive
+    : res.gifEvent === 'foul_card' || res.gifEvent?.includes('forfeit')
+      ? UI_THEME.embedDanger
+      : UI_THEME.embedBrand;
+
+  const bodyText = finalDescLines
+    .map((l, idx) => (idx > 0 && l.startsWith('⚽ **Kick-Off') ? `\n${l}` : l))
+    .join('\n');
+
+  const embed = new EmbedBuilder()
+    .setColor(color)
+    .setAuthor({
+      name: `${clockLabel} · ${title}`,
+      iconURL: actor?.avatarUrl,
+    })
+    .setDescription(
+      [
+        bodyText,
+        guesses.length ? `\n${guesses.join(' · ')}` : null,
+      ].filter(Boolean).join('\n') || 'Action resolved.',
+    );
+
+  if (shotChosen) {
+    const triesText = gkTries.length ? `\`${gkTries.join(' · ')}\`` : '*None*';
+    embed.addFields(
+      { name: '🎯 Shot', value: `\`${shotChosen}\``, inline: true },
+      { name: '🧤 GK Tries', value: triesText, inline: true },
+    );
+  }
+
+  const scoreHeader = `**${match.teams[1].name} ${match.teams[1].score} - ${match.teams[2].score} ${match.teams[2].name}**`;
+  return attachGifToPayload(
+    { content: `${scoreHeader} · \`${clockLabel}\``, embeds: [embed], components: [], files: [] },
+    gifUrl,
+  );
 }
 
-export async function buildActivePhasePromptAsync(match: MatchState, timeoutUnixSec: number, vsCoverUrl?: string | null) {
-  if (match.subPhase !== 'DUEL' || !match.duel) {
-    return buildActivePhasePayload(match, timeoutUnixSec);
-  }
-
-  const { duel, optSet, posSlot, facSlot, posRoleLabel, facRoleLabel, flags, components } = buildDuelPromptMeta(match);
-  const min = turnToMinute(match.turn, match.teamSize);
-  const clockLabel = formatMatchMinuteHeadline(match);
-  const design = match.design ?? 'modern';
-  const tag = `⏱️ ${clockLabel} • <t:${timeoutUnixSec}:R>`;
-
-  const scoreText = `${match.teams[1].score} : ${match.teams[2].score}`;
-  const vsBuf = await renderDuelVsCard({ posSlot, facSlot, zone: optSet.zone, minute: min, minuteLabel: clockLabel, scoreText, design, vsCoverUrl });
-  const attachment = new AttachmentBuilder(vsBuf, { name: 'vs_match.webp' });
-
-  const embed = new EmbedBuilder()
-    .setColor(design === 'legacy' ? 0x5865f2 : 0x0ea5e9)
-    .setTitle(design === 'legacy' ? '⚔️ Face Off!!' : `⚔️ ${clockLabel} • ${optSet.zone} Zone`)
-    .setDescription(
-      `**Ball:** ${formatPlayerMention(match, posSlot.userId)} (${posRoleLabel}) ${duel.possessionChoice ? '✅' : '⏳'}\n` +
-        `**Mark:** ${formatPlayerMention(match, facSlot.userId)} (${facRoleLabel}) ${duel.facingChoice ? '✅' : optSet.facingMaxGuesses > 1 ? `⏳ *(Pick ${optSet.facingMaxGuesses})*` : '⏳'}` +
-        (flags.length ? `\n\n*${flags.join(' • ')}*` : '') +
-        `\n\n${tag}`,
-    )
-    .setImage('attachment://vs_match.webp')
-    .setFooter({ text: `${match.teams[1].name} ${match.teams[1].score} - ${match.teams[2].score} ${match.teams[2].name}` });
-
-  const vsPing = `${formatPlayerMention(match, posSlot.userId)} vs ${formatPlayerMention(match, facSlot.userId)}`;
-  return {
-    content: design === 'legacy' ? `# ⏱️  ${clockLabel}\n\n${vsPing}` : vsPing,
-    embeds: [embed],
-    files: [attachment],
-    components,
-  };
+export async function buildActivePhasePromptAsync(match: MatchState, timeoutUnixSec: number, _vsCoverUrl?: string | null) {
+  return buildActivePhasePayload(match, timeoutUnixSec);
 }

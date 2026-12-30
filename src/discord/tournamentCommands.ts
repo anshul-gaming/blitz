@@ -14,9 +14,9 @@ import {
 import { selectTournamentSetup } from '../engine/stateMachine.js';
 import type { IMatchStore } from '../storage/types.js';
 import type { MatchState } from '../types/match.js';
-import { getOptionalImage, resolveLobbyImageKey } from './imageHelper.js';
+import { getCrestOverrideUrls, getOptionalImage, resolveLobbyImageKey } from './imageHelper.js';
 import type { ControllerContext } from './interactionHandlers.js';
-import { buildMatchCreatedPayload } from './matchPreGameEmbeds.js';
+import { buildMatchCreatedPayloadAsync } from './matchPreGameEmbeds.js';
 import { isBotOwner } from './permissionHelper.js';
 import { formatPlayerMention } from './turnCommentary.js';
 
@@ -168,9 +168,12 @@ export async function handleTournamentSetupComponent(
   }
 
   await ctx.persistAndReschedule(match);
-  const lobbyImg = await getOptionalImage(ctx.store, match.guildId, resolveLobbyImageKey(match.mode, match.matchType));
+  const [lobbyImg, crestUrls] = await Promise.all([
+    getOptionalImage(ctx.store, match.guildId, resolveLobbyImageKey(match.mode, match.matchType)),
+    getCrestOverrideUrls(ctx.store, match.guildId),
+  ]);
   const botIcon = interaction.client?.user?.displayAvatarURL?.({ size: 256 });
-  const updated = buildMatchCreatedPayload(match, botIcon, lobbyImg, []);
+  const updated = await buildMatchCreatedPayloadAsync(match, botIcon, lobbyImg, [], crestUrls);
   await interaction.editReply(updated).catch(() => {});
   await interaction.followUp({ content: res.events[0]!, flags: MessageFlags.Ephemeral }).catch(() => {});
 }
