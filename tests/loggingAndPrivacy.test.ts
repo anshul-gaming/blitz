@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createMatch, joinMatch } from '../src/engine/stateMachine.js';
-import { buildHelpEmbed, PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL } from '../src/discord/lobbyEmbeds.js';
+import { buildHelpEmbed, SUPPORT_SERVER_URL } from '../src/discord/lobbyEmbeds.js';
 import { BOT_LOG_CHANNEL_DEFS, normalizeChannelSlug } from '../src/discord/botLogChannels.js';
 import { emitBotLog, setBotLogSink, type BotLogPayload } from '../src/discord/botLogBus.js';
 import {
@@ -16,21 +16,30 @@ import { BotSpamGuard } from '../src/discord/botSpamGuard.js';
 import { SqliteMatchStore } from '../src/storage/sqliteMatchStore.js';
 
 describe('Privacy Policy, Intents & Reference Log Architecture', () => {
-  it('ships PRIVACY.md, TERMS.md, links both in /help, and avoids MessageContent privileged intent', () => {
+  it('ships static HTML & markdown policies, avoids MessageContent intent, and configures /help policy links', () => {
     const root = process.cwd();
     const privacy = fs.readFileSync(path.join(root, 'PRIVACY.md'), 'utf8');
     const terms = fs.readFileSync(path.join(root, 'TERMS.md'), 'utf8');
+    const privacyHtml = fs.readFileSync(path.join(root, 'docs', 'privacy.html'), 'utf8');
+    const termsHtml = fs.readFileSync(path.join(root, 'docs', 'terms.html'), 'utf8');
     const indexSrc = fs.readFileSync(path.join(root, 'src', 'index.ts'), 'utf8');
 
     expect(privacy).toContain('No Passive Message Tracking');
     expect(privacy).toContain('No AI / ML Training');
     expect(terms).toContain('strictly virtual');
+    expect(privacyHtml).toContain('Blitz Football Bot');
+    expect(termsHtml).toContain('Blitz Football Bot');
     expect(indexSrc).not.toContain('GatewayIntentBits.MessageContent');
 
-    const helpJson = buildHelpEmbed().toJSON();
-    const policiesField = helpJson.fields?.find((f) => f.name.includes('Policies'));
-    expect(policiesField?.value).toContain(PRIVACY_POLICY_URL);
-    expect(policiesField?.value).toContain(TERMS_OF_SERVICE_URL);
+    const helpDefault = buildHelpEmbed().toJSON();
+    const defaultField = helpDefault.fields?.find((f) => f.name.includes('Policies'));
+    expect(defaultField?.value).toContain(SUPPORT_SERVER_URL);
+    expect(defaultField?.value).not.toContain('github.com');
+
+    const helpCustom = buildHelpEmbed({ privacyUrl: 'https://blitz.example.com/privacy.html', termsUrl: 'https://blitz.example.com/terms.html' }).toJSON();
+    const customField = helpCustom.fields?.find((f) => f.name.includes('Policies'));
+    expect(customField?.value).toContain('https://blitz.example.com/privacy.html');
+    expect(customField?.value).toContain('https://blitz.example.com/terms.html');
   });
 
   it('stores bot settings and storage summary in SQLite and formats reference log embeds accurately', async () => {

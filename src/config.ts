@@ -19,6 +19,8 @@ const EnvSchema = z.object({
   DATABASE_PATH: z.string().default('./data/blitz-football.db'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   LOG_GUILD_ID: z.string().optional().default(''),
+  PRIVACY_POLICY_URL: z.string().optional().default(''),
+  TERMS_OF_SERVICE_URL: z.string().optional().default(''),
   TOPGG_ENABLED: z
     .enum(['true', 'false'])
     .optional()
