@@ -46,13 +46,11 @@ describe('Commentary Boxes, Half-Time Save Flow & Timer Race Guard', () => {
     const res = submitDuelChoice(m, 'u5', 'FACING', 'DRIBBLE');
     const payload = buildTurnOutcomePayload(m, res, 'https://media.tenor.com/pass.gif');
 
-    expect(payload.content).toContain("⏱️ **5'**");
-    expect(payload.content).toContain('🛡️ Player_u5 guessed **Dribble**');
-    expect(payload.content).not.toContain('(🛡️');
+    expect(payload.content).toContain("`5'`");
     const json = payload.embeds[0]!.toJSON();
-    expect(json.title).toBe('Pass to Attack!');
-    expect(json.author?.name).toBe('Player_u2');
-    expect(json.thumbnail?.url).toBe('https://cdn.discordapp.com/u2.png');
+    expect(json.description).toContain('🛡️ Player_u5: **Dribble**');
+    expect(json.author?.name).toBe("5' · Pass to Attack");
+    expect(json.author?.icon_url).toBe('https://cdn.discordapp.com/u2.png');
     expect(json.image?.url).toBe('https://media.tenor.com/pass.gif');
     expect(json.description).toContain('passes to ATK');
   });
@@ -101,7 +99,7 @@ describe('Commentary Boxes, Half-Time Save Flow & Timer Race Guard', () => {
     // 0: Saved commentary box + Save GIF, 1: Live Match Scoreboard (HT), 2: Half-Time whistle GIF & buttons
     expect(sent.length).toBe(3);
     const saveEmbed = sent[0]?.embeds?.[0]?.toJSON();
-    expect(saveEmbed?.title).toBe('Saved!');
+    expect(saveEmbed?.author?.name).toContain('Shot Saved');
     expect(saveEmbed?.description).toContain('Saved (#2)!');
     expect(saveEmbed?.description).not.toContain('Half-Time');
     expect(saveEmbed?.image?.url).toBe('https://media.tenor.com/save-ht.gif');
@@ -175,13 +173,16 @@ describe('Commentary Boxes, Half-Time Save Flow & Timer Race Guard', () => {
       ['⏱️ **+5\' Added Time** (90+5\')', "⚽ **Kick-Off (91')** • Team 2"],
     );
     const gcJson = goalCard.embeds[0]!.toJSON();
-    expect(gcJson.title).toContain('[1 - 0]');
-    expect(gcJson.description).toContain('**Bot_92509** 🤖');
-    expect(gcJson.description).not.toContain('<@bot_');
-    expect(gcJson.description).toContain('\n\n⏱️ **Time:**');
-    expect(gcJson.description).not.toContain('Added Time');
+    expect(gcJson.title).toContain('1 - 0');
+    const scorerVal = gcJson.fields?.find((f) => f.name.includes('Scorer'))?.value ?? '';
+    const assistVal = gcJson.fields?.find((f) => f.name.includes('Assist'))?.value ?? '';
+    expect(scorerVal).toContain('<@u1>');
+    expect(assistVal).toContain('**Bot_92509** 🤖');
+    expect(assistVal).not.toContain('<@bot_');
+    expect(gcJson.footer?.text).toContain("91'/90+5'");
+    expect(gcJson.description ?? '').not.toContain('Added Time');
 
-    // Penalty / Goal commentary box spaces score, shot summary, numbered GK guesses, and kick-off cleanly
+    // Penalty / Goal commentary box renders clean Goal emoji & single-line Shot / GK Tries fields
     bm.subPhase = 'SHOOTING';
     bm.shooting = { context: 'PENALTY', shootingTeam: 2, shooterRole: 'ATK', shooterSlot: 6, shooterUserId: 'bot_6', options: ['Slow Roll', 'Panenka', 'Straight Run Up', 'Stutter Step'] };
     submitShotChoice(bm, 'bot_6', 'Slow Roll');
@@ -190,10 +191,11 @@ describe('Commentary Boxes, Half-Time Save Flow & Timer Race Guard', () => {
     submitSaveAttempt(bm, saverId, 'Straight Run Up');
     const penGoalRes = submitSaveAttempt(bm, saverId, 'Stutter Step');
     const penCard = buildTurnOutcomePayload(bm, penGoalRes, 'https://media.tenor.com/pen.gif');
-    const penDesc = penCard.embeds[0]!.toJSON().description!;
-    expect(penDesc).toContain('**GOAL!!** **Bot_6** (**Slow Roll**)\n• Team 1 1-1 Team 2');
-    expect(penDesc).toContain('🎯 **Shot:** **Slow Roll**\n• 🧤 **GK Guessed:**\n1. Panenka\n2. Straight Run Up\n3. Stutter Step');
-    expect(penDesc).toContain('\n\n⚽ **Kick-Off');
+    const penJson = penCard.embeds[0]!.toJSON();
+    expect(penJson.description).toContain('**GOAL!!** **Bot_6**');
+    expect(penJson.fields?.find((f) => f.name.includes('Shot'))?.value).toBe('`Slow Roll`');
+    expect(penJson.fields?.find((f) => f.name.includes('GK Tries'))?.value).toBe('`Panenka · Straight Run Up · Stutter Step`');
+    expect(penJson.description).toContain('\n\n⚽ **Kick-Off');
   });
 
   it('never leaks raw <@bot_...> mentions across live prompts, toss, halftime, shootouts, and tournament venue cards', async () => {

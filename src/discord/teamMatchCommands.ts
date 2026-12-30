@@ -1,17 +1,21 @@
 import { MessageFlags, type ChatInputCommandInteraction } from 'discord.js';
 import { SHOOTOUT_WINDOW_SECONDS } from '../engine/constants.js';
-import { changeCaptain, changeHost, changeTeamName, confirmSubstitution, kickPlayer, requestSubstitution, swapPlayers, type UserIdentity } from '../engine/stateMachine.js';
+import {
+  changeCaptain, changeHost, changeTeamName, confirmSubstitution, kickPlayer, requestSubstitution, swapPlayers, type UserIdentity,
+} from '../engine/stateMachine.js';
 import type { MatchState, Position, SlotNumber, TeamId } from '../types/match.js';
 import {
   buildActivePhasePromptAsync,
+  buildCaptainChangeNoticeText,
   buildHalftimePayload,
-  buildLineupOrLivescorePayloadAsync,
+  buildHostChangeNoticeText,
   buildLivescorePayloadAsync,
-  buildLobbyPayload,
   buildShootoutPromptPayload,
+  buildSwapNoticeText,
+  buildTeamRenameNoticeText,
 } from './embeds.js';
 import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
-import { getOptionalImage, getScoreboardCoverUrl, resolveLobbyImageKey } from './imageHelper.js';
+import { getCrestOverrideUrls, getOptionalImage, getScoreboardCoverUrl } from './imageHelper.js';
 import type { ControllerContext } from './interactionHandlers.js';
 import { hasMatchAdminPower } from './matchPostEffects.js';
 
@@ -90,8 +94,7 @@ export async function handleTeamMatchCommand(
       return true;
     }
     await ctx.persistAndReschedule(existing);
-    const lobbyImg = await getOptionalImage(ctx.store, guildId, resolveLobbyImageKey(existing.mode, existing.matchType));
-    await helpers.replySuccess(interaction, await buildLineupOrLivescorePayloadAsync(existing, res.events.join('\n'), lobbyImg, await getScoreboardCoverUrl(ctx.store, existing)));
+    await helpers.replySuccess(interaction, { content: buildHostChangeNoticeText(existing, targetUser.id) });
     return true;
   }
 
@@ -105,44 +108,35 @@ export async function handleTeamMatchCommand(
       return true;
     }
     await ctx.persistAndReschedule(existing);
-    const lobbyImg = await getOptionalImage(ctx.store, guildId, resolveLobbyImageKey(existing.mode, existing.matchType));
-    await helpers.replySuccess(interaction, buildLobbyPayload(existing, res.events.join('\n'), lobbyImg));
+    await helpers.replySuccess(interaction, { content: res.events.join('\n') });
     return true;
   }
 
   if (cmd === 'swap' || cmd === 'cc' || cmd === 'ctn') {
     const isOwner = Boolean(ctx.ownerIds?.has(interaction.user.id));
+    const slot1 = cmd === 'swap' ? (interaction.options.getInteger('player1', true) as SlotNumber) : null;
+    const slot2 = cmd === 'swap' ? (interaction.options.getInteger('player2', true) as SlotNumber) : null;
+    const teamArg = cmd !== 'swap' ? (interaction.options.getInteger('team', true) as TeamId) : null;
+    const posArg = cmd === 'cc' ? (interaction.options.getString('pos', true) as Position) : null;
+
     const res =
       cmd === 'swap'
-        ? swapPlayers(
-            existing,
-            interaction.user.id,
-            interaction.options.getInteger('player1', true) as SlotNumber,
-            interaction.options.getInteger('player2', true) as SlotNumber,
-            isOwner,
-          )
+        ? swapPlayers(existing, interaction.user.id, slot1!, slot2!, isOwner)
         : cmd === 'cc'
-          ? changeCaptain(
-              existing,
-              interaction.user.id,
-              interaction.options.getInteger('team', true) as TeamId,
-              interaction.options.getString('pos', true) as Position,
-              isOwner,
-            )
-          : changeTeamName(
-              existing,
-              interaction.user.id,
-              interaction.options.getInteger('team', true) as TeamId,
-              interaction.options.getString('name', true),
-              isOwner,
-            );
+          ? changeCaptain(existing, interaction.user.id, teamArg!, posArg!, isOwner)
+          : changeTeamName(existing, interaction.user.id, teamArg!, interaction.options.getString('name', true), isOwner);
     if (!res.ok) {
       await helpers.replyEphemeralError(interaction, `❌ ${res.error}`);
       return true;
     }
     await ctx.persistAndReschedule(existing);
-    const lobbyImg = await getOptionalImage(ctx.store, guildId, resolveLobbyImageKey(existing.mode, existing.matchType));
-    await helpers.replySuccess(interaction, await buildLineupOrLivescorePayloadAsync(existing, res.events.join('\n'), lobbyImg, await getScoreboardCoverUrl(ctx.store, existing)));
+    const notice =
+      cmd === 'swap'
+        ? buildSwapNoticeText(existing, slot1!, slot2!, res.events[0])
+        : cmd === 'cc'
+          ? buildCaptainChangeNoticeText(existing, teamArg!, posArg!)
+          : buildTeamRenameNoticeText(teamArg!, existing.teams[teamArg!].name);
+    await helpers.replySuccess(interaction, { content: notice });
     if (res.refreshActivePrompt) await refreshPromptAfterRosterChange(ctx, existing);
     return true;
   }
@@ -189,9 +183,12 @@ export async function handleTeamMatchCommand(
       return true;
     }
     await ctx.persistAndReschedule(existing);
-    const gifUrl = await resolveGifFromStore(ctx.store, guildId, 'sub');
-    const sbCover = await getScoreboardCoverUrl(ctx.store, existing);
-    await helpers.replySuccess(interaction, attachGifToPayload(await buildLivescorePayloadAsync(existing, res.events.join('\n'), sbCover), gifUrl));
+    const [gifUrl, sbCover, crestUrls] = await Promise.all([
+      resolveGifFromStore(ctx.store, guildId, 'sub'),
+      getScoreboardCoverUrl(ctx.store, existing),
+      getCrestOverrideUrls(ctx.store, guildId),
+    ]);
+    await helpers.replySuccess(interaction, attachGifToPayload(await buildLivescorePayloadAsync(existing, res.events.join('\n'), sbCover, crestUrls), gifUrl));
     if (res.refreshActivePrompt) await refreshPromptAfterRosterChange(ctx, existing);
     return true;
   }

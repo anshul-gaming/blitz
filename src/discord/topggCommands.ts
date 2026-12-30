@@ -3,6 +3,7 @@ import { BSC_EMOJI } from '../engine/shopCatalog.js';
 import { VOTE_COOLDOWN_MS, evaluateVoteClaim } from '../storage/economyLogic.js';
 import type { IMatchStore } from '../storage/types.js';
 import { isValidHttpUrl } from './gifHelper.js';
+import { safeDefer, safeRespond } from './interactionReply.js';
 import { hasBotPermission } from './permissionHelper.js';
 
 function resolveVotePageUrl(interaction: ChatInputCommandInteraction, configuredUrl: string | null): string {
@@ -33,6 +34,8 @@ export async function handleVoteCommand(
 ): Promise<void> {
   const guildId = interaction.guildId!;
   const userId = interaction.user.id;
+  const action = interaction.options.getString('action') ?? 'claim';
+  const deferred = await safeDefer(interaction, action !== 'status');
   const settings = await store.economy.getTopggSettings(guildId);
   const voteUrl = resolveVotePageUrl(interaction, settings.voteUrl);
 
@@ -47,13 +50,12 @@ export async function handleVoteCommand(
           ' and track your vote timer in `/cd`.',
       )
       .setFooter({ text: 'Admins can run /voteadmin unlock once Top.gg verification completes.' });
-    await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+    await safeRespond(interaction, { embeds: [embed], flags: MessageFlags.Ephemeral }, deferred);
     return;
   }
 
   const now = Date.now();
   const rec = await store.economy.getTopggVote(guildId, userId);
-  const action = interaction.options.getString('action') ?? 'claim';
 
   if (action === 'reminder') {
     const updated = await store.economy.setTopggReminder(guildId, userId, !rec.reminderOptIn);
@@ -61,10 +63,14 @@ export async function handleVoteCommand(
     if (updated.reminderOptIn && rec.lastVoteAt > 0 && rec.lastVoteAt + VOTE_COOLDOWN_MS > now) {
       await store.economy.scheduleReminder(guildId, userId, 'vote', rec.lastVoteAt + VOTE_COOLDOWN_MS).catch(() => {});
     }
-    await interaction.reply({
-      content: updated.reminderOptIn ? '🔔 **12h Top.gg Vote Reminder** enabled!' : '🔕 **12h Top.gg Vote Reminder** disabled.',
-      flags: MessageFlags.Ephemeral,
-    });
+    await safeRespond(
+      interaction,
+      {
+        content: updated.reminderOptIn ? '🔔 **12h Top.gg Vote Reminder** enabled!' : '🔕 **12h Top.gg Vote Reminder** disabled.',
+        flags: MessageFlags.Ephemeral,
+      },
+      deferred,
+    );
     return;
   }
 
@@ -82,7 +88,7 @@ export async function handleVoteCommand(
         `You can vote & claim again <t:${nextUnix}:R> (<t:${nextUnix}:t>).\n` +
           `🗳️ **Total Votes:** ${rec.totalVotes} • 🔥 **Vote Streak:** ${rec.voteStreak}`,
       );
-    await interaction.reply({ embeds: [embed], components: [linkRow], flags: MessageFlags.Ephemeral });
+    await safeRespond(interaction, { embeds: [embed], components: [linkRow], flags: MessageFlags.Ephemeral }, deferred);
     return;
   }
 
@@ -95,26 +101,30 @@ export async function handleVoteCommand(
           `🗳️ **Total Votes:** ${rec.totalVotes} • 🔥 **Streak:** ${rec.voteStreak}\n` +
           'Click below to vote, then run `/vote` to claim.',
       );
-    await interaction.reply({ embeds: [embed], components: [linkRow] });
+    await safeRespond(interaction, { embeds: [embed], components: [linkRow] }, deferred);
     return;
   }
 
   const token = process.env.TOPGG_TOKEN?.trim() ?? '';
   if (!token) {
-    await interaction.reply({
-      embeds: [
-        new EmbedBuilder()
-          .setColor(0xf59e0b)
-          .setTitle('⚠️ Top.gg Token Not Configured')
-          .setDescription('Voting is unlocked, but `TOPGG_TOKEN` is missing in `.env` so votes cannot be verified automatically yet.'),
-      ],
-      components: [linkRow],
-      flags: MessageFlags.Ephemeral,
-    });
+    await safeRespond(
+      interaction,
+      {
+        embeds: [
+          new EmbedBuilder()
+            .setColor(0xf59e0b)
+            .setTitle('⚠️ Top.gg Token Not Configured')
+            .setDescription('Voting is unlocked, but `TOPGG_TOKEN` is missing in `.env` so votes cannot be verified automatically yet.'),
+        ],
+        components: [linkRow],
+        flags: MessageFlags.Ephemeral,
+      },
+      deferred,
+    );
     return;
   }
 
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  await safeDefer(interaction, true);
   const botId = interaction.client.user?.id || process.env.DISCORD_CLIENT_ID || '';
   const apiRes = await checkTopggApiVoted(botId, userId, token);
   if (!apiRes.ok) {

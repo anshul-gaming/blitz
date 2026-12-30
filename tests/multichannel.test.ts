@@ -120,9 +120,9 @@ describe('Multi-Channel Lobbies, Concurrent Joins & Process Lock', () => {
     expect(controller.matches.get('ch1')!.slots[1]?.userId).toBe('u1');
     expect(controller.matches.get('ch2')!.slots[1]?.userId).toBe('u7');
     expect(controller.matches.get('ch1')!.id).not.toBe(controller.matches.get('ch2')!.id);
-    const ng1Json = (ng1.edits[0] as { embeds?: Array<{ toJSON: () => { description?: string } }> })?.embeds?.[0]?.toJSON();
-    expect(ng1Json?.description).toContain('CLASSIC');
-    expect(ng1Json?.description).toContain('hosted by <@u1>');
+    const ng1Json = (ng1.edits[0] as { embeds?: Array<{ toJSON: () => { author?: { name?: string }; description?: string } }> })?.embeds?.[0]?.toJSON();
+    expect(ng1Json?.author?.name).toContain('Classic');
+    expect(ng1Json?.description).toContain('Host <@u1>');
 
     // Second /create in ch1 is rejected ephemerally without harming ch1 or ch2
     const dup = makeFakeSlashInteraction({ channelId: 'ch1', userId: 'u2', commandName: 'create' });

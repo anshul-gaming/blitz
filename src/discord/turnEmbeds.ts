@@ -10,6 +10,7 @@ import { oppositeTeam } from '../engine/constants.js';
 import {
   getDuelOptionSet, getSlot, getTeamCaptain, getTeamSlots5v5, is5v5Match, isTournamentMatch, resolveSlotByNumberOrPos,
 } from '../engine/stateMachine.js';
+import { UI_THEME } from '../renderers/broadcastTheme.js';
 import type { MatchState } from '../types/match.js';
 import { formatPlayerMention } from './turnCommentary.js';
 
@@ -24,13 +25,13 @@ export function buildDuelPromptMeta(match: MatchState) {
 
   const flags: string[] = [];
   if (match.teams[defTeam].defReturningTurns > 0) {
-    flags.push(`DEF returning (${match.teams[defTeam].defReturningTurns}t)${optSet.isEmergencyCover ? ' • MID cover' : ''}`);
+    flags.push(`DEF returning (${match.teams[defTeam].defReturningTurns}t)${optSet.isEmergencyCover ? ' · MID cover' : ''}`);
   }
-  if (facSlot.warningCard) flags.push(`🟨 ${facSlot.displayName} no tackle`);
+  if (facSlot.warningCard) flags.push(`🟨 ${facSlot.displayName} cannot tackle`);
 
   const posMenu = new StringSelectMenuBuilder()
     .setCustomId(`blitz:${match.id}:duel_pos`)
-    .setPlaceholder(duel.possessionChoice ? `${posSlot.displayName} (${posRoleLabel}) — Locked ✅` : `${posSlot.displayName} (${posRoleLabel})`)
+    .setPlaceholder(duel.possessionChoice ? `${posSlot.displayName} (${posRoleLabel}) · Locked` : `${posSlot.displayName} (${posRoleLabel})`)
     .setDisabled(Boolean(duel.possessionChoice))
     .addOptions(optSet.possessionOptions.map((o) => ({ label: o.label, value: o.id })));
 
@@ -41,9 +42,9 @@ export function buildDuelPromptMeta(match: MatchState) {
     .setCustomId(`blitz:${match.id}:duel_fac`)
     .setPlaceholder(
       duel.facingChoice
-        ? `${facSlot.displayName} (${facRoleLabel}) — Locked ✅`
+        ? `${facSlot.displayName} (${facRoleLabel}) · Locked`
         : multiGuess
-          ? `${facSlot.displayName} (${facRoleLabel}) — Pick ${optSet.facingMaxGuesses} Guesses`
+          ? `${facSlot.displayName} · Pick ${optSet.facingMaxGuesses} guesses`
           : `${facSlot.displayName} (${facRoleLabel})`,
     )
     .setDisabled(Boolean(duel.facingChoice))
@@ -61,53 +62,54 @@ export function buildDuelPromptMeta(match: MatchState) {
       new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
           .setCustomId(`blitz:${match.id}:duel_tackle`)
-          .setLabel('🦶 Tackle (Challenge)')
+          .setLabel('Tackle (Challenge)')
           .setStyle(ButtonStyle.Danger)
           .setDisabled(Boolean(duel.facingChoice)),
       ),
     );
   }
 
-  return {
-    duel, optSet, posSlot, facSlot, posRoleLabel, facRoleLabel, flags,
-    components,
-  };
+  return { duel, optSet, posSlot, facSlot, posRoleLabel, facRoleLabel, flags, components };
 }
 
 export function buildActivePhasePayload(match: MatchState, timeoutUnixSec: number) {
-  const design = match.design ?? 'modern';
-  const isLegacy = design === 'legacy';
   const clockLabel = formatMatchMinuteHeadline(match);
-  const tag = `⏱️ ${clockLabel} • <t:${timeoutUnixSec}:R>`;
-  const clockHeader = isLegacy ? `# ⏱️  ${clockLabel}\n\n` : '';
+  const timerLine = `\n\n⏱️ Ends <t:${timeoutUnixSec}:R>`;
 
   if (match.subPhase === 'KICKOFF' && match.kickoffTeam) {
     const atk = getSlot(match, match.kickoffTeam, 'ATK');
     const embed = new EmbedBuilder()
-      .setColor(isLegacy ? 0x5865f2 : 0x22c55e)
-      .setTitle(`⚽ Kick-Off (${clockLabel})`)
-      .setDescription(`${formatPlayerMention(match, atk.userId)} (**${match.teams[match.kickoffTeam].name} ATK**)\n\n${tag}`);
+      .setColor(UI_THEME.embedLive)
+      .setAuthor({ name: `${clockLabel} · Kick-Off` })
+      .setDescription(`⚽ ${formatPlayerMention(match, atk.userId)} (**${match.teams[match.kickoffTeam].name} ATK**)${timerLine}`);
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder().setCustomId(`blitz:${match.id}:kickoff_mid`).setLabel('Pass to MID').setStyle(ButtonStyle.Primary),
       new ButtonBuilder().setCustomId(`blitz:${match.id}:kickoff_def`).setLabel('Pass to DEF').setStyle(ButtonStyle.Secondary),
     );
-    return { content: `${clockHeader}${formatPlayerMention(match, atk.userId)}`, embeds: [embed], components: [row], files: [] };
+    return { content: formatPlayerMention(match, atk.userId), embeds: [embed], components: [row], files: [] };
   }
 
   if (match.subPhase === 'DUEL' && match.duel) {
     const { duel, optSet, posSlot, facSlot, posRoleLabel, facRoleLabel, flags, components } = buildDuelPromptMeta(match);
+    const multiGuess = optSet.facingMaxGuesses > 1;
+    const scoreStr = `${match.teams[1].name} ${match.teams[1].score} - ${match.teams[2].score} ${match.teams[2].name}`;
     const embed = new EmbedBuilder()
-      .setColor(isLegacy ? 0x5865f2 : 0x0ea5e9)
-      .setTitle(isLegacy ? '⚔️ Face Off!!' : `⚔️ ${clockLabel} • ${optSet.zone}`)
+      .setColor(UI_THEME.embedBrand)
+      .setAuthor({ name: `${clockLabel} · ${optSet.zone} Zone · ${scoreStr}` })
       .setDescription(
-        `**Ball:** ${formatPlayerMention(match, posSlot.userId)} (${posRoleLabel}) ${duel.possessionChoice ? '✅' : '⏳'}\n` +
-          `**Mark:** ${formatPlayerMention(match, facSlot.userId)} (${facRoleLabel}) ${duel.facingChoice ? '✅' : optSet.facingMaxGuesses > 1 ? `⏳ *(Pick ${optSet.facingMaxGuesses})*` : '⏳'}` +
-          (flags.length ? `\n\n*${flags.join(' • ')}*` : '') +
-          `\n\n${tag}`,
-      )
-      .setFooter({ text: `${match.teams[1].name} ${match.teams[1].score} - ${match.teams[2].score} ${match.teams[2].name}` });
+        [
+          `⚽ ${formatPlayerMention(match, posSlot.userId)} (\`${posRoleLabel}\`) ${duel.possessionChoice ? '✅ Ready' : '⏳ Choosing'}`,
+          `🛡️ ${formatPlayerMention(match, facSlot.userId)} (\`${facRoleLabel}\`) ${duel.facingChoice ? '✅ Ready' : multiGuess ? `⏳ Pick ${optSet.facingMaxGuesses}` : '⏳ Choosing'}`,
+          flags.length ? `*${flags.join(' · ')}*` : null,
+        ].filter(Boolean).join('\n') + timerLine,
+      );
 
-    return { content: `${clockHeader}${formatPlayerMention(match, posSlot.userId)} vs ${formatPlayerMention(match, facSlot.userId)}`, embeds: [embed], components };
+    return {
+      content: `${formatPlayerMention(match, posSlot.userId)} vs ${formatPlayerMention(match, facSlot.userId)}`,
+      embeds: [embed],
+      components,
+      files: [],
+    };
   }
 
   if (match.subPhase === 'SET_PIECE_CAPTAIN_PICK' && match.captainPick) {
@@ -115,18 +117,18 @@ export function buildActivePhasePayload(match: MatchState, timeoutUnixSec: numbe
     const cap = getTeamCaptain(match, pick.team);
     if (pick.kind === 'FREE_KICK' && !pick.freeKickMode) {
       const embed = new EmbedBuilder()
-        .setColor(isLegacy ? 0x5865f2 : 0xf59e0b)
-        .setTitle('🎯 FREE KICK')
-        .setDescription(`${formatPlayerMention(match, cap.userId)} choose **Direct** or **Indirect** Free Kick\n\n${tag}`);
+        .setColor(UI_THEME.embedWarning)
+        .setAuthor({ name: `${clockLabel} · Free Kick` })
+        .setDescription(`${formatPlayerMention(match, cap.userId)} choose **Direct** or **Indirect** Free Kick${timerLine}`);
       const modeMenu = new StringSelectMenuBuilder()
         .setCustomId(`blitz:${match.id}:fk_mode`)
-        .setPlaceholder(`${cap.displayName} — Direct or Indirect`)
+        .setPlaceholder(`${cap.displayName} · Direct or Indirect`)
         .addOptions(
-          { label: 'Direct Free Kick', description: '4-shot direct strike (Try #3 save → Corner; Rain: Try #2+)', value: 'DIRECT' },
-          { label: 'Indirect Free Kick', description: '5-option pass to teammate → unlocks a 6-header shot', value: 'INDIRECT' },
+          { label: 'Direct Free Kick', description: '4-shot direct strike (Try #3 save -> Corner; Rain: Try #2+)', value: 'DIRECT' },
+          { label: 'Indirect Free Kick', description: '5-option pass to teammate -> unlocks a 6-header shot', value: 'INDIRECT' },
         );
       return {
-        content: `${clockHeader}${formatPlayerMention(match, cap.userId)}`,
+        content: formatPlayerMention(match, cap.userId),
         embeds: [embed],
         components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(modeMenu)],
         files: [],
@@ -135,9 +137,9 @@ export function buildActivePhasePayload(match: MatchState, timeoutUnixSec: numbe
 
     const label = pick.kind === 'FREE_KICK' ? `${pick.freeKickMode} FREE KICK` : pick.kind.replace('_', ' ');
     const embed = new EmbedBuilder()
-      .setColor(isLegacy ? 0x5865f2 : pick.kind === 'PENALTY' ? 0xef4444 : 0xf59e0b)
-      .setTitle(`🎯 ${label}`)
-      .setDescription(`${formatPlayerMention(match, cap.userId)} pick taker\n\n${tag}`);
+      .setColor(pick.kind === 'PENALTY' ? UI_THEME.embedDanger : UI_THEME.embedWarning)
+      .setAuthor({ name: `${clockLabel} · ${label}` })
+      .setDescription(`${formatPlayerMention(match, cap.userId)} pick taker${timerLine}`);
     const takerOptions = is5v5Match(match)
       ? getTeamSlots5v5(match, pick.team).map((sl) => ({
           label: `${sl.role5v5 ?? sl.position}: ${sl.displayName}`.slice(0, 100),
@@ -154,10 +156,10 @@ export function buildActivePhasePayload(match: MatchState, timeoutUnixSec: numbe
         });
     const menu = new StringSelectMenuBuilder()
       .setCustomId(`blitz:${match.id}:setpiece_pick`)
-      .setPlaceholder(`${cap.displayName} — Pick ${label} Taker`.slice(0, 150))
+      .setPlaceholder(`${cap.displayName} · Pick ${label} Taker`.slice(0, 150))
       .addOptions(takerOptions);
     return {
-      content: `${clockHeader}${formatPlayerMention(match, cap.userId)}`,
+      content: formatPlayerMention(match, cap.userId),
       embeds: [embed],
       components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)],
       files: [],
@@ -168,15 +170,15 @@ export function buildActivePhasePayload(match: MatchState, timeoutUnixSec: numbe
     const sh = match.shooting;
     const shooter = resolveSlotByNumberOrPos(match, sh.shootingTeam, sh.shooterRole, sh.shooterSlot);
     const embed = new EmbedBuilder()
-      .setColor(isLegacy ? 0x5865f2 : 0xf97316)
-      .setTitle(`👟 Shot (${clockLabel})`)
-      .setDescription(`${formatPlayerMention(match, shooter.userId)} pick placement (${sh.options.length})\n\n${tag}`);
+      .setColor(UI_THEME.embedWarning)
+      .setAuthor({ name: `${clockLabel} · Shooting Chance` })
+      .setDescription(`👟 ${formatPlayerMention(match, shooter.userId)} select shot placement (**${sh.options.length}** options)${timerLine}`);
     const menu = new StringSelectMenuBuilder()
       .setCustomId(`blitz:${match.id}:shoot`)
-      .setPlaceholder(`${shooter.displayName} — Shot`)
+      .setPlaceholder(`${shooter.displayName} · Choose corner`)
       .addOptions(sh.options.map((opt) => ({ label: opt, value: opt })));
     return {
-      content: `${clockHeader}${formatPlayerMention(match, shooter.userId)}`,
+      content: formatPlayerMention(match, shooter.userId),
       embeds: [embed],
       components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)],
       files: [],
@@ -188,18 +190,20 @@ export function buildActivePhasePayload(match: MatchState, timeoutUnixSec: numbe
     const defTeam = oppositeTeam(sv.shootingTeam);
     const saver = resolveSlotByNumberOrPos(match, defTeam, sv.saverRole, sv.saverSlot);
     const rem = sv.options.filter((o) => !sv.triedOptions.includes(o));
-    const triedNote = !isTournamentMatch(match) && sv.triedOptions.length ? `\n\n❌ Tried: ${sv.triedOptions.join(', ')}` : '';
-    const rainNote = match.matchVenue?.weather === 'Rain' && sv.context !== 'PENALTY' ? '\n🌧️ Rain (Try #2+→Corner)' : '';
+    const triedNote = !isTournamentMatch(match) && sv.triedOptions.length
+      ? `\nTried: ~~${sv.triedOptions.join('~~, ~~')}~~`
+      : '';
+    const rainNote = match.matchVenue?.weather === 'Rain' && sv.context !== 'PENALTY' ? ' · 🌧️ Rain (Try #2+→Corner)' : '';
     const embed = new EmbedBuilder()
-      .setColor(isLegacy ? 0x5865f2 : 0xec4899)
-      .setTitle(`🧤 Save Try ${sv.attempt}/${sv.maxAttempts} (${clockLabel})`)
-      .setDescription(`${formatPlayerMention(match, saver.userId)} guess shot${rainNote}${triedNote}\n\n${tag}`);
+      .setColor(UI_THEME.embedDanger)
+      .setAuthor({ name: `${clockLabel} · Save Attempt ${sv.attempt}/${sv.maxAttempts}` })
+      .setDescription(`🧤 ${formatPlayerMention(match, saver.userId)} predict the shot${rainNote}${triedNote}${timerLine}`);
     const menu = new StringSelectMenuBuilder()
       .setCustomId(`blitz:${match.id}:save`)
-      .setPlaceholder(`${saver.displayName} — Try ${sv.attempt}/${sv.maxAttempts}`)
+      .setPlaceholder(`${saver.displayName} · Save try ${sv.attempt}/${sv.maxAttempts}`)
       .addOptions(rem.map((opt) => ({ label: opt, value: opt })));
     return {
-      content: `${clockHeader}${formatPlayerMention(match, saver.userId)}`,
+      content: formatPlayerMention(match, saver.userId),
       embeds: [embed],
       components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)],
       files: [],
@@ -211,15 +215,15 @@ export function buildActivePhasePayload(match: MatchState, timeoutUnixSec: numbe
     const taker = resolveSlotByNumberOrPos(match, cp.attackingTeam, cp.takerRole, cp.takerSlot);
     const isIndirectFk = cp.kind === 'INDIRECT_FK';
     const embed = new EmbedBuilder()
-      .setColor(isLegacy ? 0x5865f2 : 0xeab308)
-      .setTitle(isIndirectFk ? `⚡ Indirect Free Kick (${clockLabel})` : `🚩 Corner (${clockLabel})`)
-      .setDescription(`${formatPlayerMention(match, taker.userId)} ${isIndirectFk ? 'pick teammate pass (5)' : 'pick delivery'}\n\n${tag}`);
+      .setColor(UI_THEME.embedWarning)
+      .setAuthor({ name: `${clockLabel} · ${isIndirectFk ? 'Indirect Free Kick' : 'Corner Kick'}` })
+      .setDescription(`🚩 ${formatPlayerMention(match, taker.userId)} ${isIndirectFk ? 'pick teammate pass (5)' : 'pick delivery'}${timerLine}`);
     const menu = new StringSelectMenuBuilder()
       .setCustomId(`blitz:${match.id}:corner_pass`)
-      .setPlaceholder(`${taker.displayName} — ${isIndirectFk ? 'Free Kick Pass' : 'Delivery'}`)
+      .setPlaceholder(`${taker.displayName} · ${isIndirectFk ? 'Free Kick Pass' : 'Delivery'}`)
       .addOptions(cp.options.map((opt) => ({ label: opt, value: opt })));
     return {
-      content: `${clockHeader}${formatPlayerMention(match, taker.userId)}`,
+      content: formatPlayerMention(match, taker.userId),
       embeds: [embed],
       components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)],
       files: [],
@@ -232,20 +236,18 @@ export function buildActivePhasePayload(match: MatchState, timeoutUnixSec: numbe
     const activeSlot = resolveSlotByNumberOrPos(match, defTeam, ci.currentRole, ci.currentSlot);
     const activeTag = activeSlot.role5v5 ?? ci.currentRole;
     const remaining = ci.options.filter((o) => !ci.triedOptions.includes(o));
-    const triedNote = ci.triedOptions.length ? `\n\n❌ **Missed:** ${ci.triedOptions.join(', ')}` : '';
+    const triedNote = ci.triedOptions.length ? `\nMissed: ~~${ci.triedOptions.join('~~, ~~')}~~` : '';
     const isIndirectFk = ci.kind === 'INDIRECT_FK';
     const embed = new EmbedBuilder()
-      .setColor(isLegacy ? 0x5865f2 : 0xeab308)
-      .setTitle(isIndirectFk ? `🛡️ Free Kick Intercept — ${activeTag} Turn (${clockLabel})` : `🛡️ Corner Intercept — ${activeTag} Turn (${clockLabel})`)
-      .setDescription(
-        `${formatPlayerMention(match, activeSlot.userId)} (**${activeTag}**) guess the ${isIndirectFk ? 'free kick pass' : 'delivery'}${triedNote}\n\n${tag}`,
-      );
+      .setColor(UI_THEME.embedWarning)
+      .setAuthor({ name: `${clockLabel} · ${isIndirectFk ? 'Free Kick' : 'Corner'} Intercept (${activeTag})` })
+      .setDescription(`${formatPlayerMention(match, activeSlot.userId)} (**${activeTag}**) guess the ${isIndirectFk ? 'free kick pass' : 'delivery'}${triedNote}${timerLine}`);
     const menu = new StringSelectMenuBuilder()
       .setCustomId(`blitz:${match.id}:corner_intercept`)
-      .setPlaceholder(`${activeSlot.displayName} (${activeTag}) — ${isIndirectFk ? 'Guess FK Pass' : 'Guess Delivery'}`)
+      .setPlaceholder(`${activeSlot.displayName} (${activeTag}) · ${isIndirectFk ? 'Guess FK Pass' : 'Guess Delivery'}`)
       .addOptions(remaining.map((opt) => ({ label: opt, value: opt })));
     return {
-      content: `${clockHeader}${formatPlayerMention(match, activeSlot.userId)}`,
+      content: formatPlayerMention(match, activeSlot.userId),
       embeds: [embed],
       components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)],
       files: [],

@@ -4,23 +4,20 @@ import {
   canShowLivescore, createMatch, getRequiredPlayerCount, joinMatch, leaveMatch,
   maybeAutoPickBotToss, performToss, setFormation5v5, startMatch, type UserIdentity,
 } from '../engine/stateMachine.js';
+import { findPlayerSlot } from '../engine/matchUtils.js';
 import { DEFAULT_GIF_URLS } from '../engine/defaultGifs.js';
 import type { TeamSize } from '../types/fiveVfive.js';
 import type { GameMode, MatchType } from '../types/match.js';
 import {
-  buildLineupOrLivescorePayloadAsync, buildLineupPayload, buildLivescorePayloadAsync, buildLobbyPayload,
+  buildJoinNoticeText, buildLeaveNoticeText, buildLineupPayload, buildLivescorePayloadAsync,
   buildStartPingsText, buildTossChoicePayload, buildYeetConfirmPayload,
 } from './embeds.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
 import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
-import { getOptionalImage, getScoreboardCoverUrl, resolveLobbyImageKey } from './imageHelper.js';
+import { getCrestOverrideUrls, getOptionalImage, getScoreboardCoverUrl, resolveLobbyImageKey } from './imageHelper.js';
 import { dispatchPostTransitionEffects, type ControllerContext } from './interactionHandlers.js';
 import { hasMatchAdminPower, sendStartVenueAndKickoffGraphics } from './matchPostEffects.js';
-import {
-  buildMatchCreatedPayload,
-  buildRatingsBreakdownPayloads,
-  buildTimeLeftPayload,
-} from './matchPreGameEmbeds.js';
+import { buildMatchCreatedPayloadAsync, buildRatingsBreakdownPayloads, buildTimeLeftPayload } from './matchPreGameEmbeds.js';
 import { handleTeamMatchCommand } from './teamMatchCommands.js';
 import { buildPendingTournamentPromptPayload } from './tournamentCommands.js';
 
@@ -126,11 +123,12 @@ export async function executeMatchCommand(
       throw err;
     }
     const botIcon = interaction.client?.user?.displayAvatarURL?.({ size: 256 });
-    const [lobbyImg, tournaments] = await Promise.all([
+    const [lobbyImg, tournaments, crestUrls] = await Promise.all([
       getOptionalImage(ctx.store, guildId, resolveLobbyImageKey(match.mode, match.matchType)),
       match.tournamentKind === 'pending' ? ctx.store.listTournaments(guildId) : Promise.resolve([]),
+      getCrestOverrideUrls(ctx.store, guildId),
     ]);
-    await replySuccess(interaction, buildMatchCreatedPayload(match, botIcon, lobbyImg, tournaments));
+    await replySuccess(interaction, await buildMatchCreatedPayloadAsync(match, botIcon, lobbyImg, tournaments, crestUrls));
     return;
   }
 
@@ -149,13 +147,17 @@ export async function executeMatchCommand(
   if (cmd === 'join') {
     const res = joinMatch(existing, toUserIdentity(interaction.user));
     if (!res.ok) return replyEphemeralError(interaction, `❌ ${res.error}`);
-    const lobbyImg = await getOptionalImage(ctx.store, guildId, resolveLobbyImageKey(existing.mode, existing.matchType));
-    await replySuccess(interaction, buildLobbyPayload(existing, undefined, lobbyImg));
+    const joinedSlot = findPlayerSlot(existing, interaction.user.id);
+    const notice = joinedSlot ? buildJoinNoticeText(existing, joinedSlot) : res.events.join('\n');
+    await replySuccess(interaction, { content: notice });
     try {
       if (res.triggeredLivescore && canShowLivescore(existing)) {
         const ch = await ctx.getSendableChannel(channelId);
-        const sbCover = await getScoreboardCoverUrl(ctx.store, existing);
-        const payload = await buildLivescorePayloadAsync(existing, undefined, sbCover);
+        const [sbCover, crestUrls] = await Promise.all([
+          getScoreboardCoverUrl(ctx.store, existing),
+          getCrestOverrideUrls(ctx.store, guildId),
+        ]);
+        const payload = await buildLivescorePayloadAsync(existing, undefined, sbCover, crestUrls);
         const sent = ch
           ? await ch.send(payload).catch(() => null)
           : await interaction.followUp(payload as never).catch(() => null);
@@ -171,8 +173,7 @@ export async function executeMatchCommand(
     const res = leaveMatch(existing, interaction.user.id);
     if (!res.ok) return replyEphemeralError(interaction, `❌ ${res.error}`);
     await ctx.persistAndReschedule(existing);
-    const lobbyImg = await getOptionalImage(ctx.store, guildId, resolveLobbyImageKey(existing.mode, existing.matchType));
-    await replySuccess(interaction, buildLobbyPayload(existing, res.events.join('\n'), lobbyImg));
+    await replySuccess(interaction, { content: buildLeaveNoticeText(existing, interaction.user.id) });
     return;
   }
 
@@ -189,7 +190,7 @@ export async function executeMatchCommand(
 
   if (cmd === 'ratings') {
     const target = interaction.options.getUser('player')?.id;
-    const payload = buildRatingsBreakdownPayloads(existing, target);
+    const payload = await buildRatingsBreakdownPayloads(existing, target);
     if (!payload) return replyEphemeralError(interaction, 'No player stats recorded yet.');
     await replySuccess(interaction, payload);
     return;
@@ -201,9 +202,7 @@ export async function executeMatchCommand(
     const res = setFormation5v5(existing, interaction.user.id, shape, isOwner);
     if (!res.ok) return replyEphemeralError(interaction, `❌ ${res.error}`);
     await ctx.persistAndReschedule(existing);
-    const lobbyImg = await getOptionalImage(ctx.store, guildId, resolveLobbyImageKey(existing.mode, existing.matchType));
-    const sbCover = await getScoreboardCoverUrl(ctx.store, existing);
-    await replySuccess(interaction, await buildLineupOrLivescorePayloadAsync(existing, res.events.join('\n'), lobbyImg, sbCover));
+    await replySuccess(interaction, { content: res.events.join('\n') });
     return;
   }
 
@@ -211,8 +210,11 @@ export async function executeMatchCommand(
     if (!canShowLivescore(existing)) {
       return replyEphemeralError(interaction, `⏳ Waiting for ${getRequiredPlayerCount(existing)} players.`);
     }
-    const sbCover = await getScoreboardCoverUrl(ctx.store, existing);
-    const reply = await replySuccess(interaction, await buildLivescorePayloadAsync(existing, undefined, sbCover));
+    const [sbCover, crestUrls] = await Promise.all([
+      getScoreboardCoverUrl(ctx.store, existing),
+      getCrestOverrideUrls(ctx.store, guildId),
+    ]);
+    const reply = await replySuccess(interaction, await buildLivescorePayloadAsync(existing, undefined, sbCover, crestUrls));
     if (reply?.id) {
       existing.livescoreMessageId = reply.id;
       await ctx.store.saveActiveMatch(existing);

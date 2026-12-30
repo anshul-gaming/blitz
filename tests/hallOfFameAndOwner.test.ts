@@ -152,7 +152,8 @@ describe('Bot Owner Override, /toss & /yeet Media, and #hall-of-fame', () => {
     expect(confirmEdit?.embeds).toEqual([]);
     expect(channelSent).toHaveLength(1);
     const finalMsg = channelSent[0] as { content: string; embeds: Array<{ toJSON(): { title?: string; image?: { url?: string } } }> };
-    expect(finalMsg.content).toContain('Match cancelled');
+    expect(finalMsg.content).toBe('');
+    expect(finalMsg.embeds[0]?.toJSON().title).toContain('Match cancelled');
     expect(finalMsg.embeds[0]?.toJSON().image?.url).toBe(DEFAULT_GIF_URLS.yeet);
     await store.close();
   });

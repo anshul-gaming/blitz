@@ -60,7 +60,7 @@ describe('Neon Blitz Visual Leaderboard, Matches Played & Interactive Dropdown (
 
     await handleLeaderboardCommand(cmd, store);
     const first = replies[0] as Awaited<ReturnType<typeof buildLeaderboardPayload>>;
-    expect(first.embeds[0]!.toJSON().title).toContain('Global Rank Points Leaderboard');
+    expect(first.embeds[0]!.toJSON().title).toContain('Global Rank Points');
     expect(first.embeds[0]!.toJSON().image?.url).toContain('leaderboard_rank_points.webp');
     expect(first.files[0]!.name).toBe('leaderboard_rank_points.webp');
     expect((first.files[0]!.attachment as Buffer).subarray(0, 4).toString('ascii')).toBe('RIFF');
@@ -83,8 +83,8 @@ describe('Neon Blitz Visual Leaderboard, Matches Played & Interactive Dropdown (
 
     await handleLeaderboardSelect(sel, store);
     const second = selectEdits[0] as Awaited<ReturnType<typeof buildLeaderboardPayload>>;
-    expect(second.embeds[0]!.toJSON().title).toContain('Matches Played Leaderboard');
-    expect(second.embeds[0]!.toJSON().description).toContain('3 MP');
+    expect(second.embeds[0]!.toJSON().title).toContain('Matches Played');
+    expect(second.embeds[0]!.toJSON().author?.name).toContain('Most Matches Completed');
     expect(second.embeds[0]!.toJSON().image?.url).toContain('leaderboard_matches_played.webp');
 
     // Empty state card also renders valid WebP

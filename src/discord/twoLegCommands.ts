@@ -11,9 +11,10 @@ import { attachSecondLegTie, createMatch, getAggregateScores, joinMatch } from '
 import type { IMatchStore } from '../storage/types.js';
 import type { TeamSize } from '../types/fiveVfive.js';
 import type { ControllerContext } from './interactionHandlers.js';
-import { getOptionalImage, resolveLobbyImageKey } from './imageHelper.js';
+import { getCrestOverrideUrls, getOptionalImage, resolveLobbyImageKey } from './imageHelper.js';
+import { safeDefer } from './interactionReply.js';
 import { toUserIdentity } from './matchCommands.js';
-import { buildMatchCreatedPayload } from './matchPreGameEmbeds.js';
+import { buildMatchCreatedPayloadAsync } from './matchPreGameEmbeds.js';
 import { hasAnyBotPermission } from './permissionHelper.js';
 
 export const twolegCommandBuilder = new SlashCommandBuilder()
@@ -118,7 +119,7 @@ export async function handleTwoLegCommand(ctx: ControllerContext, interaction: C
     return;
   }
 
-  await interaction.deferReply();
+  await safeDefer(interaction);
   const isMod = await hasTwoLegModPower(guildId, interaction.user.id, interaction.memberPermissions, ctx.store, ctx.ownerIds);
   if (!isMod) {
     await interaction.editReply('❌ Only **Mods / Admins / Bot Owner** can configure 2-Legged matches.');
@@ -154,11 +155,12 @@ export async function handleTwoLegCommand(ctx: ControllerContext, interaction: C
       return;
     }
     await ctx.persistAndReschedule(existing);
-    const [lobbyImg, tournaments] = await Promise.all([
+    const [lobbyImg, tournaments, crestUrls] = await Promise.all([
       getOptionalImage(ctx.store, guildId, resolveLobbyImageKey(existing.mode, existing.matchType)),
       existing.tournamentKind === 'pending' ? ctx.store.listTournaments(guildId) : Promise.resolve([]),
+      getCrestOverrideUrls(ctx.store, guildId),
     ]);
-    await interaction.editReply(buildMatchCreatedPayload(existing, interaction.client.user?.displayAvatarURL({ size: 256 }), lobbyImg, tournaments));
+    await interaction.editReply(await buildMatchCreatedPayloadAsync(existing, interaction.client.user?.displayAvatarURL({ size: 256 }), lobbyImg, tournaments, crestUrls));
     return;
   }
 
@@ -225,6 +227,9 @@ export async function handleTwoLegCommand(ctx: ControllerContext, interaction: C
     throw err;
   }
 
-  const lobbyImg = await getOptionalImage(ctx.store, guildId, resolveLobbyImageKey(match.mode, match.matchType));
-  await interaction.editReply(buildMatchCreatedPayload(match, interaction.client.user?.displayAvatarURL({ size: 256 }), lobbyImg, tournaments));
+  const [lobbyImg, crestUrls] = await Promise.all([
+    getOptionalImage(ctx.store, guildId, resolveLobbyImageKey(match.mode, match.matchType)),
+    getCrestOverrideUrls(ctx.store, guildId),
+  ]);
+  await interaction.editReply(await buildMatchCreatedPayloadAsync(match, interaction.client.user?.displayAvatarURL({ size: 256 }), lobbyImg, tournaments, crestUrls));
 }

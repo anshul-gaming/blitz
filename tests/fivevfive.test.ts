@@ -58,10 +58,11 @@ describe('Spectra 5v5 Mode (2-2-1 & 2-1-2 Formations)', () => {
     expect(m.slots[5]?.role5v5).toBe('RB');
 
     const lobbyJson = buildLobbyEmbed(m).toJSON();
-    expect(lobbyJson.description).toContain('CLASSIC 5v5 ⚡');
-    expect(lobbyJson.description).toContain('Left Back (LB)');
+    expect(lobbyJson.author?.name).toContain('Classic 5v5 • Casual');
+    expect(lobbyJson.fields?.[0]?.value).toContain('`LB`');
     // Exactly 1 captain cap (🧢) per team in 5v5 lineup (not both LW and RW)
-    expect(lobbyJson.description?.match(/🧢/g)?.length).toBe(2);
+    const allLineupText = `${lobbyJson.fields?.[0]?.value ?? ''}\n${lobbyJson.fields?.[1]?.value ?? ''}`;
+    expect(allLineupText.match(/🧢/g)?.length).toBe(2);
     expect(getActorCaptainTeam(m, 'u1')).toBe(1);
     expect(getActorCaptainTeam(m, 'u2')).toBeNull();
     expect(getActorCaptainTeam(m, 'u6')).toBe(2);

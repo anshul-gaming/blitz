@@ -11,9 +11,9 @@ import { MATCH_CASH_PAYOUTS_ENABLED, computeMatchRewards, getIstDateKey, getIstW
 import { computeMvpUserId, type IMatchStore } from '../storage/types.js';
 import type { EngineResult, MatchState } from '../types/match.js';
 import { buildTurnOutcomePayload } from './duelEmbeds.js';
-import { buildActivePhasePromptAsync, buildLivescorePayloadAsync, buildLobbyPayload, buildShootoutPromptPayload } from './embeds.js';
+import { buildActivePhasePromptAsync, buildLivescorePayloadAsync, buildLobbyPayloadAsync, buildShootoutPromptPayload } from './embeds.js';
 import { resolveGifFromStore } from './gifHelper.js';
-import { getOptionalImage, getScoreboardCoverUrl, resolveLobbyImageKey, resolveStadiumImageKey } from './imageHelper.js';
+import { getCrestOverrideUrls, getOptionalImage, getScoreboardCoverUrl, resolveLobbyImageKey, resolveStadiumImageKey } from './imageHelper.js';
 import { buildKickoffGraphicPayload, buildVenueMatchPayload } from './matchPreGameEmbeds.js';
 import { hasAnyBotPermission, hasBotPermission } from './permissionHelper.js';
 import { publishHallOfFameEvents, type PreMatchPlayerSnapshot } from './hallOfFameService.js';
@@ -138,12 +138,15 @@ export async function handleFillBotsCommand(
     }
     const added = fillLobbyWithPracticeBots(match);
     await ctx.persistAndReschedule(match);
-    const lobbyImg = await getOptionalImage(ctx.store, interaction.guildId!, resolveLobbyImageKey(match.mode, match.matchType));
+    const [lobbyImg, crestUrls] = await Promise.all([
+      getOptionalImage(ctx.store, interaction.guildId!, resolveLobbyImageKey(match.mode, match.matchType)),
+      getCrestOverrideUrls(ctx.store, interaction.guildId!),
+    ]);
     const note = !isOfficialTournamentMatch(match) ? '\n*Casual bot match: career stats & quests disabled.*' : '';
     const banner = `🤖 Added **${added}** practice bot(s)!${note}`;
     const payload = canShowLivescore(match)
-      ? await buildLivescorePayloadAsync(match, banner, await getScoreboardCoverUrl(ctx.store, match))
-      : buildLobbyPayload(match, banner, lobbyImg);
+      ? await buildLivescorePayloadAsync(match, banner, await getScoreboardCoverUrl(ctx.store, match), crestUrls)
+      : await buildLobbyPayloadAsync(match, banner, lobbyImg, crestUrls);
     await interaction.editReply(payload as never).catch(() => {});
   });
 }
@@ -154,9 +157,10 @@ export async function sendStartVenueAndKickoffGraphics(
   store?: Pick<IMatchStore, 'getImage'>,
 ): Promise<void> {
   const stadiumKey = resolveStadiumImageKey(match.matchVenue?.stadium);
-  const [stadiumUrl, kickoffBaseUrl] = await Promise.all([
+  const [stadiumUrl, kickoffBaseUrl, crestUrls] = await Promise.all([
     getOptionalImage(store, match.guildId, stadiumKey),
     getOptionalImage(store, match.guildId, 'kickoff_base'),
+    getCrestOverrideUrls(store, match.guildId),
   ]);
   try {
     const venuePayload = buildVenueMatchPayload(match, stadiumUrl);
@@ -165,7 +169,11 @@ export async function sendStartVenueAndKickoffGraphics(
     // Non-fatal pre-game card failure must never block match kickoff
   }
   try {
-    const koPayload = await buildKickoffGraphicPayload(match, { kickoffBaseUrl });
+    const koPayload = await buildKickoffGraphicPayload(match, {
+      kickoffBaseUrl,
+      t1CrestUrl: crestUrls.t1,
+      t2CrestUrl: crestUrls.t2,
+    });
     await channel.send(koPayload).catch(() => {});
   } catch {
     // Non-fatal pre-game card failure must never block match kickoff
@@ -187,23 +195,11 @@ export async function resolvePersonalizedCelebrationGif(
       if (scorerGoals >= 3 && celebs.hattrickCelebUrl) return celebs.hattrickCelebUrl;
       if (celebs.goalCelebUrl) return celebs.goalCelebUrl;
     }
-    if (res.shootoutKickResult && res.gifEvent !== 'shootout_goal' && res.gifEvent !== 'shootout_save' && isStockShootoutGifUrl(fallbackGif)) {
-    return getPenaltyComboGifUrl(res.shootoutKickResult.shotDir, res.shootoutKickResult.diveDir);
-  }
-  return fallbackGif;
+    return fallbackGif;
   }
 
-  if (
-    res.actorUserId &&
-    !res.actorUserId.startsWith('bot_') &&
-    (res.gifEvent === 'save' ||
-      res.gifEvent === 'corner_save' ||
-      res.gifEvent === 'corner_cleared' ||
-      res.gifEvent === 'dribble_shot_save' ||
-      res.gifEvent === 'longshot_save' ||
-      res.gifEvent === 'free_kick_save' ||
-      res.gifEvent === 'penalty_save')
-  ) {
+  const saveEvents = new Set(['save', 'corner_save', 'corner_cleared', 'dribble_shot_save', 'longshot_save', 'free_kick_save', 'penalty_save']);
+  if (res.actorUserId && !res.actorUserId.startsWith('bot_') && res.gifEvent && saveEvents.has(res.gifEvent)) {
     const celebs = await store.economy.getCelebrationUrls(match.guildId, res.actorUserId).catch(() => null);
     if (celebs?.saveCelebUrl) return celebs.saveCelebUrl;
   }

@@ -98,5 +98,7 @@ export type BotImageKey =
   | 'rank_ladder'
   | 'rank_ladder_tournament'
   | 'match_impact_cover'
+  | 'team1_crest'
+  | 'team2_crest'
   | 'forfeit';
 

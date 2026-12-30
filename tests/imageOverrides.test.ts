@@ -50,7 +50,9 @@ function createFakeImageInteraction(params: {
 describe('Image List, Manual Overrides & Fallbacks', () => {
   it('registers /image with autocomplete slot options covering all local default files', async () => {
     expect(IMAGE_SLOT_CHOICES.length).toBe(BOT_IMAGE_SPECS.length);
-    expect(BOT_IMAGE_SPECS.length).toBe(34);
+    expect(BOT_IMAGE_SPECS.length).toBe(36);
+    expect(BOT_IMAGE_SPECS.some((s) => s.key === 'team1_crest')).toBe(true);
+    expect(BOT_IMAGE_SPECS.some((s) => s.key === 'team2_crest')).toBe(true);
     expect(BOT_IMAGE_SPECS.some((s) => s.key === ('kickoff_red' as never) || s.key === ('kickoff_blue' as never))).toBe(false);
     for (const c of IMAGE_SLOT_CHOICES) {
       expect(c.name.length).toBeLessThanOrEqual(100);
@@ -172,7 +174,9 @@ describe('Image List, Manual Overrides & Fallbacks', () => {
     expect(venueCustom?.embeds[0]?.toJSON().image?.url).toBe(customUrl);
 
     const forfeitDefault = await buildForfeitNoticePayload(store, 'g1', 'Cancelled');
+    expect(forfeitDefault.content).toBe('');
     expect(forfeitDefault.embeds).toHaveLength(1);
+    expect(forfeitDefault.embeds[0]?.toJSON().title).toBe('Cancelled');
     expect(forfeitDefault.embeds[0]?.toJSON().image?.url).toBe(DEFAULT_GIF_URLS.yeet);
     expect(forfeitDefault.files).toHaveLength(0);
     expect(forfeitDefault.components).toEqual([]);

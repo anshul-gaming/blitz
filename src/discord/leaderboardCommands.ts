@@ -7,6 +7,7 @@ import {
   type Client,
   type StringSelectMenuInteraction,
 } from 'discord.js';
+import { UI_THEME } from '../renderers/broadcastTheme.js';
 import { renderLeaderboardCard, type LeaderboardRenderRow } from '../renderers/leaderboardCanvas.js';
 import type { CareerStatsRow, IMatchStore, LeaderboardMetric } from '../storage/types.js';
 
@@ -100,23 +101,17 @@ export async function buildLeaderboardPayload(params: {
   const fileName = `leaderboard_${params.metric}.webp`;
   const file = new AttachmentBuilder(imgBuf, { name: fileName });
 
-  const medals = ['🥇', '🥈', '🥉'];
-  const summaryLines =
-    params.rows.length > 0
-      ? params.rows
-          .map((r, i) => {
-            const prefix = medals[i] ?? `**#${i + 1}**`;
-            return `${prefix} <@${r.userId}> — **${meta.formatValue(r)} ${meta.unitLabel}** *(${r.matchesPlayed} MP)*`;
-          })
-          .join('\n')
-      : '*No matches recorded yet. Use `/create` to claim #1!*';
-
   const embed = new EmbedBuilder()
-    .setColor(params.metric.startsWith('tournament_') ? 0xfacc15 : 0x0ea5e9)
-    .setTitle(`🌐 ${meta.emoji} ${meta.label} Leaderboard`)
-    .setDescription(`${summaryLines}\n\n*Select any category below to switch leaderboards!*`)
+    .setColor(params.metric.startsWith('tournament_') ? UI_THEME.embedWarning : UI_THEME.embedBrand)
+    .setAuthor({ name: `Blitz Football · ${meta.subtitle}` })
+    .setTitle(`${meta.emoji} ${meta.label}`)
+    .setDescription(
+      params.rows.length > 0
+        ? 'Select any category below to switch leaderboards.'
+        : '*No matches recorded yet. Use `/create` to claim #1!*',
+    )
     .setImage(`attachment://${fileName}`)
-    .setFooter({ text: `Blitz Football • ${meta.subtitle}`, iconURL: params.botIconUrl });
+    .setFooter({ text: `Top ${Math.max(1, params.rows.length)} Global Rankings`, iconURL: params.botIconUrl });
 
   return { embeds: [embed], files: [file], components: [buildLeaderboardDropdown(params.metric)] };
 }

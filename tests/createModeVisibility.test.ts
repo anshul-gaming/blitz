@@ -99,8 +99,8 @@ describe('/create Command & Casual vs Tournament Shot/GK Guess Visibility', () =
     const m2 = ctrl.matches.get('ch2')!;
     expect(m2.mode).toBe('Knockout');
     expect(m2.matchType).toBe('Tournament');
-    expect(buildMatchCreatedPayload(m2).files[0]?.name).toBe('knockout_start.jpg');
-    expect(buildLobbyEmbed(m2).toJSON().description).toContain('KNOCKOUT • TOURNAMENT');
+    expect(buildMatchCreatedPayload(m2).files[0]?.name).toBe('lobby_matchday.png');
+    expect(buildLobbyEmbed(m2).toJSON().author?.name).toContain('Knockout • Tournament');
 
     // 5v5 gated unless unlocked
     const c3Locked = makeCreateInteraction('ch3', 'u3', { mode: 'Classic', size: '5v5', type: 'Tournament' });
@@ -130,7 +130,7 @@ describe('/create Command & Casual vs Tournament Shot/GK Guess Visibility', () =
     const miss1 = submitSaveAttempt(m, 'u6', 'Centre');
     expect(miss1.events.join('\n')).toContain('Missed (**Centre**)');
     const p2 = buildActivePhasePayload(m, 99999)!;
-    expect(p2.embeds[0]!.toJSON().description).toContain('Tried: Centre');
+    expect(p2.embeds[0]!.toJSON().description).toContain('Tried: ~~Centre~~');
 
     const save2 = submitSaveAttempt(m, 'u6', 'Chip');
     expect(save2.events.join('\n')).toContain('caught **Chip**');

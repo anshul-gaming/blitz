@@ -13,7 +13,7 @@ import {
   buildLivescorePayloadAsync, buildShootoutBeginNoticePayload, buildTurnOutcomePayload, handleShootoutAction,
 } from './embeds.js';
 import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
-import { buildForfeitNoticePayload, getOptionalImage, getScoreboardCoverUrl } from './imageHelper.js';
+import { buildForfeitNoticePayload, getCrestOverrideUrls, getOptionalImage, getScoreboardCoverUrl } from './imageHelper.js';
 import { applyPostMatchEconomyAndRewards, hasMatchAdminPower, resolvePersonalizedCelebrationGif, sendPendingHumanPromptIfReady } from './matchPostEffects.js';
 import { buildGoalLivescorePayload } from './matchPreGameEmbeds.js';
 import { handleRenameTeamButton } from './renameHandlers.js';
@@ -45,7 +45,11 @@ export async function dispatchPostTransitionEffects(
   deferSave = false,
 ): Promise<void> {
   if (res.triggeredGoal) {
-    const goalCard = await buildGoalLivescorePayload(match, res.triggeredGoal, res.events, await getOptionalImage(ctx.store, match.guildId, 'goal_cover'));
+    const [goalCover, crestUrls] = await Promise.all([
+      getOptionalImage(ctx.store, match.guildId, 'goal_cover'),
+      getCrestOverrideUrls(ctx.store, match.guildId),
+    ]);
+    const goalCard = await buildGoalLivescorePayload(match, res.triggeredGoal, res.events, goalCover, crestUrls);
     const sent = await channel.send(goalCard);
     match.livescoreMessageId = sent.id;
   }
@@ -53,40 +57,30 @@ export async function dispatchPostTransitionEffects(
   if (res.triggeredHalftime) {
     match.halfTimeEndsAt = Date.now() + ctx.config.HALFTIME_SECONDS * 1000;
     const resumeUnix = Math.floor(match.halfTimeEndsAt / 1000);
-    const gifUrl = await resolveGif(ctx, match.guildId, 'halftime');
+    const [gifUrl, sbCover, crestUrls] = await Promise.all([resolveGif(ctx, match.guildId, 'halftime'), getScoreboardCoverUrl(ctx.store, match), getCrestOverrideUrls(ctx.store, match.guildId)]);
     const htBanner = res.events.filter((e) => e.includes('Half-Time (') || e.includes('Extra Time Break (') || e.includes('Added Time')).join('\n') || res.events.join('\n');
-    await channel.send(await buildLivescorePayloadAsync(match, htBanner, await getScoreboardCoverUrl(ctx.store, match)));
+    await channel.send(await buildLivescorePayloadAsync(match, htBanner, sbCover, crestUrls));
     const htMsg = await channel.send(attachGifToPayload(buildHalftimePayload(match, resumeUnix), gifUrl));
     match.activePromptMessageId = htMsg.id;
     await ctx.store.saveActiveMatch(match);
     return;
   }
-
   if (res.triggeredShootout) {
     const gifUrl = await resolveGif(ctx, match.guildId, 'penalty');
     const agg = getAggregateScores(match);
-    const soTitle = agg
-      ? `🥅 **90' Aggregate Tie (${agg[1]}-${agg[2]} Agg • Leg 2: ${match.teams[1].score}-${match.teams[2].score})!**`
-      : `🥅 **120' AET Tie (${match.teams[1].score}-${match.teams[2].score})!**`;
+    const soTitle = agg ? `🥅 **90' Aggregate Tie (${agg[1]}-${agg[2]} Agg • Leg 2: ${match.teams[1].score}-${match.teams[2].score})!**` : `🥅 **120' AET Tie (${match.teams[1].score}-${match.teams[2].score})!**`;
     await channel.send(await buildLivescorePayloadAsync(match, soTitle, await getScoreboardCoverUrl(ctx.store, match)));
     await channel.send(buildShootoutBeginNoticePayload(soTitle, gifUrl));
   }
-
   if (res.triggeredFulltime) {
-    const gifUrl = await resolveGif(ctx, match.guildId, 'fulltime');
-    const ftCover =
-      (await getOptionalImage(ctx.store, match.guildId, 'fulltime_cover')) ??
-      (await getOptionalImage(ctx.store, match.guildId, 'legacy_scoreboard_cover') ?? (await getOptionalImage(ctx.store, match.guildId, 'scoreboard_cover')));
-    await channel.send(attachGifToPayload(await buildFulltimeSummaryPayload(match, ftCover), gifUrl));
+    const [gifUrl, ftCover, crestUrls] = await Promise.all([resolveGif(ctx, match.guildId, 'fulltime'), getScoreboardCoverUrl(ctx.store, match), getCrestOverrideUrls(ctx.store, match.guildId)]);
+    await channel.send(attachGifToPayload(await buildFulltimeSummaryPayload(match, ftCover, crestUrls), gifUrl));
     const rawPayload = buildFulltimeRawStatsPayload(match);
     if (rawPayload) await channel.send(rawPayload).catch(() => {});
     await applyPostMatchEconomyAndRewards(ctx.store, channel, match, ctx.consumePreMatchSnapshots?.(match.id));
     return;
   }
-
-  if (match.status === 'PENALTY_SHOOTOUT' || match.status === 'IN_PROGRESS') {
-    await sendPendingHumanPromptIfReady(ctx, channel, match, deferSave);
-  }
+  if (match.status === 'PENALTY_SHOOTOUT' || match.status === 'IN_PROGRESS') await sendPendingHumanPromptIfReady(ctx, channel, match, deferSave);
 }
 
 async function handleInPlaceOrFinalize(

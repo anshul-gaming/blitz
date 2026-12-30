@@ -127,7 +127,7 @@ describe('Visual Designs (/design), Legacy & Modern Renderers, and Room Snapshot
     await controller.handleSlashCommand(ng.interaction);
     const match = controller.matches.get('ch-1')!;
     expect(match.design).toBe('modern');
-    expect(buildLobbyEmbed(match).toJSON().color).toBe(0x0ea5e9);
+    expect(buildLobbyEmbed(match).toJSON().color).toBe(0x2563eb);
 
     const d2 = makeCommand({
       channelId: 'ch-1',
@@ -157,8 +157,8 @@ describe('Visual Designs (/design), Legacy & Modern Renderers, and Room Snapshot
     expect(duelPromptLegacy).not.toBeNull();
 
     const activeDuel = await buildActivePhasePromptAsync(match, 999999);
-    expect(activeDuel?.files?.length).toBe(1);
-    expect(activeDuel?.embeds[0]?.toJSON().title).toBe('⚔️ Face Off!!');
+    expect(activeDuel?.files?.length).toBe(0);
+    expect(activeDuel?.embeds[0]?.toJSON().author?.name).toContain('Zone');
 
     const vsLegacy = await renderDuelVsCard({
       posSlot: match.slots[2]!,
@@ -180,7 +180,7 @@ describe('Visual Designs (/design), Legacy & Modern Renderers, and Room Snapshot
     submitDuelChoice(match, 'u2', 'POSSESSION', 'PASS_TO_ATK');
     const outcomeRes = submitDuelChoice(match, 'u5', 'FACING', 'DRIBBLE');
     const legacyOutcome = buildTurnOutcomePayload(match, outcomeRes, null);
-    expect(legacyOutcome.content).toContain('# ⏱️');
+    expect(legacyOutcome.content).toContain("`5'`");
     expect(legacyOutcome.embeds?.[0]).toBeDefined();
 
     // Goal + Sub populate match timeline
@@ -195,10 +195,9 @@ describe('Visual Designs (/design), Legacy & Modern Renderers, and Room Snapshot
     match.finishedAt = Date.UTC(2026, 11, 26, 17, 0, 0);
 
     const legacyReport = await buildFulltimeReportPayload(match);
-    expect(legacyReport.embeds).toHaveLength(2);
-    expect(legacyReport.embeds[0]!.toJSON().description).toContain(`${GOAL_EMOJI} <@u1>`);
-    expect(legacyReport.embeds[0]!.toJSON().description).toContain('🔁');
-    expect(legacyReport.files.some((f) => f.name === 'rating_box.png')).toBe(true);
+    expect(legacyReport.embeds).toHaveLength(1);
+    expect(legacyReport.embeds[0]!.toJSON().description).toContain('MOTM:');
+    expect(legacyReport.files.some((f) => f.name === 'scoreboard.webp')).toBe(true);
 
     match.design = 'modern';
     const modernReport = await buildFulltimeReportPayload(match);
@@ -224,8 +223,8 @@ describe('Visual Designs (/design), Legacy & Modern Renderers, and Room Snapshot
     });
     expect(modernProfilePayload.files.some((f) => f.name === 'profile_card.webp')).toBe(true);
     expect(modernProfilePayload.embeds).toHaveLength(1);
-    expect(modernProfilePayload.embeds[0]!.toJSON().color).toBe(0xfacc15);
-    expect(modernProfilePayload.embeds[0]!.toJSON().fields?.map((f) => f.name)).toEqual(['Global Division', 'Champions Division', 'Badges', '🏆 Tournament Stats']);
+    expect(modernProfilePayload.embeds[0]!.toJSON().color).toBe(0x2563eb);
+    expect(modernProfilePayload.embeds[0]!.toJSON().image?.url).toBe('attachment://profile_card.webp');
     expect(isWebp(await renderModernProfileCard({ username: 'u1', avatarSrc: null, bannerSrc: null, rankLabel: '**Rookie**', stats: emptyRow }))).toBe(true);
 
     const legacyProfilePayload = await buildProfileDisplayPayload({
@@ -236,7 +235,7 @@ describe('Visual Designs (/design), Legacy & Modern Renderers, and Room Snapshot
       stats: null,
       profile: { ...prof, profileDesign: 'legacy' },
     });
-    expect(legacyProfilePayload.embeds[0].toJSON().color).toBe(0xffffff);
+    expect(legacyProfilePayload.embeds[0].toJSON().color).toBe(0x2563eb);
     await store.close();
   });
 
@@ -276,19 +275,18 @@ describe('Visual Designs (/design), Legacy & Modern Renderers, and Room Snapshot
     expect((await renderStadiumKickoffCard(match)).subarray(0, 4)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
   });
 
-  it('puts modern commentary box inside GIF embed while keeping clock, defender guess and misses separate', () => {
+  it('puts clean ticker outcomes inside GIF embed while keeping score/clock, defender guesses and misses separate', () => {
     const match = createFullMatch('m-outcome-fmt');
     match.design = 'modern';
     const out = buildTurnOutcomePayload(match, { ok: true, events: ['⚡ (8\') **u2** passes to ATK *(🛡️ u5 guessed **Dribble**)*'], gifEvent: 'pass_to_atk', actorUserId: 'u2', phaseChanged: true }, 'https://cdn.imgchest.com/files/8e3080ce245b.gif');
-    expect(out.content).toContain('🛡️ u5 guessed **Dribble**');
-    expect(out.content).toContain('⏱️');
-    expect(out.embeds?.[0]?.toJSON().title).toBe('Pass to Attack!');
+    expect(out.content).toContain("`0'`");
+    expect(out.embeds?.[0]?.toJSON().author?.name).toContain('Pass to Attack');
+    expect(out.embeds?.[0]?.toJSON().description).toContain('🛡️ u5: **Dribble**');
     expect(out.embeds?.[0]?.toJSON().description).toContain('⚡ (8\') **u2** passes to ATK');
     expect(out.embeds?.[0]?.toJSON().image?.url).toBe('https://cdn.imgchest.com/files/8e3080ce245b.gif');
     const noGuess = buildTurnOutcomePayload(match, { ok: true, events: ['🧱 (10\') **u5** intercepts!'], gifEvent: 'interception', actorUserId: 'u5', phaseChanged: true }, 'https://cdn.imgchest.com/files/6f5ac1f8096a.gif');
-    expect(noGuess.content).toContain('⏱️');
-    expect(noGuess.content).not.toContain('guessed');
-    expect(noGuess.embeds?.[0]?.toJSON().title).toBe('Intercepted!');
+    expect(noGuess.embeds?.[0]?.toJSON().author?.name).toContain('Intercepted');
+    expect(noGuess.embeds?.[0]?.toJSON().description).not.toContain('🛡️');
     expect(noGuess.embeds?.[0]?.toJSON().description).toContain('🧱 (10\') **u5** intercepts!');
     const missOut = buildTurnOutcomePayload(match, { ok: true, events: ['❌ **u4** missed **Ground Pass** — **MID** next!'], phaseChanged: false }, null);
     expect(missOut.embeds).toHaveLength(0);

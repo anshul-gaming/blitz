@@ -38,19 +38,19 @@ describe('Raw Stats Match Impact & /cd + Match UI Cleanup', () => {
     const parsed = parseRawStatsBlock(rawPayload.content);
     expect(parsed.statsByUser.get('u1')?.goals).toBe(1);
 
-    const card = buildMatchImpactPayload({
+    const card = await buildMatchImpactPayload({
       stats: m.stats.u1!,
       displayName: 'spillelsker',
+      teamName: 'North London',
       matchId: m.id,
     });
     const embedJson = card.embeds[0]!.toJSON();
-    expect(embedJson.author?.name).toBe("spillelsker's Impact!");
-    expect(embedJson.description).toContain(`# Match Performance\nGoals Scored : 1 ${CORRECT_EMOJI}\nAssists Delivered : 1 ${CORRECT_EMOJI}`);
-    expect(embedJson.description).toContain(`Fouls Committed : 0 ${WRONG_EMOJI}\nFouls Earned : 0 ${WRONG_EMOJI}`);
-    expect(embedJson.description).toContain('# Ratings & Fantasy Points\nRating : +7\nFantasy Points : 68.0 🔺');
-    expect(embedJson.thumbnail?.url).toBe('attachment://impact_u1.png');
-    expect(embedJson.image?.url).toBe('attachment://match_impact.jpg');
-    expect(card.files.some((f) => f.name === 'match_impact.jpg')).toBe(true);
+    expect(embedJson.author?.name).toBe('spillelsker · Match Impact');
+    expect(embedJson.description).toContain('Match Rating: **');
+    expect(embedJson.description).toContain('Rank Change:');
+    expect(embedJson.description).toContain('Impact:');
+    expect(embedJson.image?.url).toBe('attachment://impact_u1.png');
+    expect(card.files.some((f) => f.name === 'impact_u1.png')).toBe(true);
 
     // Reply "Impact" with Discord's reply-ping mentioning the bot still resolves author u1!
     let msgReply: unknown = null;
@@ -67,8 +67,8 @@ describe('Raw Stats Match Impact & /cd + Match UI Cleanup', () => {
     } as never, store);
     expect(replied).toBe(true);
     const replyJson = (msgReply as { embeds: Array<{ toJSON(): { author?: { name?: string }; image?: { url?: string } } }> }).embeds[0]!.toJSON();
-    expect(replyJson.author?.name).toBe("Spil's Impact!");
-    expect(replyJson.image?.url).toBe('attachment://match_impact.jpg');
+    expect(replyJson.author?.name).toBe('Spil · Match Impact');
+    expect(replyJson.image?.url).toBe('attachment://impact_u1.png');
     await store.close();
   });
 
@@ -98,7 +98,7 @@ describe('Raw Stats Match Impact & /cd + Match UI Cleanup', () => {
     expect(duelPrompt.embeds[0]?.toJSON().description).toContain('\n\n⏱️ ');
 
     const outcome = buildTurnOutcomePayload(m, { ok: true, events: ['⚡ **Player_u2** dribbles! *(🛡️ Player_u5 guessed **Pass**)*'] }, null);
-    expect(outcome.content).toContain('\n\n🛡️ Player_u5 guessed **Pass**');
+    expect(outcome.embeds[0]?.toJSON().description).toContain('🛡️ Player_u5: **Pass**');
     await store.close();
   });
 });

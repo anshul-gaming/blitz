@@ -86,10 +86,11 @@ describe('LeagueMaster Impact, Ratings & End-Match Report', () => {
     // Attaches fulltime GIF cleanly inside reportEmbed instead of spawning a 3rd embed
     expect(payload.embeds).toHaveLength(2);
 
-    const report = payload.embeds[1]!.toJSON();
-    expect(report.title).toContain('Full Time Report');
+    const report = payload.embeds[0]!.toJSON();
+    expect(report.author?.name).toContain('Full Time');
     expect(report.description).toContain('MOTM');
-    expect(report.image?.url).toBe('https://media.tenor.com/U4np9ntz4-MAAAAC/final-whistle.gif');
+    expect(report.image?.url).toBe('attachment://scoreboard.webp');
+    expect(payload.embeds[1]!.toJSON().image?.url).toBe('https://media.tenor.com/U4np9ntz4-MAAAAC/final-whistle.gif');
     expect(report.footer?.text).toContain('ID: MATCH_20261226_161530');
     expect(report.fields?.some((f) => f.name.includes('Raw Match Statistics'))).toBe(false);
 
@@ -99,7 +100,7 @@ describe('LeagueMaster Impact, Ratings & End-Match Report', () => {
     expect(rawText).toContain('u1 1 0 1 1 0 0 0 0 0 0');
     expect(rawText).toContain('u2 0 1 0 0 1 0 0 0 0 0');
 
-    const ratingsPayload = buildRatingsBreakdownPayloads(match)!;
+    const ratingsPayload = (await buildRatingsBreakdownPayloads(match))!;
     expect('content' in ratingsPayload).toBe(false);
     expect(ratingsPayload.embeds.length).toBeGreaterThan(0);
 
@@ -122,10 +123,10 @@ describe('LeagueMaster Impact, Ratings & End-Match Report', () => {
       stats: u1Career,
       profile,
     }).toJSON();
-    const classicField = profileEmbed.fields?.find((f) => f.name === '**Classic Stats**');
-    expect(classicField?.value).toContain('Avg Rating : 7.0');
-    expect(classicField?.value).toContain('MVPs : 1');
-    expect(classicField?.value).not.toContain('Total Impact');
+    const seasonField = profileEmbed.fields?.find((f) => f.name === 'Season');
+    expect(seasonField?.value).toContain('Avg Rating: **7.0**');
+    expect(seasonField?.value).toContain('MVPs: **1**');
+    expect(seasonField?.value).not.toContain('Total Impact');
     await store.close();
   });
 

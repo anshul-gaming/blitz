@@ -32,18 +32,16 @@ describe('Tournament Stats, /tprofile & /lineup', () => {
     const lobby = createMatch({ id: 'm1', guildId: 'g1', channelId: 'c1', hostId: 'u1', mode: 'Tournament' });
     joinMatch(lobby, makeUser('u1'));
     const partial = buildLineupEmbed(lobby).toJSON();
-    expect(partial.title).toContain('Tournament (1/6)');
-    expect(partial.description).toContain('# Team 1 Lineup');
-    expect(partial.description).toContain('*Waiting for player*');
-    expect(partial.description).toContain('## TOURNAMENT 🏆');
-    expect(partial.description).toContain('# → ⏱️ Pre Match');
+    expect(partial.author?.name).toContain('Tournament');
+    expect(partial.fields?.[0]?.name).toContain('Team 1');
+    expect(partial.fields?.[0]?.value).toContain('Open');
+    expect(partial.author?.name).toContain('Pre Match');
 
     const full = createFullMatch('u1');
     full.mode = 'Tournament';
     const fullEmbed = buildLineupEmbed(full).toJSON();
-    expect(fullEmbed.title).toContain('Current Lineup');
-    expect(fullEmbed.description).toContain('Mode: **Tournament**');
-    expect(fullEmbed.description).toContain('🧢 👑');
+    expect(fullEmbed.author?.name).toContain('Tournament');
+    expect(fullEmbed.fields?.[0]?.value).toContain('🧢👑');
 
     // Rename Team 1 & Team 2 via controller modal + permissions
     const store = new SqliteMatchStore(':memory:');
@@ -91,8 +89,8 @@ describe('Tournament Stats, /tprofile & /lineup', () => {
     expect(full.teams[2].name).toBe('Real Madrid');
 
     const refreshed = buildLineupOrLivescorePayload(full);
-    expect(refreshed.embeds[0]!.toJSON().description).toContain('# Real Madrid Lineup');
-    expect(refreshed.embeds[0]!.toJSON().description).toContain('## Real Madrid - 0');
+    expect(refreshed.embeds[0]!.toJSON().title).toContain('Real Madrid');
+    expect(refreshed.embeds[0]!.toJSON().fields?.[1]?.name).toContain('Real Madrid');
     await store.close();
   });
 
@@ -219,9 +217,9 @@ describe('Tournament Stats, /tprofile & /lineup', () => {
     expect(m.tournamentName).toBe('Blitz UCL');
     expect(isTournamentMatch(m)).toBe(true);
     expect(isOfficialTournamentMatch(m)).toBe(true);
-    expect(updatedCreated?.components).toEqual([]);
+    expect(updatedCreated?.components).toHaveLength(1);
     expect(updatedCreated?.embeds[0]?.toJSON().description).toContain('Blitz UCL');
-    expect(buildLobbyEmbed(m).toJSON().description).toContain('BLITZ UCL');
+    expect(buildLobbyEmbed(m).toJSON().author?.name).toContain('Blitz UCL');
     expect(buildMatchCreatedPayload(m).embeds[0]?.toJSON().description).toContain('Blitz UCL');
 
     performToss(m, 'host1', () => 0.1);
@@ -239,7 +237,7 @@ describe('Tournament Stats, /tprofile & /lineup', () => {
     m.status = 'FINISHED';
     m.finishedAt = Date.now();
     const report = await buildFulltimeReportPayload(m);
-    expect(report.embeds[0]?.toJSON().title).toContain('Blitz UCL');
+    expect(report.embeds[0]?.toJSON().author?.name).toContain('Blitz UCL');
     await store.recordCompletedMatch(m);
     expect((await store.getPlayerStats('g1', 'host1'))?.tournamentGoals).toBe(1);
 

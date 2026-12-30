@@ -94,7 +94,7 @@ describe('Direct & Indirect Free Kick Mechanism', () => {
     expect(match.cornerPass?.options.length).toBe(5);
 
     const passPrompt = buildActivePhasePayload(match, 99999);
-    expect(passPrompt?.embeds?.[0]?.toJSON().title).toContain('Indirect Free Kick');
+    expect(passPrompt?.embeds?.[0]?.toJSON().author?.name).toContain('Indirect Free Kick');
 
     const passRes = submitCornerPass(match, 'u2', 'Whipped Cross to ATK');
     expect(passRes.gifEvent).toBe('free_kick_cross');

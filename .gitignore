@@ -1,6 +1,7 @@
 node_modules/
 data/
 coverage/
+ui-preview/
 .env
 .env.*
 !.env.example
