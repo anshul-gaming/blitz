@@ -127,9 +127,9 @@ describe('/giftcoins, /giftavatar, Manual Power Toggle & 2-Embed Team /ratings',
 
     const png = renderTeamRatingsCard({
       players: [
-        { roleLabel: 'Team 1 Attacker', displayName: 'theduos10', rating: calculateMatchRating(-4) },
-        { roleLabel: 'Team 1 Midfielder', displayName: '_harsh_599', rating: 6.2 },
-        { roleLabel: 'Team 1 Defender', displayName: 'hisam_slayer', rating: 7.7 },
+        { roleLabel: 'Team 1 Attacker', displayName: 'og_vishnu', rating: 5.8 },
+        { roleLabel: 'Team 1 Midfielder', displayName: '_hisam_aemeath_', rating: 5.8 },
+        { roleLabel: 'Team 1 Defender', displayName: 'VeryLongDiscordUsernameExceedingLimit1234', rating: 7.4 },
         { roleLabel: 'Team 1 Winger', displayName: 'cyan_star', rating: 8.5 },
         { roleLabel: 'Team 1 Striker', displayName: 'perfect_ten', rating: 10.0 },
       ],
