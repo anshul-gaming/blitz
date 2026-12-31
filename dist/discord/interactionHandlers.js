@@ -3,7 +3,8 @@ import { agreeHalftimeResume, chooseTossOption, getAggregateScores, getBotTurnSt
 import { buildActivePhasePromptAsync, buildFulltimeRawStatsPayload, buildFulltimeSummaryPayload, buildHalftimePayload, buildLivescorePayloadAsync, buildShootoutBeginNoticePayload, buildTurnOutcomePayload, handleShootoutAction, } from './embeds.js';
 import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
 import { buildForfeitNoticePayload, getCrestOverrideUrls, getOptionalImage, getScoreboardCoverUrl } from './imageHelper.js';
-import { applyPostMatchEconomyAndRewards, hasMatchAdminPower, resolvePersonalizedCelebrationGif, sendPendingHumanPromptIfReady } from './matchPostEffects.js';
+import { sendCustomCelebrationMessage } from './celebrationHelper.js';
+import { applyPostMatchEconomyAndRewards, hasMatchAdminPower, resolveTurnOutcomeGif, sendPendingHumanPromptIfReady } from './matchPostEffects.js';
 import { buildGoalLivescorePayload } from './matchPreGameEmbeds.js';
 import { handleRenameTeamButton } from './renameHandlers.js';
 import { handleTournamentSetupComponent } from './tournamentCommands.js';
@@ -12,6 +13,7 @@ export async function resolveGif(ctx, guildId, key) {
     return resolveGifFromStore(ctx.store, guildId, key);
 }
 export async function dispatchPostTransitionEffects(ctx, channel, match, res, deferSave = false) {
+    await sendCustomCelebrationMessage(ctx.store, channel, match, res);
     if (res.triggeredGoal) {
         const [goalCover, crestUrls] = await Promise.all([
             getOptionalImage(ctx.store, match.guildId, 'goal_cover'),
@@ -69,7 +71,7 @@ async function finalizeComponentTransition(ctx, interaction, match, res) {
     const hasActionBody = actionEvents.length > 0 || Boolean(res.triggeredGoal) || Boolean(res.shootoutKickResult);
     const gifKey = res.triggeredGoal ? (res.gifEvent ?? 'goal') : res.gifEvent;
     const inlineGif = hasActionBody
-        ? await resolvePersonalizedCelebrationGif(ctx.store, match, res, await resolveGif(ctx, match.guildId, gifKey))
+        ? resolveTurnOutcomeGif(res, await resolveGif(ctx, match.guildId, gifKey))
         : null;
     const editPayload = hasActionBody
         ? buildTurnOutcomePayload(match, { ...res, events: actionEvents }, inlineGif)

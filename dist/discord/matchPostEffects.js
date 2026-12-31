@@ -28,7 +28,8 @@ export async function sendTurnOutcomeToChannel(store, channel, match, res, clear
     if (actionEvents.length === 0 && !res.triggeredGoal && !res.shootoutKickResult)
         return;
     const gifKey = res.triggeredGoal ? (res.gifEvent ?? 'goal') : res.gifEvent;
-    const inlineGif = await resolvePersonalizedCelebrationGif(store, match, res, await resolveGifFromStore(store, match.guildId, gifKey));
+    const baseGif = await resolveGifFromStore(store, match.guildId, gifKey);
+    const inlineGif = resolveTurnOutcomeGif(res, baseGif);
     await channel.send(buildTurnOutcomePayload(match, { ...res, events: actionEvents }, inlineGif)).catch(() => { });
 }
 export async function sendPendingHumanPromptIfReady(ctx, channel, match, deferSave = false) {
@@ -141,27 +142,8 @@ export async function sendStartVenueAndKickoffGraphics(channel, match, store) {
         // Non-fatal pre-game card failure must never block match kickoff
     }
 }
-export async function resolvePersonalizedCelebrationGif(store, match, res, fallbackGif) {
-    if (res.triggeredGoal) {
-        const scorerId = res.triggeredGoal.scorerId;
-        if (scorerId.startsWith('bot_'))
-            return fallbackGif;
-        const celebs = await store.economy.getCelebrationUrls(match.guildId, scorerId).catch(() => null);
-        if (celebs) {
-            const scorerGoals = match.stats[scorerId]?.goals ?? 0;
-            if (scorerGoals >= 3 && celebs.hattrickCelebUrl)
-                return celebs.hattrickCelebUrl;
-            if (celebs.goalCelebUrl)
-                return celebs.goalCelebUrl;
-        }
-        return fallbackGif;
-    }
-    const saveEvents = new Set(['save', 'corner_save', 'corner_cleared', 'dribble_shot_save', 'longshot_save', 'free_kick_save', 'penalty_save']);
-    if (res.actorUserId && !res.actorUserId.startsWith('bot_') && res.gifEvent && saveEvents.has(res.gifEvent)) {
-        const celebs = await store.economy.getCelebrationUrls(match.guildId, res.actorUserId).catch(() => null);
-        if (celebs?.saveCelebUrl)
-            return celebs.saveCelebUrl;
-    }
+export { resolvePersonalizedCelebrationGif } from './celebrationHelper.js';
+export function resolveTurnOutcomeGif(res, fallbackGif) {
     if (res.shootoutKickResult && res.gifEvent !== 'shootout_goal' && res.gifEvent !== 'shootout_save' && isStockShootoutGifUrl(fallbackGif)) {
         return getPenaltyComboGifUrl(res.shootoutKickResult.shotDir, res.shootoutKickResult.diveDir);
     }

@@ -1,7 +1,8 @@
 import { ActionRowBuilder, EmbedBuilder, MessageFlags, StringSelectMenuBuilder, } from 'discord.js';
 import { GIF_EVENT_CHOICES, GIF_EVENT_GROUPS } from '../engine/constants.js';
 import { upgradeStockTenorGifs } from '../engine/defaultGifs.js';
-import { GLOBAL_ASSET_GUILD_ID, formatGifGroup, isValidHttpUrl, listGlobalGifs, removeGlobalGif, resolveDirectGifUrl, saveGlobalGif, } from './gifHelper.js';
+import { buildGifListMessageBatches } from './gifListHelper.js';
+import { GLOBAL_ASSET_GUILD_ID, isValidHttpUrl, listGlobalGifs, removeGlobalGif, resolveDirectGifUrl, saveGlobalGif, } from './gifHelper.js';
 import { validateHorizontalGifUrl } from './gifValidation.js';
 import { getTemporaryMediaUrlReason, isDiscordEphemeralAttachmentUrl } from './mediaHealth.js';
 import { hasBotPermission } from './permissionHelper.js';
@@ -77,11 +78,11 @@ export async function handleGifCommand(interaction, store, ownerIds) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     if (sub === 'list') {
         const gifs = await listGlobalGifs(store, guildId);
-        const embed = new EmbedBuilder()
-            .setColor(0x0ea5e9)
-            .setTitle('🎞️ Interaction GIFs')
-            .addFields(GIF_EVENT_GROUPS.map((g) => ({ name: g.label, value: formatGifGroup(gifs, g.keys), inline: false })));
-        await interaction.editReply({ embeds: [embed] });
+        const batches = buildGifListMessageBatches(gifs);
+        await interaction.editReply({ embeds: batches[0] ?? [] });
+        for (let i = 1; i < batches.length; i += 1) {
+            await interaction.followUp({ embeds: batches[i] });
+        }
         return;
     }
     const allowed = await hasBotPermission(guildId, interaction.user.id, 'gifs', store, ownerIds);

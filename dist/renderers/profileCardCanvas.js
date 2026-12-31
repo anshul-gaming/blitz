@@ -4,7 +4,7 @@ import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { calculateAverageRating } from '../engine/matchStats.js';
 import { getChampionsRankPoints, getGlobalRankPoints, resolveRankTier } from '../engine/rankSystem.js';
 import { drawCoverImage, drawRoundedRectPath, loadCachedImage, resolveSafeDisplayName, truncateCanvasText, } from './avatarCache.js';
-import { drawCleanBackdrop, drawMonogramCircle, FONT_SANS, UI_THEME } from './broadcastTheme.js';
+import { drawCleanBackdrop, drawFittedCenteredText, drawMonogramCircle, FONT_SANS, getRatingTierColors, UI_THEME } from './broadcastTheme.js';
 const DEFAULT_BANNER_PATH = path.resolve(process.cwd(), 'assets', 'match', 'profile_banner_default.png');
 let cachedDefaultBanner = null;
 async function getDefaultProfileBanner() {
@@ -22,15 +22,12 @@ export function renderLegacyRatingBox(rating) {
     const S = 128;
     const canvas = createCanvas(S, S);
     const ctx = canvas.getContext('2d');
-    const bg = rating >= 8.5 ? '#ca8a04' : rating >= 7.0 ? '#16a34a' : rating >= 6.0 ? '#d97706' : '#dc2626';
+    const bg = getRatingTierColors(rating).box;
     ctx.fillStyle = bg;
     drawRoundedRectPath(ctx, 4, 4, S - 8, S - 8, 22);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.font = `bold 54px ${FONT_SANS}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(rating.toFixed(1), S / 2, S / 2 + 2);
+    drawFittedCenteredText(ctx, rating.toFixed(1), S / 2, S / 2 + 2, S - 28, 52, FONT_SANS, 'bold', 'middle');
     return canvas.toBuffer('image/png');
 }
 export async function renderModernProfileCard(params) {
@@ -124,14 +121,11 @@ export async function renderModernProfileCard(params) {
     if (champRp > 0 || s.tournamentMatches > 0) {
         drawRankPill(pad + 14 + gW + 8, pad + 14, `CHAMP ${champRp}`, champRankImg, 'rgba(245,158,11,0.68)');
     }
-    ctx.fillStyle = avgNum >= 7.0 ? UI_THEME.pitchGreen : UI_THEME.cardAmber;
+    ctx.fillStyle = getRatingTierColors(avgNum).box;
     drawRoundedRectPath(ctx, pad + contentW - 116, pad + 14, 102, 42, 10);
     ctx.fill();
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = `bold 20px ${FONT_SANS}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(`${avg} AVG`, pad + contentW - 65, pad + 35);
+    drawFittedCenteredText(ctx, `${avg} AVG`, pad + contentW - 65, pad + 35, 88, 20, FONT_SANS, 'bold', 'middle');
     const avatarR = 44;
     const avatarX = pad + 20 + avatarR;
     const avatarY = pad + bannerH - 16 - avatarR;

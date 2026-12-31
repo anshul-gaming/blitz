@@ -2,7 +2,7 @@ import { createCanvas } from '@napi-rs/canvas';
 import { calculateImpactPoints, calculateMatchRating } from '../engine/matchStats.js';
 import { computeMatchRankDelta } from '../engine/rankSystem.js';
 import { drawRoundedRectPath, truncateCanvasText } from './avatarCache.js';
-import { drawAvatarOrMonogram, drawCleanBackdrop, FONT_SANS, UI_THEME } from './broadcastTheme.js';
+import { drawAvatarOrMonogram, drawCleanBackdrop, drawFittedCenteredText, FONT_SANS, getRatingTierColors, UI_THEME } from './broadcastTheme.js';
 export async function renderImpactCardV2(params) {
     const { stats: s, displayName, teamName, avatarUrl } = params;
     const W = 880;
@@ -12,7 +12,8 @@ export async function renderImpactCardV2(params) {
     const impact = calculateImpactPoints(s);
     const rating = calculateMatchRating(impact);
     const rp = computeMatchRankDelta(impact);
-    const ratingColor = rating >= 7.0 ? UI_THEME.pitchGreen : rating >= 6.0 ? UI_THEME.cardAmber : UI_THEME.away;
+    const tier = getRatingTierColors(rating);
+    const ratingColor = tier.accent;
     drawCleanBackdrop(ctx, W, H, ratingColor, UI_THEME.brandBlue);
     await drawAvatarOrMonogram(ctx, 56, 56, 30, displayName, ratingColor, avatarUrl);
     ctx.fillStyle = UI_THEME.textPrimary;
@@ -23,13 +24,11 @@ export async function renderImpactCardV2(params) {
     ctx.fillStyle = UI_THEME.textSecondary;
     ctx.font = `bold 15px ${FONT_SANS}`;
     ctx.fillText(truncateCanvasText(ctx, `${teamName}  •  Match Impact`, 560), 102, 72);
-    ctx.fillStyle = ratingColor;
+    ctx.fillStyle = tier.box;
     drawRoundedRectPath(ctx, W - 118, 22, 94, 68, 12);
     ctx.fill();
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = `bold 32px ${FONT_SANS}`;
-    ctx.textAlign = 'center';
-    ctx.fillText(rating.toFixed(1), W - 71, 49);
+    drawFittedCenteredText(ctx, rating.toFixed(1), W - 71, 49, 78, 32);
     ctx.font = `bold 11px ${FONT_SANS}`;
     ctx.fillText('RATING', W - 71, 74);
     const gridRows = [
@@ -117,14 +116,16 @@ export function renderTeamRatingsCard(params) {
     const H = padY * 2 + Math.max(1, rows.length) * rowH + Math.max(0, rows.length - 1) * gap;
     const rowW = W - padX * 2;
     const boxS = compact ? 48 : 72;
+    const boxW = compact ? 64 : 92;
     const canvas = createCanvas(W, H);
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = UI_THEME.bgBase;
     ctx.fillRect(0, 0, W, H);
     rows.forEach((p, idx) => {
         const ry = padY + idx * (rowH + gap);
-        const barColor = p.rating >= 8.5 ? '#ca8a04' : p.rating >= 7.0 ? '#16a34a' : p.rating >= 6.0 ? '#d97706' : '#dc2626';
-        const boxColor = p.rating >= 8.5 ? '#ca8a04' : p.rating >= 7.0 ? '#15803d' : p.rating >= 6.0 ? '#d97706' : '#b91c1c';
+        const tier = getRatingTierColors(p.rating);
+        const barColor = tier.accent;
+        const boxColor = tier.box;
         ctx.fillStyle = '#181E2C';
         drawRoundedRectPath(ctx, padX, ry, rowW, rowH, 12);
         ctx.fill();
@@ -142,15 +143,13 @@ export function renderTeamRatingsCard(params) {
         ctx.textBaseline = 'middle';
         ctx.fillText(p.roleLabel, padX + 20, ry + (compact ? 18 : 22));
         // Rating square just beside the middle-aligned player name
-        const boxX = padX + rowW - boxS - (compact ? 18 : 24);
+        const boxX = padX + rowW - boxW - (compact ? 18 : 24);
         const boxY = ry + (rowH - boxS) / 2;
         ctx.fillStyle = boxColor;
-        drawRoundedRectPath(ctx, boxX, boxY, boxS, boxS, compact ? 11 : 15);
+        drawRoundedRectPath(ctx, boxX, boxY, boxW, boxS, compact ? 11 : 15);
         ctx.fill();
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = `bold ${compact ? 23 : 33}px ${FONT_SANS}`;
-        ctx.textAlign = 'center';
-        ctx.fillText(p.rating.toFixed(1), boxX + boxS / 2, boxY + boxS / 2 + 1);
+        drawFittedCenteredText(ctx, p.rating.toFixed(1), boxX + boxW / 2, boxY + boxS / 2 + 1, boxW - (compact ? 12 : 16), compact ? 23 : 33);
         // Player name centered in the middle space cleanly beside the rating square
         const leftAreaEnd = boxX - 18;
         const centerX = Math.round((padX + 20 + leftAreaEnd) / 2);

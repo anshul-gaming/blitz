@@ -138,3 +138,30 @@ export async function drawAvatarOrMonogram(ctx, cx, cy, r, name, accent, url) {
     ctx.stroke();
     ctx.restore();
 }
+/** Maps match/avg rating: <6 red, 6-6.99 amber, 7-7.99 green, 8-8.99 cyan, 9-10 blue. */
+export function getRatingTierColors(rating) {
+    if (rating >= 9.0)
+        return { accent: '#3b82f6', box: '#2563eb', embed: 0x2563eb };
+    if (rating >= 8.0)
+        return { accent: '#06b6d4', box: '#0891b2', embed: 0x06b6d4 };
+    if (rating >= 7.0)
+        return { accent: '#16a34a', box: '#15803d', embed: 0x10b981 };
+    if (rating >= 6.0)
+        return { accent: '#d97706', box: '#d97706', embed: 0xf59e0b };
+    return { accent: '#dc2626', box: '#dc2626', embed: 0xdc2626 };
+}
+/** Draws centered text, shrinking font size cleanly so wide labels (e.g. 10.0) never clip. */
+export function drawFittedCenteredText(ctx, text, cx, cy, maxWidth, baseSize, fontFamily = FONT_SANS, weight = 'bold', baseline) {
+    ctx.save();
+    let size = baseSize;
+    ctx.font = `${weight} ${size}px ${fontFamily}`;
+    while (size > 10 && ctx.measureText(text).width > maxWidth) {
+        size -= 1;
+        ctx.font = `${weight} ${size}px ${fontFamily}`;
+    }
+    ctx.textAlign = 'center';
+    if (baseline)
+        ctx.textBaseline = baseline;
+    ctx.fillText(text, cx, cy);
+    ctx.restore();
+}

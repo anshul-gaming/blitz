@@ -6,7 +6,7 @@ import { computeMatchRankDelta } from '../engine/rankSystem.js';
 import { ASSIST_EMOJI, GOAL_EMOJI } from '../engine/shopCatalog.js';
 import { formatMatchTypeBadge, formatTwoLegBannerLine, getTeamCaptain, isTournamentMatch } from '../engine/stateMachine.js';
 import { computePossessionPercentages, formatMinutesSeconds, getLobbyRemainingMs } from '../engine/venueHelper.js';
-import { UI_THEME } from '../renderers/broadcastTheme.js';
+import { getRatingTierColors, UI_THEME } from '../renderers/broadcastTheme.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
 import { renderTeamRatingsCard } from '../renderers/broadcastPlayerCanvas.js';
 import { renderLegacyRatingBox } from '../renderers/profileCardCanvas.js';
@@ -174,7 +174,7 @@ export async function buildRatingsBreakdownPayloads(match, targetUserId) {
         const thumbName = `impact_${s.userId}.png`;
         const files = [new AttachmentBuilder(renderLegacyRatingBox(e.rating), { name: thumbName })];
         const embed = new EmbedBuilder()
-            .setColor(e.rating >= 7 ? UI_THEME.embedLive : UI_THEME.embedWarning)
+            .setColor(getRatingTierColors(e.rating).embed)
             .setAuthor({ name: `${displayName} · Match Impact`, iconURL: sl?.avatarUrl || undefined })
             .setThumbnail(`attachment://${thumbName}`)
             .setDescription(`Match Rating: **${e.rating.toFixed(1)} / 10** · Rank Change: **${rpStr} RP** · Impact: **${e.impactPoints.toFixed(1)} pts**`)
