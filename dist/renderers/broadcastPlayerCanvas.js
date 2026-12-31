@@ -30,6 +30,7 @@ export async function renderImpactCardV2(params) {
     ctx.fillStyle = '#FFFFFF';
     drawFittedCenteredText(ctx, rating.toFixed(1), W - 71, 49, 78, 32);
     ctx.font = `bold 11px ${FONT_SANS}`;
+    ctx.textAlign = 'center';
     ctx.fillText('RATING', W - 71, 74);
     const gridRows = [
         [
@@ -150,12 +151,16 @@ export function renderTeamRatingsCard(params) {
         ctx.fill();
         ctx.fillStyle = '#FFFFFF';
         drawFittedCenteredText(ctx, p.rating.toFixed(1), boxX + boxW / 2, boxY + boxS / 2 + 1, boxW - (compact ? 12 : 16), compact ? 23 : 33);
-        // Player name centered in the middle space cleanly beside the rating square
-        const leftAreaEnd = boxX - 18;
-        const centerX = Math.round((padX + 20 + leftAreaEnd) / 2);
+        // Player name left-aligned with clean character cap + width clamp before the rating square
+        const nameX = padX + 20;
+        const maxNameW = Math.max(80, boxX - nameX - 20);
+        const rawName = p.displayName.replace(/[\r\n]+/g, ' ').trim();
+        const cappedName = rawName.length > 18 ? `${rawName.slice(0, 17).trimEnd()}…` : rawName;
         ctx.fillStyle = '#FFFFFF';
         ctx.font = `bold ${compact ? 22 : 27}px ${FONT_SANS}`;
-        ctx.fillText(truncateCanvasText(ctx, p.displayName, leftAreaEnd - (padX + 24)), centerX, ry + (compact ? 42 : 54));
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(truncateCanvasText(ctx, cappedName, maxNameW), nameX, ry + (compact ? 42 : 54));
     });
     return canvas.toBuffer('image/png');
 }
