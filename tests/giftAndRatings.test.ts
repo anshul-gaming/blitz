@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { handleGifCommand } from '../src/discord/adminCommands.js';
 import { handleBotAdminCommand } from '../src/discord/botAdminCommands.js';
+import { sendCustomCelebrationMessage } from '../src/discord/celebrationHelper.js';
 import { getSlashCommandJson } from '../src/discord/commands.js';
 import { handleGiftAvatarAutocomplete, handleGiftCommand } from '../src/discord/giftCommands.js';
+import { GLOBAL_ASSET_GUILD_ID } from '../src/discord/gifHelper.js';
+import { buildGifListMessageBatches } from '../src/discord/gifListHelper.js';
+import { sendTurnOutcomeToChannel } from '../src/discord/matchPostEffects.js';
+import { GIF_EVENT_GROUPS } from '../src/engine/constants.js';
+import { getRatingTierColors } from '../src/renderers/broadcastTheme.js';
+import { renderImpactCardV2, renderTeamRatingsCard } from '../src/renderers/broadcastPlayerCanvas.js';
+import { renderLegacyRatingBox } from '../src/renderers/profileCardCanvas.js';
 import { buildRatingsBreakdownPayloads } from '../src/discord/matchPreGameEmbeds.js';
 import { hasBotPermission } from '../src/discord/permissionHelper.js';
 import { calculateMatchRating } from '../src/engine/matchStats.js';
-import { renderTeamRatingsCard } from '../src/renderers/broadcastPlayerCanvas.js';
 import { SqliteMatchStore } from '../src/storage/matchStore.js';
 import { createFullMatch } from './helpers.js';
 
@@ -122,8 +130,91 @@ describe('/giftcoins, /giftavatar, Manual Power Toggle & 2-Embed Team /ratings',
         { roleLabel: 'Team 1 Attacker', displayName: 'theduos10', rating: calculateMatchRating(-4) },
         { roleLabel: 'Team 1 Midfielder', displayName: '_harsh_599', rating: 6.2 },
         { roleLabel: 'Team 1 Defender', displayName: 'hisam_slayer', rating: 7.7 },
+        { roleLabel: 'Team 1 Winger', displayName: 'cyan_star', rating: 8.5 },
+        { roleLabel: 'Team 1 Striker', displayName: 'perfect_ten', rating: 10.0 },
       ],
     });
     expect(png.subarray(0, 4)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+
+    expect(getRatingTierColors(5.5).accent).toBe('#dc2626');
+    expect(getRatingTierColors(6.5).accent).toBe('#d97706');
+    expect(getRatingTierColors(7.5).accent).toBe('#16a34a');
+    expect(getRatingTierColors(8.5).accent).toBe('#06b6d4');
+    expect(getRatingTierColors(9.4).accent).toBe('#3b82f6');
+    expect(getRatingTierColors(10.0).accent).toBe('#3b82f6');
+    expect(renderLegacyRatingBox(10.0).subarray(0, 4)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    expect((await renderImpactCardV2({ stats: m.stats.u1!, displayName: 'Ten', teamName: 'T1' })).subarray(0, 4)).toEqual(
+      Buffer.from([0x89, 0x50, 0x4e, 0x47]),
+    );
+  });
+
+  it('splits /gif list safely under Discord 6000-char cap and sends custom celebrations separately', async () => {
+    const store = new SqliteMatchStore(':memory:');
+    await store.init();
+
+    const longGifs: Record<string, string> = {};
+    for (const grp of GIF_EVENT_GROUPS) {
+      for (const k of grp.keys) {
+        longGifs[k] = `https://cdn.example.com/very-long-path-segment/for-blitz-football/${k}/animation-asset-v2.gif`;
+        await store.setGif(GLOBAL_ASSET_GUILD_ID, k, longGifs[k]!, 'owner1');
+      }
+    }
+
+    const batches = buildGifListMessageBatches(longGifs);
+    expect(batches.length).toBeGreaterThan(1);
+    for (const batch of batches) {
+      const totalChars = batch.reduce((sum, emb) => {
+        const j = emb.toJSON();
+        const fieldsChars = (j.fields ?? []).reduce((s, f) => s + f.name.length + f.value.length, 0);
+        return sum + (j.title?.length ?? 0) + (j.description?.length ?? 0) + fieldsChars;
+      }, 0);
+      expect(totalChars).toBeLessThan(6000);
+      for (const emb of batch) {
+        for (const f of emb.toJSON().fields ?? []) expect(f.value.length).toBeLessThanOrEqual(1024);
+      }
+    }
+
+    const gifReplies: unknown[] = [];
+    await handleGifCommand(
+      {
+        guildId: 'g1',
+        user: { id: 'owner1' },
+        options: { getSubcommand: () => 'list', getString: () => null, getAttachment: () => null },
+        deferReply: async () => {},
+        editReply: async (p: unknown) => gifReplies.push(p),
+        followUp: async (p: unknown) => gifReplies.push(p),
+      } as never,
+      store,
+      new Set(['owner1']),
+    );
+    expect(gifReplies.length).toBe(batches.length);
+
+    await store.economy.setCelebUrl('g1', 'u1', 'goal_celeb_url', 'https://cdn.imgchest.com/files/customgoal.gif');
+    await store.economy.setCelebUrl('g1', 'u1', 'hattrick_celeb_url', 'https://cdn.imgchest.com/files/customhat.gif');
+    await store.economy.setCelebUrl('g1', 'u1', 'save_celeb_url', 'https://cdn.imgchest.com/files/customsave.gif');
+
+    const sent: Array<{ content?: string; embeds?: Array<{ image?: { url?: string } }> }> = [];
+    const channel = { send: async (p: unknown) => { sent.push(p as typeof sent[number]); return { id: 'm1' }; } };
+    const m = createFullMatch('u1');
+    m.status = 'IN_PROGRESS';
+    m.turn = 10;
+    m.slots[1]!.displayName = 'lynx02506';
+    m.stats.u1!.goals = 1;
+    m.timeline = [{ minute: 35, minuteLabel: "35'", kind: 'GOAL', team: 1, userId: 'u1', displayName: 'lynx02506' }];
+
+    const goalRes = { ok: true, events: ['⚽ GOAL!!'], gifEvent: 'goal' as const, triggeredGoal: { scoringTeam: 1 as const, scorerId: 'u1', assistId: null, shotName: 'Top Right' } };
+    await sendTurnOutcomeToChannel(store, channel as never, m, goalRes);
+    await sendCustomCelebrationMessage(store, channel, m, goalRes);
+    expect(sent[0]?.embeds?.[0]?.image?.url ?? JSON.stringify(sent[0])).toContain(longGifs.goal);
+    expect(sent[1]?.content).toBe("# 35' ⚽ [lynx02506 Goal Celebration](https://cdn.imgchest.com/files/customgoal.gif)");
+
+    m.stats.u1!.goals = 3;
+    expect(await sendCustomCelebrationMessage(store, channel, m, goalRes)).toBe(true);
+    expect(sent[2]?.content).toBe("# 35' 🎩 [lynx02506 Hat-Trick Celebration](https://cdn.imgchest.com/files/customhat.gif)");
+
+    const saveRes = { ok: true, events: ['🧤 Saved!'], gifEvent: 'save' as const, actorUserId: 'u1' };
+    expect(await sendCustomCelebrationMessage(store, channel, m, saveRes)).toBe(true);
+    expect(sent[3]?.content).toContain('🧤 [lynx02506 Save Celebration](https://cdn.imgchest.com/files/customsave.gif)');
+    await store.close();
   });
 });

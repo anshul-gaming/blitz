@@ -11,9 +11,9 @@ import { GIF_EVENT_CHOICES, GIF_EVENT_GROUPS } from '../engine/constants.js';
 import { upgradeStockTenorGifs } from '../engine/defaultGifs.js';
 import type { IMatchStore } from '../storage/types.js';
 import type { GifEventKey } from '../types/match.js';
+import { buildGifListMessageBatches } from './gifListHelper.js';
 import {
   GLOBAL_ASSET_GUILD_ID,
-  formatGifGroup,
   isValidHttpUrl,
   listGlobalGifs,
   removeGlobalGif,
@@ -113,11 +113,11 @@ export async function handleGifCommand(
 
   if (sub === 'list') {
     const gifs = await listGlobalGifs(store, guildId);
-    const embed = new EmbedBuilder()
-      .setColor(0x0ea5e9)
-      .setTitle('🎞️ Interaction GIFs')
-      .addFields(GIF_EVENT_GROUPS.map((g) => ({ name: g.label, value: formatGifGroup(gifs, g.keys), inline: false })));
-    await interaction.editReply({ embeds: [embed] });
+    const batches = buildGifListMessageBatches(gifs);
+    await interaction.editReply({ embeds: batches[0] ?? [] });
+    for (let i = 1; i < batches.length; i += 1) {
+      await interaction.followUp({ embeds: batches[i] });
+    }
     return;
   }
 

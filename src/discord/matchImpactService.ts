@@ -10,7 +10,7 @@ import { calculateImpactPoints, calculateMatchRating } from '../engine/matchStat
 import { computeMatchRankDelta } from '../engine/rankSystem.js';
 import { CORRECT_EMOJI, WRONG_EMOJI } from '../engine/shopCatalog.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
-import { UI_THEME } from '../renderers/broadcastTheme.js';
+import { getRatingTierColors } from '../renderers/broadcastTheme.js';
 import { renderLegacyRatingBox } from '../renderers/profileCardCanvas.js';
 import type { IMatchStore } from '../storage/types.js';
 import type { PlayerMatchStats } from '../types/match.js';
@@ -116,7 +116,7 @@ export async function buildMatchImpactPayload(params: {
   const teamName = params.teamName ?? `Team ${s.team}`;
   const thumbName = `impact_${s.userId}.png`;
 
-  const color = rating >= 7 ? UI_THEME.embedLive : UI_THEME.embedWarning;
+  const color = getRatingTierColors(rating).embed;
   const footerText = `Blitz Football • ${teamName}${params.matchId ? ` · Match ${params.matchId}` : ''}`;
 
   const embed = new EmbedBuilder()
