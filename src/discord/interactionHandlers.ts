@@ -14,7 +14,8 @@ import {
 } from './embeds.js';
 import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
 import { buildForfeitNoticePayload, getCrestOverrideUrls, getOptionalImage, getScoreboardCoverUrl } from './imageHelper.js';
-import { applyPostMatchEconomyAndRewards, hasMatchAdminPower, resolvePersonalizedCelebrationGif, sendPendingHumanPromptIfReady } from './matchPostEffects.js';
+import { sendCustomCelebrationMessage } from './celebrationHelper.js';
+import { applyPostMatchEconomyAndRewards, hasMatchAdminPower, resolveTurnOutcomeGif, sendPendingHumanPromptIfReady } from './matchPostEffects.js';
 import { buildGoalLivescorePayload } from './matchPreGameEmbeds.js';
 import { handleRenameTeamButton } from './renameHandlers.js';
 import { handleTournamentSetupComponent } from './tournamentCommands.js';
@@ -44,6 +45,7 @@ export async function dispatchPostTransitionEffects(
   res: EngineResult,
   deferSave = false,
 ): Promise<void> {
+  await sendCustomCelebrationMessage(ctx.store, channel, match, res);
   if (res.triggeredGoal) {
     const [goalCover, crestUrls] = await Promise.all([
       getOptionalImage(ctx.store, match.guildId, 'goal_cover'),
@@ -111,7 +113,7 @@ async function finalizeComponentTransition(
   const hasActionBody = actionEvents.length > 0 || Boolean(res.triggeredGoal) || Boolean(res.shootoutKickResult);
   const gifKey = res.triggeredGoal ? (res.gifEvent ?? 'goal') : res.gifEvent;
   const inlineGif = hasActionBody
-    ? await resolvePersonalizedCelebrationGif(ctx.store, match, res, await resolveGif(ctx, match.guildId, gifKey))
+    ? resolveTurnOutcomeGif(res, await resolveGif(ctx, match.guildId, gifKey))
     : null;
 
   const editPayload = hasActionBody

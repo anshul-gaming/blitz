@@ -4,7 +4,7 @@ import { getAggregateScores } from '../engine/twoLegEngine.js';
 import { computePossessionPercentages } from '../engine/venueHelper.js';
 import type { MatchState, TeamId } from '../types/match.js';
 import { drawRoundedRectPath, truncateCanvasText } from './avatarCache.js';
-import { drawBadgePill, drawCleanBackdrop, FONT_SANS, UI_THEME } from './broadcastTheme.js';
+import { drawBadgePill, drawCleanBackdrop, drawFittedCenteredText, FONT_SANS, getRatingTierColors, UI_THEME } from './broadcastTheme.js';
 import { drawClubCrestSync, getCrestSource, type CrestImages } from './crestLoader.js';
 
 export function renderScoreboardCardSync(
@@ -131,13 +131,11 @@ export function renderScoreboardCardSync(
     ctx.font = `bold 24px ${FONT_SANS}`;
     ctx.fillText(truncateCanvasText(ctx, `${mvp.name}  •  ${match.teams[mvp.team].name}`, 420), 40, mvpY + 58);
 
-    ctx.fillStyle = mvp.rating >= 7 ? UI_THEME.pitchGreen : UI_THEME.cardAmber;
-    drawRoundedRectPath(ctx, W - 112, mvpY + 18, 74, 52, 10);
+    ctx.fillStyle = getRatingTierColors(mvp.rating).box;
+    drawRoundedRectPath(ctx, W - 116, mvpY + 18, 82, 52, 10);
     ctx.fill();
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = `bold 26px ${FONT_SANS}`;
-    ctx.textAlign = 'center';
-    ctx.fillText(mvp.rating.toFixed(1), W - 75, mvpY + 45);
+    drawFittedCenteredText(ctx, mvp.rating.toFixed(1), W - 75, mvpY + 45, 68, 26);
   }
 
   ctx.fillStyle = UI_THEME.bgElevated;
