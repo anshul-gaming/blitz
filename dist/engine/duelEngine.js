@@ -130,6 +130,8 @@ function resolveDuel(match, optSet, posSlot, facSlot, now, markerAfkForfeit = fa
         match.duel = null;
         match.lastPasserUserId = null;
         match.lastPasserTeam = null;
+        match.teams[1].defReturningTurns = 0;
+        match.teams[2].defReturningTurns = 0;
         match.subPhase = 'SET_PIECE_CAPTAIN_PICK';
         match.captainPick = { kind: setPiece, team: possTeam, reason: `Foul by ${facSlot.displayName}` };
         pushEvent(match, events, `🟨 (${min}) **${facSlot.displayName}** Warning Card! **${setPiece === 'PENALTY' ? 'PENALTY' : 'FREE KICK'}** to ${match.teams[possTeam].name}!`);

@@ -57,7 +57,7 @@ export function submitShotChoice(match, actorId, shotName) {
     if (!sh.options.includes(shotName))
         return { ok: false, error: 'Invalid shot choice.', events: [] };
     const defendingTeam = oppositeTeam(sh.shootingTeam);
-    const defOut = match.teams[defendingTeam].defReturningTurns > 0;
+    const defOut = !['FREE_KICK', 'PENALTY', 'INDIRECT_FK_HEADER'].includes(sh.context) && match.teams[defendingTeam].defReturningTurns > 0;
     const saverRole = defOut ? 'MID' : 'DEF';
     const dualSavers = !defOut && sh.context !== 'PENALTY' ? get212DualDefSavers(match, defendingTeam) : [];
     const saver = dualSavers[0] ?? getSlot(match, defendingTeam, saverRole);
@@ -161,6 +161,8 @@ export function submitSaveAttempt(match, actorId, guess, now = Date.now(), rng =
         match.saving = null;
         match.lastPasserUserId = null;
         match.lastPasserTeam = null;
+        match.teams[1].defReturningTurns = 0;
+        match.teams[2].defReturningTurns = 0;
         match.subPhase = 'SET_PIECE_CAPTAIN_PICK';
         match.captainPick = { kind: 'CORNER_KICK', team: atkTeam, reason: 'Tipped over on final try' };
         pushEvent(match, events, tipMsg);
