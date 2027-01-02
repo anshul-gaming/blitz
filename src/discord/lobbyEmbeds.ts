@@ -276,7 +276,7 @@ export function buildHelpEmbed(urls?: { privacyUrl?: string; termsUrl?: string }
       { name: 'Tactics & Captains', value: '`/toss` `/start` `/swap` `/sub` `/subconfirm` `/ctn` `/ch` `/cc` `/formation` `/yeet` `/twoleg`', inline: false },
       { name: 'Profile & Ranks', value: '`/profile` `/rank` `/stats` `/tprofile` `/badges` `/leaderboard` `/design`', inline: false },
       { name: 'Economy & Quests', value: '`/bal` `/give` `/cd` `/daily` `/weekly` `/monthly` `/vote` `/reminders` `/shop` `/buy` `/inv` `/celebration` `/quests`', inline: false },
-      { name: 'Community & Staff', value: '`/predict` `/fantasy` `/tournament` `/halloffame` `/lfmadmin` `/gif` `/image` `/botadmin` `/econadmin` `/shopadmin` `/questadmin` `/badgeadmin` `/profileadmin` `/voteadmin` `/predictadmin` `/logsetup`', inline: false },
+      { name: 'Community & Staff', value: '`/predict` `/fantasy` `/tournament` `/halloffame` `/lfmadmin` `/gif` `/image` `/lock` `/botadmin` `/econadmin` `/shopadmin` `/questadmin` `/badgeadmin` `/profileadmin` `/voteadmin` `/predictadmin` `/logsetup`', inline: false },
       {
         name: 'Policies & Support',
         value: policyParts.join(' • '),

@@ -38,7 +38,6 @@ const EVENT_COMMENTARY: Partial<Record<GifEventKey, { title: string; line: strin
   kicking: { title: 'Strike Incoming!', line: 'Pulls the trigger — keeper gets ready to dive!', color: 0xf97316 },
   shot_missed: { title: 'Shot Missed!', line: 'Timed out before shooting — skews harmlessly wide!', color: 0xf59e0b },
   corner_wasted: { title: 'Set Piece Overhit!', line: 'Timed out on delivery — sails out for a Goal Kick!', color: 0xf59e0b },
-  corner_afk_skip: { title: 'Defender Skipped (AFK)!', line: 'Missed their mark — next defender steps up!', color: 0xf59e0b },
   free_kick_taken: { title: 'Free Kick Taken!', line: 'Strikes the dead ball toward goal!', color: 0xf59e0b },
   free_kick_cross: { title: 'Free Kick Delivery!', line: 'Swings a dangerous set-piece ball into the area!', color: 0xf59e0b },
   free_kick_cross_cleared: { title: 'Free Kick Cleared!', line: 'Defensive wall reads the pass and clears!', color: 0x22c55e },

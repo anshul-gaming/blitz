@@ -102,11 +102,11 @@ describe('/create Command & Casual vs Tournament Shot/GK Guess Visibility', () =
     expect(buildMatchCreatedPayload(m2).files[0]?.name).toBe('lobby_matchday.png');
     expect(buildLobbyEmbed(m2).toJSON().author?.name).toContain('Knockout • Tournament');
 
-    // 5v5 gated unless unlocked
+    // 5v5 gated unless unlocked via /lock
     const c3Locked = makeCreateInteraction('ch3', 'u3', { mode: 'Classic', size: '5v5', type: 'Tournament' });
     await ctrl.handleSlashCommand(c3Locked.interaction);
     expect(ctrl.matches.has('ch3')).toBe(false);
-    expect(c3Locked.followUps[0]?.content).toContain('/econadmin fivevfive');
+    expect(c3Locked.followUps[0]?.content).toContain('5v5 Match Mode');
 
     await store.economy.updateGuildSettings('g1', { fiveVFiveEnabled: true });
     const c3Open = makeCreateInteraction('ch3', 'u3', { mode: 'Knockout', size: '5v5', type: 'Tournament' });

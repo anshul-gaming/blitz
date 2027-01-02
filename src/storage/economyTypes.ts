@@ -20,6 +20,7 @@ import type {
   UserEconomy,
   UserQuestView,
 } from '../types/economy.js';
+import type { MinigameOutcomeUpdate, MinigameStatsRow, MinigameWagerEscrowResult } from '../types/minigame.js';
 
 export type CelebField = 'goal_celeb_url' | 'hattrick_celeb_url' | 'save_celeb_url';
 
@@ -38,7 +39,7 @@ export interface PurchaseResult {
 
 export interface IEconomyStore {
   getEconomy(guildId: string, userId: string, now?: number): Promise<UserEconomy>;
-  transferCash(guildId: string, fromUserId: string, toUserId: string, amount: number, now?: number): Promise<TransferCashResult>;
+  transferCash(guildId: string, fromUserId: string, toUserId: string, amount: number, now?: number, ignoreLimit?: boolean): Promise<TransferCashResult>;
   getCelebrationUrls(guildId: string, userId: string): Promise<CelebrationUrls>;
   addCash(guildId: string, userId: string, deltaCash: number, deltaTokens?: number): Promise<UserEconomy>;
   purchaseShopItem(guildId: string, userId: string, kind: ShopItemKind, key: string, priceBsc: number, now?: number): Promise<PurchaseResult>;
@@ -129,4 +130,18 @@ export interface IEconomyStore {
     grants: Array<{ track: string; tierId: string; rewardBsc: number }>,
     now?: number,
   ): Promise<{ claimed: Array<{ track: string; tierId: string; rewardBsc: number }>; totalBsc: number; cash: number }>;
+  escrowMinigameWager(
+    guildId: string,
+    userA: string,
+    userB: string,
+    betPerPlayer: number,
+    now?: number,
+  ): Promise<MinigameWagerEscrowResult>;
+  settleMinigameWager(
+    guildId: string,
+    payouts: Array<{ userId: string; amount: number }>,
+    now?: number,
+  ): Promise<void>;
+  getMinigameStats(guildId: string, userId: string): Promise<MinigameStatsRow | null>;
+  recordMinigameOutcomes(guildId: string, updates: MinigameOutcomeUpdate[], now?: number): Promise<void>;
 }

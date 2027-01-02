@@ -16,6 +16,7 @@ import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
 import { buildForfeitNoticePayload, getCrestOverrideUrls, getOptionalImage, getScoreboardCoverUrl } from './imageHelper.js';
 import { sendCustomCelebrationMessage } from './celebrationHelper.js';
 import { applyPostMatchEconomyAndRewards, hasMatchAdminPower, resolveTurnOutcomeGif, sendPendingHumanPromptIfReady } from './matchPostEffects.js';
+import { settleSolo1v1MatchOutcome } from './minigameWagerHelper.js';
 import { buildGoalLivescorePayload } from './matchPreGameEmbeds.js';
 import { handleRenameTeamButton } from './renameHandlers.js';
 import { handleTournamentSetupComponent } from './tournamentCommands.js';
@@ -168,15 +169,20 @@ export async function handleButtonInteraction(
 
     if (action === 'yeet_no' || action === 'yeet_yes') {
       const isAdmin = await hasMatchAdminPower(interaction.guildId!, interaction.user.id, interaction.memberPermissions, ctx.store, ctx.ownerIds);
+      const isSoloPart = Boolean(match.solo1v1 && (interaction.user.id === match.solo1v1.player1Id || interaction.user.id === match.solo1v1.player2Id));
       if (action === 'yeet_no') {
-        if (interaction.user.id !== match.hostId && !isAdmin) return void interaction.followUp({ content: '❌ Host/Admin only.', flags: MessageFlags.Ephemeral });
+        if (interaction.user.id !== match.hostId && !isAdmin && !isSoloPart) return void interaction.followUp({ content: '❌ Host/Admin only.', flags: MessageFlags.Ephemeral });
         return void interaction.editReply({ content: '✅ Match continues.', embeds: [], components: [] });
       }
-      const res = yeetMatch(match, interaction.user.id, isAdmin);
+      const soloOutcome: 'p1' | 'p2' | 'draw' | 'refund' | undefined = match.solo1v1
+        ? (match.turn === 0 ? 'refund' : isAdmin ? 'draw' : (interaction.user.id === match.solo1v1.player1Id ? 'p2' : 'p1'))
+        : undefined;
+      const res = yeetMatch(match, interaction.user.id, isAdmin || isSoloPart);
       if (!res.ok) return void interaction.followUp({ content: `❌ ${res.error}`, flags: MessageFlags.Ephemeral });
+      const wagerLine = match.solo1v1 ? await settleSolo1v1MatchOutcome(ctx.store, match, soloOutcome) : undefined;
       await interaction.editReply({ content: '💥 Match yeeted.', embeds: [], components: [] });
       await ctx.persistAndReschedule(match);
-      const notice = await buildForfeitNoticePayload(ctx.store, match.guildId, '💥 Match cancelled.');
+      const notice = await buildForfeitNoticePayload(ctx.store, match.guildId, `💥 Match cancelled.${wagerLine ? `\n${wagerLine}` : ''}`);
       const ch = await ctx.getSendableChannel(match.channelId);
       return void (await (ch ? ch.send(notice) : interaction.followUp(notice)));
     }

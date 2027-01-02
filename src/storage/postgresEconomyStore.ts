@@ -20,7 +20,9 @@ import {
   clearCustomShopItemsPg, deleteCustomShopItemPg, listCustomShopItemsPg, upsertCustomShopItemPg,
 } from './customShopStore.js';
 import { tryTriggerLfmPingPg } from './lfmStore.js';
+import { escrowMinigameWagerPg, getMinigameStatsPg, recordMinigameOutcomesPg, settleMinigameWagerPg } from './minigameStorePg.js';
 import { toGlobalScope } from './types.js';
+import type { MinigameOutcomeUpdate } from '../types/minigame.js';
 import type { DailyQuestDef, GuildFeatureSettings, InventoryItemRecord, QuestStatType, ReminderKind, ShopCatalogItem, ShopItemKind, TopggSettings, UserEconomy, UserQuestView } from '../types/economy.js';
 
 export class PostgresEconomyStore extends PostgresCommunityStore implements IEconomyStore {
@@ -97,8 +99,8 @@ export class PostgresEconomyStore extends PostgresCommunityStore implements IEco
     return this.mapEconRow(res.rows[0]!, scope, userId);
   }
 
-  transferCash(g: string, fromId: string, toId: string, amount: number, now = Date.now()) {
-    return transferCashPg(this.pgPool, g, fromId, toId, amount, now);
+  transferCash(g: string, fromId: string, toId: string, amount: number, now = Date.now(), ignoreLimit = false) {
+    return transferCashPg(this.pgPool, g, fromId, toId, amount, now, ignoreLimit);
   }
 
   async addCash(guildId: string, userId: string, deltaCash: number, deltaTokens = 0): Promise<UserEconomy> {
@@ -280,4 +282,8 @@ export class PostgresEconomyStore extends PostgresCommunityStore implements IEco
   claimRankRewards(g: string, u: string, grants: Array<{ track: string; tierId: string; rewardBsc: number }>, now = Date.now()) {
     return claimRankRewardsPg(this.pgPool, g, u, grants, now);
   }
+  escrowMinigameWager(g: string, a: string, b: string, bet: number, now = Date.now()) { return escrowMinigameWagerPg(this.pgPool, g, a, b, bet, now); }
+  settleMinigameWager(g: string, payouts: Array<{ userId: string; amount: number }>, now = Date.now()) { return settleMinigameWagerPg(this.pgPool, g, payouts, now); }
+  getMinigameStats(g: string, u: string) { return getMinigameStatsPg(this.pgPool, g, u); }
+  recordMinigameOutcomes(g: string, ups: MinigameOutcomeUpdate[], now = Date.now()) { return recordMinigameOutcomesPg(this.pgPool, g, ups, now); }
 }

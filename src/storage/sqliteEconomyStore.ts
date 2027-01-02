@@ -13,7 +13,9 @@ import {
   clearCustomShopItemsSqlite, deleteCustomShopItemSqlite, listCustomShopItemsSqlite, upsertCustomShopItemSqlite,
 } from './customShopStore.js';
 import { tryTriggerLfmPingSqlite } from './lfmStore.js';
+import { escrowMinigameWagerSqlite, getMinigameStatsSqlite, recordMinigameOutcomesSqlite, settleMinigameWagerSqlite } from './minigameStoreSqlite.js';
 import { GLOBAL_SCOPE_ID, toGlobalScope } from './types.js';
+import type { MinigameOutcomeUpdate } from '../types/minigame.js';
 import type {
   DailyQuestDef,
   GuildFeatureSettings,
@@ -99,8 +101,8 @@ export class SqliteEconomyStore extends SqliteCommunityStore implements IEconomy
     return this.mapEconRow(row, scope, userId);
   }
 
-  async transferCash(g: string, fromId: string, toId: string, amount: number, now = Date.now()) {
-    return transferCashSqlite(this.sqliteDb, g, fromId, toId, amount, now);
+  async transferCash(g: string, fromId: string, toId: string, amount: number, now = Date.now(), ignoreLimit = false) {
+    return transferCashSqlite(this.sqliteDb, g, fromId, toId, amount, now, ignoreLimit);
   }
 
   async addCash(guildId: string, userId: string, deltaCash: number, deltaTokens = 0): Promise<UserEconomy> {
@@ -270,4 +272,8 @@ export class SqliteEconomyStore extends SqliteCommunityStore implements IEconomy
   async claimRankRewards(g: string, u: string, grants: Array<{ track: string; tierId: string; rewardBsc: number }>, now = Date.now()) {
     return claimRankRewardsSqlite(this.sqliteDb, g, u, grants, now);
   }
+  async escrowMinigameWager(g: string, a: string, b: string, bet: number, now = Date.now()) { return escrowMinigameWagerSqlite(this.sqliteDb, g, a, b, bet, now); }
+  async settleMinigameWager(g: string, payouts: Array<{ userId: string; amount: number }>, now = Date.now()) { settleMinigameWagerSqlite(this.sqliteDb, g, payouts, now); }
+  async getMinigameStats(g: string, u: string) { return getMinigameStatsSqlite(this.sqliteDb, g, u); }
+  async recordMinigameOutcomes(g: string, ups: MinigameOutcomeUpdate[], now = Date.now()) { recordMinigameOutcomesSqlite(this.sqliteDb, g, ups, now); }
 }

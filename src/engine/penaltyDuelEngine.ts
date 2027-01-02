@@ -22,6 +22,8 @@ export interface PenaltyDuelState {
   channelId: string;
   challenger: UserIdentity;
   opponent: UserIdentity;
+  betPerPlayer?: number;
+  settled?: boolean;
   status: PenaltyDuelStatus;
   stage: PenaltyDuelStage;
   tossWinnerSlot: PenaltyDuelSlot | null;
@@ -53,6 +55,7 @@ export function createPenaltyDuel(params: {
   channelId: string;
   challenger: UserIdentity;
   opponent: UserIdentity;
+  betPerPlayer?: number;
   now?: number;
 }): PenaltyDuelState {
   const now = params.now ?? Date.now();
@@ -62,6 +65,7 @@ export function createPenaltyDuel(params: {
     channelId: params.channelId,
     challenger: params.challenger,
     opponent: params.opponent,
+    betPerPlayer: params.betPerPlayer ?? 0,
     status: 'PENDING_ACCEPT',
     stage: 'ACCEPT',
     tossWinnerSlot: null,

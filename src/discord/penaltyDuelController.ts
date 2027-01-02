@@ -14,8 +14,10 @@ import type { GifEventKey, MatchState, ShootoutDirection } from '../types/match.
 import { logAuditEvent } from './botLogBus.js';
 import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
 import { buildForfeitNoticePayload } from './imageHelper.js';
+import { checkLockAccess } from './lockCommands.js';
 import { toUserIdentity } from './matchCommands.js';
 import { hasMatchAdminPower } from './matchPostEffects.js';
+import { checkMinigameChallengePreconditions, settlePenaltyDuelOutcome } from './minigameWagerHelper.js';
 import {
   buildChallengePayload, buildFinalShootoutResultEmbed, buildKickOutcomeEmbed,
   buildTossOrderPayload, buildTurnPromptPayload,
@@ -27,6 +29,8 @@ export interface PenaltyDuelHost {
   matches: Map<string, MatchState>;
   store: IMatchStore;
   ownerIds: Set<string>;
+  arcadeDuels?: { activeDuels: Map<string, unknown> };
+  minigames?: { hasPendingChallenge(channelId: string): boolean };
   enqueue(channelId: string, work: () => Promise<void>): Promise<void>;
   getSendableChannel(channelId: string): Promise<(TextBasedChannel & { send: Function }) | null>;
 }
@@ -137,7 +141,8 @@ export class PenaltyDuelController {
     if (duel.status === 'FINISHED') {
       this.clearTimer(duel.channelId);
       this.activeDuels.delete(duel.channelId);
-      const finalEmbed = buildFinalShootoutResultEmbed(duel, prefixTimeout && !rec);
+      const wagerLine = await settlePenaltyDuelOutcome(this.host.store, duel);
+      const finalEmbed = buildFinalShootoutResultEmbed(duel, prefixTimeout && !rec, wagerLine);
       logAuditEvent('penalty-duel-logs', '🥅 1v1 Penalty Duel Finished', 0x22c55e, [
         `**Players:** <@${duel.challenger.id}> vs <@${duel.opponent.id}>`,
         `**Score:** \`${duel.scores[1]} - ${duel.scores[2]}\` • **Guild:** \`${duel.guildId}\` • <#${duel.channelId}>`,
@@ -156,46 +161,54 @@ export class PenaltyDuelController {
     this.scheduleTimeout(duel.channelId, duel, TURN_TIMEOUT_MS);
   }
 
+  async startChallenge(interaction: ChatInputCommandInteraction, opponent: import('discord.js').User, betPerPlayer = 0): Promise<void> {
+    const guildId = interaction.guildId!;
+    const channelId = interaction.channelId;
+    const duel = createPenaltyDuel({
+      id: crypto.randomUUID().slice(0, 8),
+      guildId,
+      channelId,
+      challenger: toUserIdentity(interaction.user),
+      opponent: toUserIdentity(opponent),
+      betPerPlayer,
+    });
+    this.activeDuels.set(channelId, duel);
+    await interaction.reply(buildChallengePayload(duel));
+    const sent = await interaction.fetchReply().catch(() => null);
+    if (sent?.id) duel.activeMessageId = sent.id;
+    this.scheduleTimeout(channelId, duel, CHALLENGE_WINDOW_MS);
+  }
+
   async handleSlashCommand(interaction: ChatInputCommandInteraction): Promise<void> {
     const guildId = interaction.guildId!;
     const channelId = interaction.channelId;
     const opponent = interaction.options.getUser('opponent', true);
-
-    if (opponent.bot || opponent.id === interaction.user.id) {
-      await interaction.reply({ content: '❌ Challenge another human player (not yourself or a bot).', flags: MessageFlags.Ephemeral });
-      return;
-    }
-    if (!this.host.ownerIds.has(interaction.user.id) && (await this.host.store.economy.isBlacklisted(guildId, interaction.user.id))) {
-      await interaction.reply({ content: '🚫 You are blacklisted from Blitz Football.', flags: MessageFlags.Ephemeral });
-      return;
-    }
-    if (!this.host.ownerIds.has(opponent.id) && (await this.host.store.economy.isBlacklisted(guildId, opponent.id))) {
-      await interaction.reply({ content: `🚫 **${opponent.username}** is blacklisted.`, flags: MessageFlags.Ephemeral });
-      return;
-    }
-
-    await this.host.enqueue(channelId, async () => {
-      if (this.host.matches.has(channelId)) {
-        await interaction.reply({ content: '❌ There is already an active 3v3/5v5 match in this channel.', flags: MessageFlags.Ephemeral });
-        return;
-      }
-      if (this.activeDuels.has(channelId)) {
-        await interaction.reply({ content: '❌ A 1v1 Penalty Shootout is already active in this channel.', flags: MessageFlags.Ephemeral });
-        return;
-      }
-      const duel = createPenaltyDuel({
-        id: crypto.randomUUID().slice(0, 8),
-        guildId,
-        channelId,
-        challenger: toUserIdentity(interaction.user),
-        opponent: toUserIdentity(opponent),
-      });
-      this.activeDuels.set(channelId, duel);
-      await interaction.reply(buildChallengePayload(duel));
-      const sent = await interaction.fetchReply().catch(() => null);
-      if (sent?.id) duel.activeMessageId = sent.id;
-      this.scheduleTimeout(channelId, duel, CHALLENGE_WINDOW_MS);
+    const check = await checkMinigameChallengePreconditions({
+      store: this.host.store, ownerIds: this.host.ownerIds, guildId,
+      challengerId: interaction.user.id, opponent, rawBet: interaction.options.getInteger?.('bet') ?? null, modeKey: 'pen',
     });
+    if (!check.ok) return void interaction.reply({ content: check.error, flags: MessageFlags.Ephemeral });
+    await this.host.enqueue(channelId, async () => {
+      if (this.host.matches.has(channelId) || this.activeDuels.has(channelId) || this.host.arcadeDuels?.activeDuels.has(channelId) || this.host.minigames?.hasPendingChallenge(channelId)) {
+        return void interaction.reply({ content: '❌ Another match or minigame is already active in this channel.', flags: MessageFlags.Ephemeral });
+      }
+      await this.startChallenge(interaction, opponent, check.bet);
+    });
+  }
+
+  private async acceptOrReject(duel: PenaltyDuelState, actorId: string, accept: boolean): Promise<PenaltyDuelResult> {
+    if (accept && duel.status === 'PENDING_ACCEPT' && actorId === duel.opponent.id) {
+      const lock = await checkLockAccess(this.host.store, duel.guildId, 'pen');
+      if (!lock.allowed) { duel.status = 'CANCELLED'; return { ok: true, eventText: lock.reason }; }
+    }
+    if (accept && (duel.betPerPlayer ?? 0) > 0 && duel.status === 'PENDING_ACCEPT' && actorId === duel.opponent.id) {
+      const esc = await this.host.store.economy.escrowMinigameWager(duel.guildId, duel.challenger.id, duel.opponent.id, duel.betPerPlayer!);
+      if (!esc.ok) {
+        duel.status = 'CANCELLED';
+        return { ok: true, eventText: `❌ Challenge cancelled: ${esc.error}` };
+      }
+    }
+    return respondPenaltyDuelChallenge(duel, actorId, accept);
   }
 
   private async processAction(
@@ -212,19 +225,12 @@ export class PenaltyDuelController {
         return;
       }
       const res: PenaltyDuelResult =
-        action === 'accept'
-          ? respondPenaltyDuelChallenge(duel, interaction.user.id, true)
-          : action === 'reject'
-            ? respondPenaltyDuelChallenge(duel, interaction.user.id, false)
-            : action === 'order'
-              ? choosePenaltyDuelOrder(duel, interaction.user.id, (arg as 'FIRST' | 'SECOND') ?? 'FIRST')
-              : action === 'shot'
-                ? submitPenaltyDuelShot(duel, interaction.user.id, arg as ShootoutDirection)
-                : submitPenaltyDuelSave(duel, interaction.user.id, arg as ShootoutDirection);
-      if (!res.ok) {
-        await interaction.followUp({ content: `❌ ${res.error}`, flags: MessageFlags.Ephemeral }).catch(() => {});
-        return;
-      }
+        action === 'accept' ? await this.acceptOrReject(duel, interaction.user.id, true)
+        : action === 'reject' ? await this.acceptOrReject(duel, interaction.user.id, false)
+        : action === 'order' ? choosePenaltyDuelOrder(duel, interaction.user.id, (arg as 'FIRST' | 'SECOND') ?? 'FIRST')
+        : action === 'shot' ? submitPenaltyDuelShot(duel, interaction.user.id, arg as ShootoutDirection)
+        : submitPenaltyDuelSave(duel, interaction.user.id, arg as ShootoutDirection);
+      if (!res.ok) return void interaction.followUp({ content: `❌ ${res.error}`, flags: MessageFlags.Ephemeral }).catch(() => {});
       await interaction.editReply({ components: [] }).catch(() => {});
       const ch = await this.host.getSendableChannel(interaction.channelId);
       if (ch) await this.dispatchDuelUpdate(ch, duel, res, false);
@@ -237,38 +243,38 @@ export class PenaltyDuelController {
       if (interaction.deferred || interaction.replied) {
         await interaction.deleteReply().catch(() => {});
         await interaction.followUp({ content: msg, flags: MessageFlags.Ephemeral }).catch(() => {});
-      } else {
-        await interaction.reply({ content: msg, flags: MessageFlags.Ephemeral }).catch(() => {});
-      }
+      } else await interaction.reply({ content: msg, flags: MessageFlags.Ephemeral }).catch(() => {});
     };
     if (!duel) return fail('No active match or 1v1 penalty shootout in this channel.');
     const guildId = interaction.guildId!;
     const isParticipant = interaction.user.id === duel.challenger.id || interaction.user.id === duel.opponent.id;
     const isAdmin = await hasMatchAdminPower(guildId, interaction.user.id, interaction.memberPermissions, this.host.store, this.host.ownerIds);
-    if (!isParticipant && !isAdmin) {
-      return fail('❌ Only the 1v1 penalty participants or a Host/Admin can `/yeet` this shootout.');
-    }
+    if (!isParticipant && !isAdmin) return fail('❌ Only the 1v1 penalty participants or Host/Admin can `/yeet` this shootout.');
     this.clearTimer(interaction.channelId);
     this.activeDuels.delete(interaction.channelId);
+    const wasActive = duel.status === 'ACTIVE';
     duel.status = 'CANCELLED';
     await this.clearMessageComponents(interaction.channelId, duel.activeMessageId);
-    const notice = await buildForfeitNoticePayload(this.host.store, guildId, `💥 **1v1 Penalty Shootout yeeted** by <@${interaction.user.id}>!`);
+    let wagerLine: string | undefined;
+    if (wasActive && (duel.betPerPlayer ?? 0) > 0 && !duel.settled) {
+      const progressed = duel.kicksTaken[1] > 0 || duel.kicksTaken[2] > 0;
+      const outcome = !progressed ? 'refund' : isAdmin ? 'draw' : (interaction.user.id === duel.challenger.id ? 'p2' : 'p1');
+      wagerLine = await settlePenaltyDuelOutcome(this.host.store, duel, outcome);
+    }
+    const notice = await buildForfeitNoticePayload(this.host.store, guildId, `💥 **1v1 Penalty Shootout yeeted** by <@${interaction.user.id}>!${wagerLine ? `\n${wagerLine}` : ''}`);
     if (interaction.deferred || interaction.replied) await interaction.editReply(notice as never).catch(() => {});
     else await interaction.reply(notice as never).catch(() => {});
   }
 
   async handleButton(interaction: ButtonInteraction): Promise<void> {
-    const parts = interaction.customId.split(':');
-    if (parts[0] !== 'pen1v1' || !parts[1] || !parts[2]) return;
-    await this.processAction(interaction, parts[1], parts[2], parts[3]);
+    const [, id, action, arg] = interaction.customId.split(':');
+    if (id && action) await this.processAction(interaction, id, action, arg);
   }
 
   async handleSelectMenu(interaction: StringSelectMenuInteraction): Promise<void> {
-    const parts = interaction.customId.split(':');
-    if (parts[0] !== 'pen1v1' || !parts[1] || !parts[2]) return;
+    const [, id, action] = interaction.customId.split(':');
     const value = interaction.values[0];
-    if (!value) return;
-    await this.processAction(interaction, parts[1], parts[2], value);
+    if (id && action && value) await this.processAction(interaction, id, action, value);
   }
 
   async handleTextResponse(message: Message): Promise<boolean> {
@@ -277,11 +283,10 @@ export class PenaltyDuelController {
     if (clean !== 'accept' && clean !== 'reject') return false;
     const duel = this.activeDuels.get(message.channelId);
     if (!duel || duel.status !== 'PENDING_ACCEPT' || message.author.id !== duel.opponent.id) return false;
-
     await this.host.enqueue(message.channelId, async () => {
       const cur = this.activeDuels.get(message.channelId);
       if (!cur || cur.id !== duel.id || cur.status !== 'PENDING_ACCEPT') return;
-      const res = respondPenaltyDuelChallenge(cur, message.author.id, clean === 'accept');
+      const res = await this.acceptOrReject(cur, message.author.id, clean === 'accept');
       if (!res.ok) return;
       await this.clearMessageComponents(message.channelId, cur.activeMessageId);
       const ch = await this.host.getSendableChannel(message.channelId);

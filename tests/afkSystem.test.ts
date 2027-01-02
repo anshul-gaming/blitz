@@ -124,7 +124,8 @@ describe('Mode-Aware AFK Timeout System & New Miss/AFK GIFs', () => {
     expect(m.subPhase).toBe('CORNER_INTERCEPT');
     expect(m.cornerIntercept?.options.length).toBe(4);
     const skip1 = forceResolveActivePhaseTimeout(m);
-    expect(skip1.gifEvent).toBe('corner_afk_skip');
+    expect(skip1.gifEvent).toBeUndefined();
+    expect(buildTurnOutcomePayload(m, skip1, null).embeds[0]?.toJSON().author?.name).toContain('Defender Skipped (AFK)');
     expect(m.cornerIntercept?.currentRole).toBe('MID');
     expect(m.cornerIntercept?.triedOptions).toEqual([]); // Still 4/4 intact!
 
@@ -208,13 +209,14 @@ describe('Mode-Aware AFK Timeout System & New Miss/AFK GIFs', () => {
     expect(calculateMatchRating(baseStats)).toBe(ratingBefore);
   });
 
-  it('registers the 5 new AFK/Miss GIF keys (without save_afk) under afk_misses with working default URLs', () => {
+  it('registers the 4 new AFK/Miss GIF keys (without save_afk or corner_afk_skip) under afk_misses with working default URLs', () => {
     const newKeys = [
-      'shot_missed', 'corner_wasted', 'corner_afk_skip', 'shootout_afk_miss', 'shootout_afk_goal',
+      'shot_missed', 'corner_wasted', 'shootout_afk_miss', 'shootout_afk_goal',
     ] as const;
     const grp = GIF_EVENT_GROUPS.find((g) => g.id === 'afk_misses');
     expect(grp?.keys).toEqual([...newKeys]);
     expect(GIF_EVENT_CHOICES.some((c) => (c.value as string) === 'save_afk')).toBe(false);
+    expect(GIF_EVENT_CHOICES.some((c) => (c.value as string) === 'corner_afk_skip')).toBe(false);
     for (const k of newKeys) {
       expect(GIF_EVENT_CHOICES.some((c) => c.value === k)).toBe(true);
       expect(DEFAULT_GIF_URLS[k]).toMatch(/^https:\/\//);

@@ -158,7 +158,7 @@ export class PostgresMatchStore implements IMatchStore {
       );
 
       const isTourney = isOfficialTournamentMatch(match);
-      const rows = isCasualBotLobbyMatch(match)
+      const rows = isCasualBotLobbyMatch(match) || Boolean(match.solo1v1)
         ? []
         : getParticipatingPlayerStats(match).filter((s) => !s.userId.startsWith('bot_'));
       if (rows.length > 0) {

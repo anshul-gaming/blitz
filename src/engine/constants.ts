@@ -6,6 +6,11 @@ export const EXTRA_TIME_HALF_TURN = 32;
 export const TOTAL_EXTRA_TIME_TURNS = 36;
 export const CASUAL_TURN_TIMEOUT_SECONDS = 30;
 export const SHOOTOUT_WINDOW_SECONDS = 30;
+export const ARCADE_TURN_TIMEOUT_SECONDS = 20;
+export const MIN_MINIGAME_BET_BFC = 10_000;
+export const MAX_MINIGAME_BET_BFC = 50_000;
+export const MINIGAME_WIN_PAYOUT_RATE = 0.8;
+export const MINIGAME_DRAW_PAYOUT_RATE = 0.4;
 
 export const SLOT_MAPPING: Record<1 | 2 | 3 | 4 | 5 | 6, { team: TeamId; position: Position }> = {
   1: { team: 1, position: 'ATK' },
@@ -212,7 +217,6 @@ export const GIF_EVENT_CHOICES: ReadonlyArray<{ name: string; value: GifEventKey
   { name: 'Match Yeeted / Cancelled', value: 'yeet' },
   { name: 'Shot Missed / Timed Out (AFK)', value: 'shot_missed' },
   { name: 'Corner / FK Overhit (AFK)', value: 'corner_wasted' },
-  { name: 'Corner / FK Defender Skipped (AFK)', value: 'corner_afk_skip' },
   { name: 'Shootout Miss (Kicker AFK)', value: 'shootout_afk_miss' },
   { name: 'Shootout Goal (Keeper AFK)', value: 'shootout_afk_goal' },
 ];
@@ -251,6 +255,12 @@ export const GIF_EVENT_GROUPS: readonly GifCategoryGroup[] = [
   {
     id: 'afk_misses',
     label: '⏰ Misses & AFK Timeouts',
-    keys: ['shot_missed', 'corner_wasted', 'corner_afk_skip', 'shootout_afk_miss', 'shootout_afk_goal'],
+    keys: ['shot_missed', 'corner_wasted', 'shootout_afk_miss', 'shootout_afk_goal'],
   },
 ];
+
+export const OFFICIAL_TEST_GUILD_ID = '1586305180650053645';
+export type LockModeKey = 'pen' | 'arcade' | '1v1' | '5v5';
+export type LockFeatureKey = 'vote' | 'fantasy' | 'give_limit';
+export type LockTargetKey = LockModeKey | LockFeatureKey;
+export type LockState = 'unlock' | 'test' | 'lock';

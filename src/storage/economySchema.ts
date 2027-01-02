@@ -203,4 +203,27 @@ export const ECONOMY_TABLES_DDL = `
     claimed_at BIGINT NOT NULL,
     PRIMARY KEY (guild_id, user_id, track, tier_id)
   );
+
+  CREATE TABLE IF NOT EXISTS minigame_stats (
+    guild_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    username TEXT NOT NULL DEFAULT '',
+    arcade_wins INTEGER NOT NULL DEFAULT 0,
+    arcade_losses INTEGER NOT NULL DEFAULT 0,
+    arcade_goals INTEGER NOT NULL DEFAULT 0,
+    full1v1_wins INTEGER NOT NULL DEFAULT 0,
+    full1v1_draws INTEGER NOT NULL DEFAULT 0,
+    full1v1_losses INTEGER NOT NULL DEFAULT 0,
+    full1v1_goals INTEGER NOT NULL DEFAULT 0,
+    full1v1_saves INTEGER NOT NULL DEFAULT 0,
+    pen_wins INTEGER NOT NULL DEFAULT 0,
+    pen_losses INTEGER NOT NULL DEFAULT 0,
+    pen_goals INTEGER NOT NULL DEFAULT 0,
+    pen_saves INTEGER NOT NULL DEFAULT 0,
+    wagers_won INTEGER NOT NULL DEFAULT 0,
+    wagers_total INTEGER NOT NULL DEFAULT 0,
+    wager_net_bfc BIGINT NOT NULL DEFAULT 0,
+    updated_at BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (guild_id, user_id)
+  );
 `;
