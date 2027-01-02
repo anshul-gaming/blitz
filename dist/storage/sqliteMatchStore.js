@@ -189,7 +189,7 @@ export class SqliteMatchStore {
             this.db
                 .prepare(`INSERT OR REPLACE INTO match_history (id, guild_id, channel_id, team1_name, team2_name, team1_score, team2_score, winner_team, turns_played, started_at, finished_at, summary_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
                 .run(match.id, match.guildId, match.channelId, match.teams[1].name, match.teams[2].name, s1, s2, winnerTeam, match.turn, match.startedAt, match.finishedAt ?? Date.now(), JSON.stringify(match.stats));
-            if (!isCasualBotLobbyMatch(match)) {
+            if (!isCasualBotLobbyMatch(match) && !match.solo1v1) {
                 const ensure = this.db.prepare('INSERT OR IGNORE INTO player_career_stats (user_id, guild_id, username) VALUES (?,?,?)');
                 const update = this.db.prepare(`
           UPDATE player_career_stats SET

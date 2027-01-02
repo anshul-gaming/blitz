@@ -5,6 +5,7 @@ import { claimTopggVoteRewardPg, getTopggSettingsPg, getTopggVotePg, setTopggRem
 import { addBlacklistPg, addEconomyAdminPg, applyCappedDailyMatchBscPg, claimDueRemindersPg, claimRankRewardsPg, getClaimedRankRewardsPg, getGuildSettingsPg, getReminderEnabledPg, getVisitedStadiumsPg, isBlacklistedPg, isEconomyAdminPg, listBlacklistPg, listEconomyAdminsPg, recordVisitedStadiumPg, removeBlacklistPg, removeEconomyAdminPg, resetGuildDataPg, scheduleReminderPg, setReminderEnabledPg, transferCashPg, updateGuildSettingsPg, } from './governancePg.js';
 import { clearCustomShopItemsPg, deleteCustomShopItemPg, listCustomShopItemsPg, upsertCustomShopItemPg, } from './customShopStore.js';
 import { tryTriggerLfmPingPg } from './lfmStore.js';
+import { escrowMinigameWagerPg, getMinigameStatsPg, recordMinigameOutcomesPg, settleMinigameWagerPg } from './minigameStorePg.js';
 import { toGlobalScope } from './types.js';
 export class PostgresEconomyStore extends PostgresCommunityStore {
     pgPool;
@@ -64,8 +65,8 @@ export class PostgresEconomyStore extends PostgresCommunityStore {
       SELECT * FROM ins UNION ALL SELECT * FROM user_economy WHERE guild_id = $1 AND user_id = $2 LIMIT 1`, [scope, userId, now]);
         return this.mapEconRow(res.rows[0], scope, userId);
     }
-    transferCash(g, fromId, toId, amount, now = Date.now()) {
-        return transferCashPg(this.pgPool, g, fromId, toId, amount, now);
+    transferCash(g, fromId, toId, amount, now = Date.now(), ignoreLimit = false) {
+        return transferCashPg(this.pgPool, g, fromId, toId, amount, now, ignoreLimit);
     }
     async addCash(guildId, userId, deltaCash, deltaTokens = 0) {
         const scope = toGlobalScope(guildId);
@@ -204,4 +205,8 @@ export class PostgresEconomyStore extends PostgresCommunityStore {
     claimRankRewards(g, u, grants, now = Date.now()) {
         return claimRankRewardsPg(this.pgPool, g, u, grants, now);
     }
+    escrowMinigameWager(g, a, b, bet, now = Date.now()) { return escrowMinigameWagerPg(this.pgPool, g, a, b, bet, now); }
+    settleMinigameWager(g, payouts, now = Date.now()) { return settleMinigameWagerPg(this.pgPool, g, payouts, now); }
+    getMinigameStats(g, u) { return getMinigameStatsPg(this.pgPool, g, u); }
+    recordMinigameOutcomes(g, ups, now = Date.now()) { return recordMinigameOutcomesPg(this.pgPool, g, ups, now); }
 }

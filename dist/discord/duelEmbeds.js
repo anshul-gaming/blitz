@@ -42,7 +42,6 @@ const COMPACT_TITLES = {
     shot_missed: 'Shot Missed (AFK)',
     kicking: 'Shot Taken',
     corner_wasted: 'Set Piece Wasted (AFK)',
-    corner_afk_skip: 'Defender Skipped (AFK)',
     free_kick_taken: 'Direct Free Kick',
     free_kick_cross: 'Indirect Free Kick',
     free_kick_cross_cleared: 'Free Kick Cleared',
@@ -145,14 +144,15 @@ export function buildTurnOutcomePayload(match, res, gifUrl) {
     if (res.triggeredGoal?.assistId && !finalDescLines.some((l) => l.toLowerCase().includes('assist'))) {
         finalDescLines.push(`${ASSIST_EMOJI} **Assist:** ${formatPlayerMention(match, res.triggeredGoal.assistId)}`);
     }
+    const isCornerAfkSkip = !res.gifEvent && Boolean(res.events[0]?.includes('was AFK (skipped'));
     const title = (res.gifEvent ? COMPACT_TITLES[res.gifEvent] : undefined) ??
-        (res.embedFooterNote ? 'Goalkeeper AFK' : 'Match Action');
+        (res.embedFooterNote ? 'Goalkeeper AFK' : isCornerAfkSkip ? 'Defender Skipped (AFK)' : 'Match Action');
     const actor = findActorSlot(match, res.actorUserId);
     const color = res.triggeredGoal
         ? UI_THEME.embedLive
         : res.gifEvent === 'foul_card' || Boolean(res.embedFooterNote) || res.gifEvent?.includes('forfeit')
             ? UI_THEME.embedDanger
-            : res.gifEvent === 'shot_missed' || res.gifEvent === 'corner_wasted' || res.gifEvent === 'corner_afk_skip'
+            : res.gifEvent === 'shot_missed' || res.gifEvent === 'corner_wasted' || isCornerAfkSkip
                 ? UI_THEME.embedWarning
                 : UI_THEME.embedBrand;
     const bodyText = finalDescLines

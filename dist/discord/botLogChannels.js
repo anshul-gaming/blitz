@@ -1,4 +1,5 @@
-export const DEFAULT_LOG_GUILD_ID = '1586305180650053645';
+import { OFFICIAL_TEST_GUILD_ID } from '../engine/constants.js';
+export const DEFAULT_LOG_GUILD_ID = OFFICIAL_TEST_GUILD_ID;
 export const LOG_CATEGORY_NAME = 'Blitz Football logging';
 export const LOG_SETTING_KEY = 'log_guild_id';
 export const BOT_LOG_CHANNEL_DEFS = [

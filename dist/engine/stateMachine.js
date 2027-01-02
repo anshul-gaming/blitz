@@ -3,6 +3,7 @@ export * from './matchVisibility.js';
 export * from './teamManagement.js';
 export * from './substitutionEngine.js';
 export * from './lobbyEngine.js';
+export * from './solo1v1Helper.js';
 export * from './lobbyKick.js';
 export * from './knockoutEngine.js';
 export * from './duelEngine.js';

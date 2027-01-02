@@ -4,6 +4,7 @@ import { VOTE_COOLDOWN_MS, evaluateVoteClaim } from '../storage/economyLogic.js'
 import { logAuditEvent, logCurrencyUpdate } from './botLogBus.js';
 import { isValidHttpUrl } from './gifHelper.js';
 import { safeDefer, safeRespond } from './interactionReply.js';
+import { checkLockAccess } from './lockCommands.js';
 import { hasBotPermission } from './permissionHelper.js';
 function resolveVotePageUrl(interaction, configuredUrl) {
     if (configuredUrl && isValidHttpUrl(configuredUrl))
@@ -11,7 +12,7 @@ function resolveVotePageUrl(interaction, configuredUrl) {
     const envUrl = process.env.TOPGG_VOTE_URL?.trim();
     if (envUrl && isValidHttpUrl(envUrl))
         return envUrl;
-    const botId = interaction.client.user?.id || process.env.DISCORD_CLIENT_ID || '1586304512287707168';
+    const botId = interaction.client?.user?.id || process.env.DISCORD_CLIENT_ID || '1586304512287707168';
     return `https://top.gg/bot/${botId}/vote`;
 }
 async function checkTopggApiVoted(botId, userId, token) {
@@ -34,17 +35,23 @@ export async function handleVoteCommand(interaction, store) {
     const userId = interaction.user.id;
     const action = interaction.options.getString('action') ?? 'claim';
     const deferred = await safeDefer(interaction, action !== 'status');
-    const settings = await store.economy.getTopggSettings(guildId);
+    const [settings, voteLock] = await Promise.all([
+        store.economy.getTopggSettings(guildId),
+        checkLockAccess(store, guildId, 'vote'),
+    ]);
     const voteUrl = resolveVotePageUrl(interaction, settings.voteUrl);
-    if (!settings.unlocked) {
+    if (!voteLock.allowed) {
+        const isTest = voteLock.state === 'test';
         const embed = new EmbedBuilder()
-            .setColor(0x64748b)
-            .setTitle('🔒 Top.gg Voting Locked')
-            .setDescription('Top.gg voting & rewards are **currently locked** while **Blitz Football** awaits Top.gg bot verification.\n\n' +
-            `Once verified, you'll earn **${settings.rewardBsc.toLocaleString()}** ${BSC_EMOJI} every **12 hours**` +
-            (settings.weekendBonus ? ' (**2x on Weekends!**)' : '') +
-            ' and track your vote timer in `/cd`.')
-            .setFooter({ text: 'Admins can run /voteadmin unlock once Top.gg verification completes.' });
+            .setColor(isTest ? 0xf59e0b : 0x64748b)
+            .setTitle(isTest ? '🧪 Top.gg Voting in Testing Mode' : '🔒 Top.gg Voting Locked')
+            .setDescription(isTest
+            ? `${voteLock.reason}\n\nOnce public, you'll earn **${settings.rewardBsc.toLocaleString()}** ${BSC_EMOJI} every **12 hours**.`
+            : 'Top.gg voting & rewards are **currently locked** while **Blitz Football** awaits Top.gg bot verification.\n\n' +
+                `Once verified, you'll earn **${settings.rewardBsc.toLocaleString()}** ${BSC_EMOJI} every **12 hours**` +
+                (settings.weekendBonus ? ' (**2x on Weekends!**)' : '') +
+                ' and track your vote timer in `/cd`.')
+            .setFooter({ text: 'Admins can run /lock feature feature:vote state:unlock when ready.' });
         await safeRespond(interaction, { embeds: [embed], flags: MessageFlags.Ephemeral }, deferred);
         return;
     }
@@ -143,24 +150,19 @@ export async function handleVoteAdminCommand(interaction, store, ownerIds) {
     const sub = interaction.options.getSubcommand(true);
     const hasToken = Boolean(process.env.TOPGG_TOKEN?.trim());
     if (sub === 'status') {
-        const s = await store.economy.getTopggSettings(guildId);
+        const [s, voteLock] = await Promise.all([store.economy.getTopggSettings(guildId), checkLockAccess(store, guildId, 'vote')]);
         const url = resolveVotePageUrl(interaction, s.voteUrl);
         await interaction.editReply({
             embeds: [
                 new EmbedBuilder()
-                    .setColor(s.unlocked ? 0x22c55e : 0x64748b)
+                    .setColor(voteLock.state === 'unlock' ? 0x22c55e : voteLock.state === 'test' ? 0xf59e0b : 0x64748b)
                     .setTitle('🗳️ Top.gg Integration Status')
-                    .setDescription(`• **State:** ${s.unlocked ? '🟢 Unlocked' : '🔒 Locked (Pending verification)'}\n` +
+                    .setDescription(`• **State:** ${voteLock.state === 'unlock' ? '🟢 Unlocked' : voteLock.state === 'test' ? '🧪 Test Mode (Official Server Only)' : '🔒 Locked (Pending verification)'}\n` +
                     `• **Reward:** **${s.rewardBsc.toLocaleString()}** ${BSC_EMOJI} (Weekend 2x: ${s.weekendBonus ? 'ON' : 'OFF'})\n` +
                     `• **TOPGG_TOKEN:** ${hasToken ? '✅ Configured' : '❌ Missing in `.env`'}\n` +
                     `• **Vote URL:** ${url}`),
             ],
         });
-        return;
-    }
-    if (sub === 'lock') {
-        await store.economy.updateTopggSettings(guildId, { unlocked: false });
-        await interaction.editReply('🔒 **Top.gg Voting locked.** Users running `/vote` or `/cd` will see it as pending verification.');
         return;
     }
     if (sub === 'test_claim') {
@@ -179,12 +181,11 @@ export async function handleVoteAdminCommand(interaction, store, ownerIds) {
     const reward = interaction.options.getInteger('reward') ?? undefined;
     const weekendBonus = interaction.options.getBoolean('weekend_bonus') ?? undefined;
     const next = await store.economy.updateTopggSettings(guildId, {
-        ...(sub === 'unlock' ? { unlocked: true } : {}),
         ...(reward !== undefined ? { rewardBsc: reward } : {}),
         ...(weekendBonus !== undefined ? { weekendBonus } : {}),
         ...(url ? { voteUrl: url } : {}),
     });
-    await interaction.editReply(`${next.unlocked ? '🟢 **Top.gg Voting UNLOCKED!**' : '✅ **Top.gg Settings Updated**'}\n` +
+    await interaction.editReply(`✅ **Top.gg Settings Updated** *(Use \`/lock feature vote\` to lock/unlock/test)*\n` +
         `Reward: **${next.rewardBsc.toLocaleString()}** ${BSC_EMOJI} • Weekend 2x: ${next.weekendBonus ? 'ON' : 'OFF'}` +
         (!hasToken && next.unlocked ? '\n⚠️ Add `TOPGG_TOKEN=...` to `.env` before live player claims.' : ''));
 }

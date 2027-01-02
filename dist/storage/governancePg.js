@@ -198,7 +198,7 @@ export async function claimRankRewardsPg(pool, guildId, userId, grants, now = Da
         return { claimed, totalBsc, cash: Number(bal.rows[0]?.cash ?? 5000) };
     });
 }
-export async function transferCashPg(pool, guildId, fromId, toId, amount, now = Date.now()) {
+export async function transferCashPg(pool, guildId, fromId, toId, amount, now = Date.now(), ignoreLimit = false) {
     if (fromId === toId)
         return { ok: false, error: 'You cannot give BFC to yourself.' };
     const scope = toGlobalScope(guildId);
@@ -214,7 +214,7 @@ export async function transferCashPg(pool, guildId, fromId, toId, amount, now = 
         const recipCash = Number(rRow?.cash ?? 5000);
         const ev = evaluateGiveTransfer({
             senderCash, lastGiveAt: Number(sRow?.last_give_at ?? 0), amount,
-            giveLimitEnabled: gs.giveLimitEnabled !== false, giveLimitAmount: gs.giveLimitAmount ?? DEFAULT_GIVE_LIMIT_BSC, now,
+            giveLimitEnabled: !ignoreLimit && gs.giveLimitEnabled !== false, giveLimitAmount: gs.giveLimitAmount ?? DEFAULT_GIVE_LIMIT_BSC, now,
         });
         if (!ev.ok)
             return ev;

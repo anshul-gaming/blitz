@@ -1,23 +1,15 @@
 import { EmbedBuilder, MessageFlags } from 'discord.js';
 import { safeDefer, safeRespond } from './interactionReply.js';
-import { hasBotPermission } from './permissionHelper.js';
-export async function handleFantasyCommand(interaction, store, ownerIds) {
+import { checkLockAccess } from './lockCommands.js';
+export async function handleFantasyCommand(interaction, store, _ownerIds) {
     const guildId = interaction.guildId;
     const sub = interaction.options.getSubcommand(true);
-    if (sub === 'toggle') {
-        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-        if (!(await hasBotPermission(guildId, interaction.user.id, 'community', store, ownerIds))) {
-            await interaction.editReply('❌ Only the **Bot Owner** or **Community Admins** can toggle Fantasy League.');
+    if (sub === 'create') {
+        const acc = await checkLockAccess(store, guildId, 'fantasy');
+        if (!acc.allowed) {
+            await interaction.reply({ content: acc.reason, flags: MessageFlags.Ephemeral });
             return;
         }
-        const enabled = interaction.options.getBoolean('enabled', true);
-        await store.economy.setFantasyEnabled(guildId, enabled);
-        await interaction.editReply(enabled
-            ? '✅ **Fantasy League ON!** Completed matches now award Fantasy Points to drafted squads.'
-            : '⏸️ **Fantasy League OFF.**');
-        return;
-    }
-    if (sub === 'create') {
         const teamName = interaction.options.getString('name', true).trim().slice(0, 32);
         const p1 = interaction.options.getUser('player1', true);
         const p2 = interaction.options.getUser('player2', true);
@@ -42,20 +34,21 @@ export async function handleFantasyCommand(interaction, store, ownerIds) {
     if (sub === 'myteam') {
         const deferred = await safeDefer(interaction);
         const target = interaction.options.getUser('player') ?? interaction.user;
-        const [team, settings] = await Promise.all([
+        const [team, lock] = await Promise.all([
             store.economy.getFantasyTeam(guildId, target.id),
-            store.economy.getFantasySettings(guildId),
+            checkLockAccess(store, guildId, 'fantasy'),
         ]);
         if (!team) {
             await safeRespond(interaction, { content: `*${target.username} hasn't drafted a Fantasy team yet.* Run \`/fantasy create\`.`, flags: MessageFlags.Ephemeral }, deferred);
             return;
         }
+        const stateTag = lock.state === 'unlock' ? '🟢 Active' : lock.state === 'test' ? '🧪 Test Mode' : '🔴 Locked';
         await safeRespond(interaction, {
             embeds: [
                 new EmbedBuilder()
                     .setColor(0x38bdf8)
                     .setTitle(`🌟 ${team.teamName} (${target.username})`)
-                    .setDescription(`Status: ${settings.enabled ? '🟢 Active' : '🔴 Paused'} • Total Points: **${team.totalPoints.toFixed(1)}**\n\n` +
+                    .setDescription(`Status: ${stateTag} • Total Points: **${team.totalPoints.toFixed(1)}**\n\n` +
                     team.rosterIds.map((id, i) => `**${i + 1}.** <@${id}>`).join('\n')),
             ],
         }, deferred);

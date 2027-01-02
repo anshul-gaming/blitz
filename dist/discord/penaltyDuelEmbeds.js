@@ -44,12 +44,14 @@ export function formatPenaltyDuelScoreboard(duel, pendingEmoji = '⏳') {
 }
 export function buildChallengePayload(duel) {
     const expiresUnix = Math.floor(duel.expiresAt / 1000);
+    const bet = duel.betPerPlayer ?? 0;
+    const wagerLine = bet > 0 ? `\n💰 Bet: **${bet.toLocaleString()}** BFC each (Winner gets **${Math.floor(bet * 1.6).toLocaleString()}** BFC)` : '';
     const embed = new EmbedBuilder()
         .setColor(0xfacc15)
         .setTitle('🥅 1v1 Penalty Shootout Challenge!')
         .setDescription([
         `<@${duel.challenger.id}> challenges <@${duel.opponent.id}> to a **1v1 Penalty Shootout**!`,
-        '*Coin toss for kick order • Best of 5 (+ Sudden Death if tied).*',
+        `*Coin toss for kick order • Best of 5 (+ Sudden Death if tied).*${wagerLine}`,
         '',
         'Click a button below or type **`accept`** / **`reject`** in this channel.',
         '',
@@ -156,7 +158,7 @@ export function buildKickOutcomeEmbed(duel, rec) {
         embed.setThumbnail(thumbUrl);
     return embed;
 }
-export function buildFinalShootoutResultEmbed(duel, timedOutLast = false) {
+export function buildFinalShootoutResultEmbed(duel, timedOutLast = false, wagerLine) {
     const { first, second } = getPenaltyDuelOrder(duel);
     const firstPlayer = getPenaltyDuelActor(duel, first);
     const secondPlayer = getPenaltyDuelActor(duel, second);
@@ -177,6 +179,7 @@ export function buildFinalShootoutResultEmbed(duel, timedOutLast = false) {
     const sections = [
         timedOutLast ? `⏰ *Time expired on final kick (auto-Centre).*` : null,
         winnerLine,
+        wagerLine ?? null,
         '',
         formatPenaltyDuelScoreboard(duel, '⬜'),
         '',

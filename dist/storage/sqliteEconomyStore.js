@@ -5,6 +5,7 @@ import { claimTopggVoteRewardSqlite, getTopggSettingsSqlite, getTopggVoteSqlite,
 import { addBlacklistSqlite, addEconomyAdminSqlite, applyCappedDailyMatchBscSqlite, claimDueRemindersSqlite, claimRankRewardsSqlite, getClaimedRankRewardsSqlite, getGuildSettingsSqlite, getReminderEnabledSqlite, getVisitedStadiumsSqlite, isBlacklistedSqlite, isEconomyAdminSqlite, listBlacklistSqlite, listEconomyAdminsSqlite, recordVisitedStadiumSqlite, removeBlacklistSqlite, removeEconomyAdminSqlite, resetGuildDataSqlite, scheduleReminderSqlite, setReminderEnabledSqlite, transferCashSqlite, updateGuildSettingsSqlite, } from './governanceSqlite.js';
 import { clearCustomShopItemsSqlite, deleteCustomShopItemSqlite, listCustomShopItemsSqlite, upsertCustomShopItemSqlite, } from './customShopStore.js';
 import { tryTriggerLfmPingSqlite } from './lfmStore.js';
+import { escrowMinigameWagerSqlite, getMinigameStatsSqlite, recordMinigameOutcomesSqlite, settleMinigameWagerSqlite } from './minigameStoreSqlite.js';
 import { GLOBAL_SCOPE_ID, toGlobalScope } from './types.js';
 export class SqliteEconomyStore extends SqliteCommunityStore {
     sqliteDb;
@@ -73,8 +74,8 @@ export class SqliteEconomyStore extends SqliteCommunityStore {
         }
         return this.mapEconRow(row, scope, userId);
     }
-    async transferCash(g, fromId, toId, amount, now = Date.now()) {
-        return transferCashSqlite(this.sqliteDb, g, fromId, toId, amount, now);
+    async transferCash(g, fromId, toId, amount, now = Date.now(), ignoreLimit = false) {
+        return transferCashSqlite(this.sqliteDb, g, fromId, toId, amount, now, ignoreLimit);
     }
     async addCash(guildId, userId, deltaCash, deltaTokens = 0) {
         const scope = toGlobalScope(guildId);
@@ -225,4 +226,8 @@ export class SqliteEconomyStore extends SqliteCommunityStore {
     async claimRankRewards(g, u, grants, now = Date.now()) {
         return claimRankRewardsSqlite(this.sqliteDb, g, u, grants, now);
     }
+    async escrowMinigameWager(g, a, b, bet, now = Date.now()) { return escrowMinigameWagerSqlite(this.sqliteDb, g, a, b, bet, now); }
+    async settleMinigameWager(g, payouts, now = Date.now()) { settleMinigameWagerSqlite(this.sqliteDb, g, payouts, now); }
+    async getMinigameStats(g, u) { return getMinigameStatsSqlite(this.sqliteDb, g, u); }
+    async recordMinigameOutcomes(g, ups, now = Date.now()) { recordMinigameOutcomesSqlite(this.sqliteDb, g, ups, now); }
 }

@@ -27,7 +27,7 @@ export function isCasualBotLobbyMatch(match) {
 }
 /** Format human-readable mode/tournament badge text for cards, footers, and lobbies. */
 export function formatMatchTypeBadge(match) {
-    const size = match.teamSize === '5v5' ? ' 5v5' : '';
+    const size = match.solo1v1 ? ' 1v1' : match.teamSize === '5v5' ? ' 5v5' : '';
     const legTag = match.twoLeg ? ' • Leg 2' : '';
     if (!isTournamentMatch(match))
         return `${match.mode}${size} • Casual${legTag}`;

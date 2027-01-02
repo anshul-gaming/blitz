@@ -5,10 +5,10 @@ export const PERMISSION_LABELS = {
     gifs: 'GIFs (/gif)',
     images: 'Images (/image)',
     blacklist: 'Blacklist (/econadmin blacklist)',
-    community: 'Community (/profileadmin, /badgeadmin, /questadmin, /predictadmin, /voteadmin, /fantasy)',
-    moderation: 'Moderation (Limits, 5v5, Yeet, CH, Kick)',
+    community: 'Community (/profileadmin, /badgeadmin, /questadmin, /predictadmin, /voteadmin, /lock feature)',
+    moderation: 'Moderation (/lock mode/give_limit, Yeet, CH, Kick)',
     fillbots: 'Fillbots (/botadmin fillbots)',
-    limit: 'Give Limit Control (/econadmin limit)',
+    limit: 'Give Limit Control (/lock feature give_limit)',
     gift: 'Gift Rewards (/giftcoins, /giftavatar)',
 };
 export const ACCESS_PRESETS = {
@@ -50,12 +50,12 @@ export const ACCESS_PRESETS = {
     community: {
         label: 'Community & Staff (Badges/Quests/Vote/Profile)',
         permissions: ['community'],
-        summary: 'Manage badges, quests, predictions, Top.gg lock, fantasy & presets',
+        summary: 'Manage badges, quests, predictions, /lock feature (vote/fantasy) & presets',
     },
     moderation: {
-        label: 'Moderation (Limits/5v5/Yeet/CH/Kick/Fillbots)',
+        label: 'Moderation (Limits/Modes/Yeet/CH/Kick/Fillbots)',
         permissions: ['moderation', 'fillbots', 'limit'],
-        summary: 'Toggle 5v5/give limit, force-manage lobbies & fillbots',
+        summary: 'Use /lock mode, toggle give limit, force-manage lobbies & fillbots',
     },
     fillbots: {
         label: 'Fillbots Only (/botadmin fillbots)',
@@ -63,9 +63,9 @@ export const ACCESS_PRESETS = {
         summary: 'Fill open lobby slots with practice bots',
     },
     limit: {
-        label: 'Give Limit Only (/econadmin limit)',
+        label: 'Give Limit Only (/lock feature give_limit)',
         permissions: ['limit'],
-        summary: 'Toggle /give 30k transfer limit ON or OFF',
+        summary: 'Toggle /give 30k transfer limit ON, Test Mode, or Unlimited',
     },
     gift: {
         label: 'Gift Rewards (/giftcoins, /giftavatar)',

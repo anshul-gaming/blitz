@@ -8,6 +8,7 @@ import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
 import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
 import { getCrestOverrideUrls, getOptionalImage, getScoreboardCoverUrl, resolveLobbyImageKey } from './imageHelper.js';
 import { dispatchPostTransitionEffects } from './interactionHandlers.js';
+import { checkLockAccess } from './lockCommands.js';
 import { hasMatchAdminPower, sendStartVenueAndKickoffGraphics } from './matchPostEffects.js';
 import { buildMatchCreatedPayloadAsync, buildRatingsBreakdownPayloads, buildTimeLeftPayload } from './matchPreGameEmbeds.js';
 import { handleTeamMatchCommand } from './teamMatchCommands.js';
@@ -50,11 +51,12 @@ export async function executeMatchCommand(ctx, interaction) {
     const cmd = interaction.commandName;
     const existing = ctx.matches.get(channelId);
     if (cmd === 'create') {
-        const hasPenaltyDuel = 'penaltyDuels' in ctx && ctx.penaltyDuels?.activeDuels.has(channelId);
-        if (existing || hasPenaltyDuel) {
+        const ext = ctx;
+        const busyDuel = ext.penaltyDuels?.activeDuels.has(channelId) || ext.arcadeDuels?.activeDuels.has(channelId) || ext.minigames?.hasPendingChallenge(channelId);
+        if (existing || busyDuel) {
             await replyEphemeralError(interaction, existing
                 ? `A match is already active in <#${channelId}>. Use \`/yeet\` here first, or start a match in another channel.`
-                : `A 1v1 \`/penalty\` shootout is active in <#${channelId}>. Use \`/yeet\` here first or pick another channel.`);
+                : `A 1v1 minigame is active in <#${channelId}>. Use \`/yeet\` here first or pick another channel.`);
             return;
         }
         const rawMode = interaction.options.getString('mode');
@@ -64,10 +66,9 @@ export async function executeMatchCommand(ctx, interaction) {
         const teamSize = rawSize === '5v5' ? '5v5' : '3v3';
         const matchType = rawType === 'Tournament' ? 'Tournament' : 'Casual';
         if (teamSize === '5v5') {
-            const gs = await ctx.store.economy.getGuildSettings(guildId);
-            if (!gs.fiveVFiveEnabled) {
-                return replyEphemeralError(interaction, '🔒 **5v5 is currently disabled** while 3v3 is focused. Play `3v3`, or ask an Owner/Bot Admin to unlock it with `/econadmin fivevfive enabled:True`.');
-            }
+            const lock = await checkLockAccess(ctx.store, guildId, '5v5');
+            if (!lock.allowed)
+                return replyEphemeralError(interaction, lock.reason);
         }
         const channelName = interaction.channel && 'name' in interaction.channel && typeof interaction.channel.name === 'string'
             ? interaction.channel.name
@@ -104,17 +105,21 @@ export async function executeMatchCommand(ctx, interaction) {
         return;
     }
     if (!existing) {
-        if (cmd === 'yeet' && 'penaltyDuels' in ctx) {
-            const pd = ctx.penaltyDuels;
-            if (pd?.activeDuels.has(channelId)) {
-                await pd.handleYeetCommand(interaction);
+        if (cmd === 'yeet') {
+            const ext = ctx;
+            if (ext.penaltyDuels?.activeDuels.has(channelId))
+                return void (await ext.penaltyDuels.handleYeetCommand(interaction));
+            if (ext.arcadeDuels?.activeDuels.has(channelId))
+                return void (await ext.arcadeDuels.handleYeetCommand(interaction));
+            if (await ext.minigames?.handleYeetPending(interaction))
                 return;
-            }
         }
         await replyEphemeralError(interaction, 'No active match in this channel. Run `/create mode:Classic`.');
         return;
     }
     if (cmd === 'join') {
+        if (existing.solo1v1)
+            return replyEphemeralError(interaction, '❌ Cannot join a locked **1v1 Full Match**.');
         const res = joinMatch(existing, toUserIdentity(interaction.user));
         if (!res.ok)
             return replyEphemeralError(interaction, `❌ ${res.error}`);
@@ -142,6 +147,8 @@ export async function executeMatchCommand(ctx, interaction) {
         return;
     }
     if (cmd === 'leave') {
+        if (existing.solo1v1)
+            return replyEphemeralError(interaction, '❌ Cannot leave a locked **1v1 Full Match** (use `/yeet` to forfeit/cancel).');
         const res = leaveMatch(existing, interaction.user.id);
         if (!res.ok)
             return replyEphemeralError(interaction, `❌ ${res.error}`);
@@ -167,6 +174,8 @@ export async function executeMatchCommand(ctx, interaction) {
         return;
     }
     if (cmd === 'formation') {
+        if (existing.solo1v1)
+            return replyEphemeralError(interaction, '❌ Formations only apply in 5v5 matches.');
         const shape = interaction.options.getString('shape', true);
         const isOwner = Boolean(ctx.ownerIds?.has(interaction.user.id));
         const res = setFormation5v5(existing, interaction.user.id, shape, isOwner);
@@ -196,7 +205,8 @@ export async function executeMatchCommand(ctx, interaction) {
     }
     if (cmd === 'yeet') {
         const isAdmin = await hasMatchAdminPower(guildId, interaction.user.id, interaction.memberPermissions, ctx.store, ctx.ownerIds);
-        if (interaction.user.id !== existing.hostId && !isAdmin) {
+        const isSoloPart = Boolean(existing.solo1v1 && (interaction.user.id === existing.solo1v1.player1Id || interaction.user.id === existing.solo1v1.player2Id));
+        if (interaction.user.id !== existing.hostId && !isAdmin && !isSoloPart) {
             return replyEphemeralError(interaction, '❌ Host/Admin only.');
         }
         await replySuccess(interaction, buildYeetConfirmPayload(existing));

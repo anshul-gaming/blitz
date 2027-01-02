@@ -6,6 +6,7 @@ export function createPenaltyDuel(params) {
         channelId: params.channelId,
         challenger: params.challenger,
         opponent: params.opponent,
+        betPerPlayer: params.betPerPlayer ?? 0,
         status: 'PENDING_ACCEPT',
         stage: 'ACCEPT',
         tossWinnerSlot: null,

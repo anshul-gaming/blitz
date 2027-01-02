@@ -35,6 +35,10 @@ async function refreshPromptAfterRosterChange(ctx, match) {
 export async function handleTeamMatchCommand(ctx, interaction, existing, helpers) {
     const cmd = interaction.commandName;
     const guildId = interaction.guildId;
+    if (existing.solo1v1 && (cmd === 'ch' || cmd === 'kick' || cmd === 'swap' || cmd === 'cc' || cmd === 'sub' || cmd === 'subconfirm')) {
+        await helpers.replyEphemeralError(interaction, '❌ Roster swaps/kicks/subs are disabled in **1v1 Full Match**.');
+        return true;
+    }
     if (cmd === 'ch') {
         const targetUser = interaction.options.getUser('player', true);
         if (targetUser.bot) {

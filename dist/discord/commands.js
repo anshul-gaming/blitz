@@ -1,8 +1,10 @@
 import { SlashCommandBuilder } from 'discord.js';
-import { GIF_EVENT_GROUPS } from '../engine/constants.js';
+import { GIF_EVENT_GROUPS, MAX_MINIGAME_BET_BFC, MIN_MINIGAME_BET_BFC } from '../engine/constants.js';
 import { botadminCommandBuilder } from './botAdminCommands.js';
 import { extraCommandBuilders } from './commandDefsEconomy.js';
+import { lockCommandBuilder } from './lockCommands.js';
 import { logsetupCommandBuilder } from './logAdminCommands.js';
+import { minigameCommandBuilder } from './minigameCommands.js';
 import { tournamentCommandBuilder } from './tournamentCommands.js';
 import { twolegCommandBuilder } from './twoLegCommands.js';
 const GIF_CATEGORY_CHOICES = GIF_EVENT_GROUPS.map((g) => ({ name: `${g.label} (${g.keys.length})`, value: g.id }));
@@ -67,7 +69,9 @@ export const commandBuilders = [
     new SlashCommandBuilder()
         .setName('penalty')
         .setDescription('Challenge a player to a 1v1 Penalty Shootout')
-        .addUserOption((o) => o.setName('opponent').setDescription('Player to challenge').setRequired(true)),
+        .addUserOption((o) => o.setName('opponent').setDescription('Player to challenge').setRequired(true))
+        .addIntegerOption((o) => o.setName('bet').setDescription('Optional BFC wager (10,000 - 50,000; omit for free)').setRequired(false).setMinValue(MIN_MINIGAME_BET_BFC).setMaxValue(MAX_MINIGAME_BET_BFC)),
+    minigameCommandBuilder,
     new SlashCommandBuilder().setName('yeet').setDescription('Cancel match or active 1v1 /penalty shootout (AFK / Host / Admin)'),
     new SlashCommandBuilder().setName('toss').setDescription('Coin toss for Centre / Side kickoff'),
     new SlashCommandBuilder().setName('start').setDescription('Start the match (Host only)'),
@@ -161,6 +165,7 @@ export const commandBuilders = [
         .addSubcommand((sub) => sub.setName('list').setDescription('List configured GIFs'))
         .addSubcommand((sub) => sub.setName('defaults').setDescription('Fill any unset interaction GIF slots with curated pro-football defaults')),
     botadminCommandBuilder,
+    lockCommandBuilder,
     logsetupCommandBuilder,
     tournamentCommandBuilder,
     twolegCommandBuilder,

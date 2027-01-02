@@ -1,9 +1,11 @@
 import { EmbedBuilder, MessageFlags } from 'discord.js';
+import { OFFICIAL_TEST_GUILD_ID } from '../engine/constants.js';
 import { BSC_EMOJI, TOKEN_EMOJI } from '../engine/shopCatalog.js';
 import { DAY_MS, GIVE_COOLDOWN_MS, MONTH_MS, WEEK_MS, evaluatePeriodClaim, evaluateVoteClaim } from '../storage/economyLogic.js';
 import { resolveSafeDisplayName } from '../renderers/avatarCache.js';
 import { logCurrencyUpdate } from './botLogBus.js';
 import { safeDefer, safeRespond } from './interactionReply.js';
+import { checkLockAccess, getLockState } from './lockCommands.js';
 export { handleQuestsCommand } from './questCommands.js';
 function formatPeriodCooldownBlock(label, cmdName, econ, kind, now) {
     const ev = evaluatePeriodClaim(econ, kind, now);
@@ -21,13 +23,16 @@ export async function handleBalanceOrClaimCommand(interaction, store) {
         const target = interaction.options.getUser('player') ?? interaction.user;
         const safeName = resolveSafeDisplayName(target.displayName || target.globalName, target.username);
         const now = Date.now();
-        const [econ, voteSettings, voteRec] = await Promise.all([
+        const [econ, voteSettings, voteRec, voteLock] = await Promise.all([
             store.economy.getEconomy(guildId, target.id, now),
             store.economy.getTopggSettings(guildId),
             store.economy.getTopggVote(guildId, target.id),
+            checkLockAccess(store, guildId, 'vote'),
         ]);
-        let voteBlock = '🗳️ **Top.gg Vote** (`/vote`)\n🔒 **Locked** *(Pending verification)*';
-        if (voteSettings.unlocked) {
+        let voteBlock = voteLock.state === 'test'
+            ? `🗳️ **Top.gg Vote** (\`/vote\`)\n🧪 **Testing Mode** *(Server \`${OFFICIAL_TEST_GUILD_ID}\` only)*`
+            : '🗳️ **Top.gg Vote** (`/vote`)\n🔒 **Locked** *(Pending verification)*';
+        if (voteLock.allowed) {
             const vc = evaluateVoteClaim(voteRec.lastVoteAt, voteRec.voteStreak, voteSettings.rewardBsc, voteSettings.weekendBonus, now);
             if (vc.ok) {
                 voteBlock = `🗳️ **Top.gg Vote** (\`/vote\`)\n✅ **Ready!** (+**${vc.amount.toLocaleString()}** ${BSC_EMOJI})`;
@@ -69,7 +74,9 @@ export async function handleBalanceOrClaimCommand(interaction, store) {
             return;
         }
         const now = Date.now();
-        const res = await store.economy.transferCash(guildId, interaction.user.id, target.id, amount, now);
+        const giveState = await getLockState(store, guildId, 'give_limit');
+        const ignoreLimit = giveState === 'test' && guildId === OFFICIAL_TEST_GUILD_ID;
+        const res = await store.economy.transferCash(guildId, interaction.user.id, target.id, amount, now, ignoreLimit);
         if (!res.ok) {
             const cdMsg = res.nextAt ? ` Next transfer available <t:${Math.floor(res.nextAt / 1000)}:R>.` : '';
             await safeRespond(interaction, { content: `❌ ${res.error}${cdMsg}`, flags: MessageFlags.Ephemeral }, deferred);

@@ -134,10 +134,11 @@ export function buildActivePhasePayload(match, timeoutUnixSec) {
     if (match.subPhase === 'SHOOTING' && match.shooting) {
         const sh = match.shooting;
         const shooter = resolveSlotByNumberOrPos(match, sh.shootingTeam, sh.shooterRole, sh.shooterSlot);
+        const tag = match.solo1v1 ? ` (${sh.shooterRole})` : '';
         const embed = new EmbedBuilder()
             .setColor(UI_THEME.embedWarning)
-            .setAuthor({ name: `${clockLabel} · Shooting Chance` })
-            .setDescription(`👟 ${formatPlayerMention(match, shooter.userId)} select shot placement (**${sh.options.length}** options)${timerLine}`);
+            .setAuthor({ name: `${clockLabel} · Shooting Chance${tag}` })
+            .setDescription(`👟 ${formatPlayerMention(match, shooter.userId)}${tag} select shot placement (**${sh.options.length}** options)${timerLine}`);
         const menu = new StringSelectMenuBuilder()
             .setCustomId(`blitz:${match.id}:shoot`)
             .setPlaceholder(`${shooter.displayName} · Choose corner`)
@@ -158,10 +159,11 @@ export function buildActivePhasePayload(match, timeoutUnixSec) {
             ? `\nTried: ~~${sv.triedOptions.join('~~, ~~')}~~`
             : '';
         const rainNote = match.matchVenue?.weather === 'Rain' && sv.context !== 'PENALTY' ? ' · 🌧️ Rain (Try #2+→Corner)' : '';
+        const tag = match.solo1v1 ? ` (${sv.saverRole})` : '';
         const embed = new EmbedBuilder()
             .setColor(UI_THEME.embedDanger)
-            .setAuthor({ name: `${clockLabel} · Save Attempt ${sv.attempt}/${sv.maxAttempts}` })
-            .setDescription(`🧤 ${formatPlayerMention(match, saver.userId)} predict the shot${rainNote}${triedNote}${timerLine}`);
+            .setAuthor({ name: `${clockLabel} · Save Attempt ${sv.attempt}/${sv.maxAttempts}${tag}` })
+            .setDescription(`🧤 ${formatPlayerMention(match, saver.userId)}${tag} predict the shot${rainNote}${triedNote}${timerLine}`);
         const menu = new StringSelectMenuBuilder()
             .setCustomId(`blitz:${match.id}:save`)
             .setPlaceholder(`${saver.displayName} · Save try ${sv.attempt}/${sv.maxAttempts}`)
@@ -177,10 +179,11 @@ export function buildActivePhasePayload(match, timeoutUnixSec) {
         const cp = match.cornerPass;
         const taker = resolveSlotByNumberOrPos(match, cp.attackingTeam, cp.takerRole, cp.takerSlot);
         const isIndirectFk = cp.kind === 'INDIRECT_FK';
+        const tag = match.solo1v1 ? ` (${cp.takerRole})` : '';
         const embed = new EmbedBuilder()
             .setColor(UI_THEME.embedWarning)
-            .setAuthor({ name: `${clockLabel} · ${isIndirectFk ? 'Indirect Free Kick' : 'Corner Kick'}` })
-            .setDescription(`🚩 ${formatPlayerMention(match, taker.userId)} ${isIndirectFk ? 'pick teammate pass (5)' : 'pick delivery'}${timerLine}`);
+            .setAuthor({ name: `${clockLabel} · ${isIndirectFk ? 'Indirect Free Kick' : 'Corner Kick'}${tag}` })
+            .setDescription(`🚩 ${formatPlayerMention(match, taker.userId)}${tag} ${isIndirectFk ? 'pick teammate pass (5)' : 'pick delivery'}${timerLine}`);
         const menu = new StringSelectMenuBuilder()
             .setCustomId(`blitz:${match.id}:corner_pass`)
             .setPlaceholder(`${taker.displayName} · ${isIndirectFk ? 'Free Kick Pass' : 'Delivery'}`)

@@ -7,6 +7,7 @@ import { handleGifAutocomplete } from './adminCommands.js';
 import { handleGiftAvatarAutocomplete, handleGiftCommand } from './giftCommands.js';
 import { handleHallOfFameCommand } from './hallOfFameCommands.js';
 import { handleImageAutocomplete, handleImageCommand } from './imageCommands.js';
+import { handleLockCommand } from './lockCommands.js';
 import { handleProfileAutocomplete } from './profileCommands.js';
 import { handleShopAdminAutocomplete, handleShopAdminCommand } from './shopAdminCommands.js';
 import { handleShopAndInventoryCommand, handleShopAutocomplete } from './shopCommands.js';
@@ -54,6 +55,10 @@ export async function routeExtraSlashCommand(interaction, store, ownerIds) {
     }
     if (cmd === 'econadmin') {
         await handleEconAdminCommand(interaction, store, ownerIds);
+        return true;
+    }
+    if (cmd === 'lock') {
+        await handleLockCommand(interaction, store, ownerIds);
         return true;
     }
     if (cmd === 'giftcoins' || cmd === 'giftavatar') {

@@ -7,6 +7,7 @@ import { getChampionsRankPoints, getGlobalRankPoints, resolveRankTier } from '..
 import { computeUnlockedMilestoneBadgeIds } from '../engine/shopCatalog.js';
 import { UI_THEME } from '../renderers/broadcastTheme.js';
 import { renderModernProfileCard } from '../renderers/profileCardCanvas.js';
+import { buildProfileTabRow } from './minigameProfileEmbeds.js';
 import { computeBadges, computeSeasonRankTier } from './profileRanks.js';
 const DEFAULT_BIO = 'I love playing Blitz Football!';
 const PROFILE_ASSETS_DIR = path.resolve(process.cwd(), 'assets', 'profiles');
@@ -107,7 +108,8 @@ export function buildRichProfileEmbed(params) {
 }
 export async function buildProfileDisplayPayload(params) {
     if (params.profile.profileDesign === 'legacy') {
-        return buildRichProfilePayload(params);
+        const legacy = buildRichProfilePayload(params);
+        return { ...legacy, components: [buildProfileTabRow(params.userId, 'main')] };
     }
     const s = params.stats ?? emptyStats(params.guildId, params.userId, params.username);
     const rankTier = computeSeasonRankTier(s);
@@ -131,7 +133,7 @@ export async function buildProfileDisplayPayload(params) {
         .setAuthor({ name: `${params.username} · Player Profile` })
         .setImage('attachment://profile_card.webp')
         .setFooter({ text: 'Blitz Football', iconURL: params.botIconUrl });
-    return { embeds: [embed], files };
+    return { embeds: [embed], files, components: [buildProfileTabRow(params.userId, 'main')] };
 }
 export function buildTournamentProfilePayload(params) {
     const s = params.stats ?? emptyStats(params.guildId, params.userId, params.username);

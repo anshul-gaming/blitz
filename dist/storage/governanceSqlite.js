@@ -175,7 +175,7 @@ export function claimRankRewardsSqlite(db, guildId, userId, grants, now = Date.n
         throw err;
     }
 }
-export function transferCashSqlite(db, guildId, fromId, toId, amount, now = Date.now()) {
+export function transferCashSqlite(db, guildId, fromId, toId, amount, now = Date.now(), ignoreLimit = false) {
     if (fromId === toId)
         return { ok: false, error: 'You cannot give BFC to yourself.' };
     const scope = toGlobalScope(guildId);
@@ -191,7 +191,7 @@ export function transferCashSqlite(db, guildId, fromId, toId, amount, now = Date
         const recipCash = Number(rRow.cash ?? 5000);
         const ev = evaluateGiveTransfer({
             senderCash, lastGiveAt: Number(sRow.last_give_at ?? 0), amount,
-            giveLimitEnabled: gs.giveLimitEnabled !== false, giveLimitAmount: gs.giveLimitAmount ?? DEFAULT_GIVE_LIMIT_BSC, now,
+            giveLimitEnabled: !ignoreLimit && gs.giveLimitEnabled !== false, giveLimitAmount: gs.giveLimitAmount ?? DEFAULT_GIVE_LIMIT_BSC, now,
         });
         if (!ev.ok) {
             db.exec('COMMIT');

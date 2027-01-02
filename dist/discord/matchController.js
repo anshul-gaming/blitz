@@ -8,7 +8,10 @@ import { handleHelpButton, handleHelpCommand } from './helpCommands.js';
 import { routeAutocomplete, routeExtraSlashCommand } from './extraCommandRouter.js';
 import { capturePreMatchSnapshots } from './hallOfFameService.js';
 import { handleImpactButton, handleImpactMessageReply, handleImpactSelectMenu } from './matchImpactService.js';
+import { ArcadeDuelController } from './arcadeDuelController.js';
 import { PenaltyDuelController } from './penaltyDuelController.js';
+import { MinigameCoordinator } from './minigameCommands.js';
+import { handleProfileTabSelect } from './minigameProfileEmbeds.js';
 import { handleLeaderboardCommand, handleLeaderboardSelect } from './leaderboardCommands.js';
 import { logAuditEvent, logMatchSummary } from './botLogBus.js';
 import { handleLogSetupCommand } from './logAdminCommands.js';
@@ -37,6 +40,8 @@ export class MatchController {
     preFinishSnapshots = new Map();
     timerMgr;
     penaltyDuels;
+    arcadeDuels;
+    minigames;
     ownerIds = new Set();
     logService = null;
     constructor(client, store, config, logger) {
@@ -45,6 +50,8 @@ export class MatchController {
         this.config = config;
         this.logger = logger;
         this.penaltyDuels = new PenaltyDuelController(this);
+        this.arcadeDuels = new ArcadeDuelController(this);
+        this.minigames = new MinigameCoordinator(this);
         this.timerMgr = new MatchTimerManager(config, {
             enqueue: (ch, work) => this.enqueue(ch, work),
             onBotTurn: (ch, id, key) => runBotAutoStep(this, ch, id, key),
@@ -59,6 +66,9 @@ export class MatchController {
     refreshOwnerIds() {
         this.ownerIds = resolveOwnerIds(this.config, this.client);
         this.logger.info({ owners: [...this.ownerIds] }, 'Resolved bot owner IDs');
+    }
+    getBotAvatarUrl() {
+        return this.client.user?.displayAvatarURL?.({ size: 256 });
     }
     async restoreMatches() {
         const saved = await this.store.loadAllActiveMatches();
@@ -94,10 +104,7 @@ export class MatchController {
     scheduleTimersForMatch(match) {
         this.timerMgr.schedule(match);
     }
-    clearAllTimers() {
-        this.timerMgr.clearAll();
-        this.penaltyDuels.clearAllTimers();
-    }
+    clearAllTimers() { this.timerMgr.clearAll(); this.penaltyDuels.clearAllTimers(); this.arcadeDuels.clearAllTimers(); this.minigames.clearAllTimers(); }
     async handleTurnWarning(channelId, matchId, expectedTurn, expectedSub, remainingSec) {
         const match = this.matches.get(channelId);
         if (!match || match.id !== matchId || match.turn !== expectedTurn)
@@ -227,6 +234,8 @@ export class MatchController {
             return handleGifCommand(interaction, this.store, this.ownerIds);
         if (cmd === 'penalty')
             return this.penaltyDuels.handleSlashCommand(interaction);
+        if (cmd === 'minigame')
+            return this.minigames.handleSlashCommand(interaction);
         if (cmd === 'lfm' || cmd === 'lfmadmin')
             return handleLfmCommand(this, interaction);
         if (cmd === 'twoleg') {
@@ -235,9 +244,7 @@ export class MatchController {
             return this.enqueue(interaction.channelId, () => handleTwoLegCommand(this, interaction));
         }
         if (cmd === 'botadmin') {
-            if (interaction.options.getSubcommand() === 'fillbots')
-                return handleFillBotsCommand(this, interaction);
-            return handleBotAdminCommand(interaction, this.store, this.ownerIds);
+            return interaction.options.getSubcommand() === 'fillbots' ? handleFillBotsCommand(this, interaction) : handleBotAdminCommand(interaction, this.store, this.ownerIds);
         }
         if (cmd === 'logsetup')
             return handleLogSetupCommand(interaction, this.store, this.ownerIds, this.logService);
@@ -259,7 +266,7 @@ export class MatchController {
             ]);
             const params = {
                 guildId: interaction.guildId, userId: target.id, username: resolveSafeDisplayName(target.displayName || target.globalName, target.username),
-                discordAvatarUrl: target.displayAvatarURL({ size: 512 }), botIconUrl: this.client.user?.displayAvatarURL({ size: 256 }), stats, profile, badgeIds,
+                discordAvatarUrl: target.displayAvatarURL({ size: 512 }), botIconUrl: this.getBotAvatarUrl(), stats, profile, badgeIds,
             };
             return void (await interaction.editReply(cmd === 'tprofile' ? buildTournamentProfilePayload(params) : await buildProfileDisplayPayload(params)));
         }
@@ -287,6 +294,10 @@ export class MatchController {
             return handleImpactButton(interaction, this.store);
         if (interaction.customId.startsWith('pen1v1:'))
             return this.penaltyDuels.handleButton(interaction);
+        if (interaction.customId.startsWith('arc1v1:'))
+            return this.arcadeDuels.handleButton(interaction);
+        if (interaction.customId.startsWith('mini1v1:'))
+            return this.minigames.handleButton(interaction);
         return handleButtonInteraction(this, interaction);
     }
     handleModalSubmit(interaction) {
@@ -297,14 +308,20 @@ export class MatchController {
             return handleGifPickerSelect(interaction, this.store, this.ownerIds);
         if (interaction.customId === 'blitz_lb:metric')
             return handleLeaderboardSelect(interaction, this.store);
+        if (interaction.customId.startsWith('blitz_profile:tab:'))
+            return handleProfileTabSelect(interaction, this.store, this.client);
         if (interaction.customId.startsWith('blitz_impact:'))
             return handleImpactSelectMenu(interaction, this.store);
         if (interaction.customId.startsWith('pen1v1:'))
             return this.penaltyDuels.handleSelectMenu(interaction);
+        if (interaction.customId.startsWith('arc1v1:'))
+            return this.arcadeDuels.handleSelectMenu(interaction);
         return handleSelectMenuInteraction(this, interaction);
     }
     async handleMessage(message) {
         if (await this.penaltyDuels.handleTextResponse(message))
+            return;
+        if (await this.arcadeDuels.handleTextResponse(message))
             return;
         await handleImpactMessageReply(message, this.store);
     }

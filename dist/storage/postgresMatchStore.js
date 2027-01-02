@@ -113,7 +113,7 @@ export class PostgresMatchStore {
                 s1, s2, winnerTeam, match.turn, match.startedAt, match.finishedAt ?? Date.now(), JSON.stringify(match.stats),
             ]);
             const isTourney = isOfficialTournamentMatch(match);
-            const rows = isCasualBotLobbyMatch(match)
+            const rows = isCasualBotLobbyMatch(match) || Boolean(match.solo1v1)
                 ? []
                 : getParticipatingPlayerStats(match).filter((s) => !s.userId.startsWith('bot_'));
             if (rows.length > 0) {
