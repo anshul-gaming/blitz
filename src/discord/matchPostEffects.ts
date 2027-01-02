@@ -5,7 +5,7 @@ import { getPenaltyComboGifUrl, isStockShootoutGifUrl } from '../engine/defaultG
 import { getRequiredPlayerCount } from '../engine/fiveVfiveEngine.js';
 import { BSC_EMOJI } from '../engine/shopCatalog.js';
 import {
-  canShowLivescore, evaluateHiddenBadgeUnlocks, getBotTurnStepKey, isCasualBotLobbyMatch, isOfficialTournamentMatch, joinMatch, prelockBotDuelSidesIfMixed,
+  canShowLivescore, evaluateHiddenBadgeUnlocks, getBotTurnStepKey, getMatchTurnTimeoutSeconds, isCasualBotLobbyMatch, isOfficialTournamentMatch, joinMatch, prelockBotDuelSidesIfMixed,
 } from '../engine/stateMachine.js';
 import { MATCH_CASH_PAYOUTS_ENABLED, computeMatchRewards, getIstDateKey, getIstWeekKey, getUtcDateKey } from '../engine/matchRewards.js';
 import { computeMvpUserId, type IMatchStore } from '../storage/types.js';
@@ -62,7 +62,7 @@ export async function sendPendingHumanPromptIfReady(
   if (match.status === 'IN_PROGRESS') {
     prelockBotDuelSidesIfMixed(match);
     if (getBotTurnStepKey(match)) return;
-    const timeoutUnix = Math.floor(Date.now() / 1000) + ctx.config.TURN_TIMEOUT_SECONDS;
+    const timeoutUnix = Math.floor(Date.now() / 1000) + getMatchTurnTimeoutSeconds(match, ctx.config.TURN_TIMEOUT_SECONDS);
     const prompt = await buildActivePhasePromptAsync(match, timeoutUnix, await getOptionalImage(ctx.store, match.guildId, 'vs_cover'));
     if (prompt) {
       const msg = await channel.send(prompt);
@@ -162,7 +162,14 @@ export async function sendStartVenueAndKickoffGraphics(
 export { resolvePersonalizedCelebrationGif } from './celebrationHelper.js';
 
 export function resolveTurnOutcomeGif(res: EngineResult, fallbackGif: string | null): string | null {
-  if (res.shootoutKickResult && res.gifEvent !== 'shootout_goal' && res.gifEvent !== 'shootout_save' && isStockShootoutGifUrl(fallbackGif)) {
+  if (
+    res.shootoutKickResult &&
+    res.gifEvent !== 'shootout_goal' &&
+    res.gifEvent !== 'shootout_save' &&
+    res.gifEvent !== 'shootout_afk_miss' &&
+    res.gifEvent !== 'shootout_afk_goal' &&
+    isStockShootoutGifUrl(fallbackGif)
+  ) {
     return getPenaltyComboGifUrl(res.shootoutKickResult.shotDir, res.shootoutKickResult.diveDir);
   }
   return fallbackGif;

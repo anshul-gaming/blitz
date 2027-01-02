@@ -2,7 +2,7 @@ import { MessageFlags, type ButtonInteraction, type StringSelectMenuInteraction,
 import type { AppConfig } from '../config.js';
 import { SHOOTOUT_WINDOW_SECONDS } from '../engine/constants.js';
 import {
-  agreeHalftimeResume, chooseTossOption, getAggregateScores, getBotTurnStepKey, pickSetPiecePlayer,
+  agreeHalftimeResume, chooseTossOption, getAggregateScores, getBotTurnStepKey, getMatchTurnTimeoutSeconds, pickSetPiecePlayer,
   resumeSecondHalf, selectFreeKickMode, submitCornerInterceptChoice, submitCornerPass, submitDuelChoice,
   submitKickoff, submitSaveAttempt, submitShotChoice, yeetMatch,
 } from '../engine/stateMachine.js';
@@ -93,7 +93,7 @@ async function handleInPlaceOrFinalize(
   lockMsg?: string,
 ): Promise<void> {
   if (!res.phaseChanged && !getBotTurnStepKey(match)) {
-    const timeoutUnix = Math.floor(Date.now() / 1000) + ctx.config.TURN_TIMEOUT_SECONDS;
+    const timeoutUnix = Math.floor(Date.now() / 1000) + getMatchTurnTimeoutSeconds(match, ctx.config.TURN_TIMEOUT_SECONDS);
     const updated = await buildActivePhasePromptAsync(match, timeoutUnix, await getOptionalImage(ctx.store, match.guildId, 'vs_cover'));
     if (updated) await interaction.editReply(updated).catch(() => {});
     if (lockMsg) await interaction.followUp({ content: lockMsg, flags: MessageFlags.Ephemeral });

@@ -1,7 +1,7 @@
 import { MessageFlags, type ChatInputCommandInteraction } from 'discord.js';
 import { SHOOTOUT_WINDOW_SECONDS } from '../engine/constants.js';
 import {
-  changeCaptain, changeHost, changeTeamName, confirmSubstitution, kickPlayer, requestSubstitution, swapPlayers, type UserIdentity,
+  changeCaptain, changeHost, changeTeamName, confirmSubstitution, getMatchTurnTimeoutSeconds, kickPlayer, requestSubstitution, swapPlayers, type UserIdentity,
 } from '../engine/stateMachine.js';
 import type { MatchState, Position, SlotNumber, TeamId } from '../types/match.js';
 import {
@@ -54,7 +54,7 @@ async function refreshPromptAfterRosterChange(ctx: ControllerContext, match: Mat
       ? buildShootoutPromptPayload(match, Math.floor(Date.now() / 1000) + SHOOTOUT_WINDOW_SECONDS)
       : await buildActivePhasePromptAsync(
           match,
-          Math.floor(Date.now() / 1000) + ctx.config.TURN_TIMEOUT_SECONDS,
+          Math.floor(Date.now() / 1000) + getMatchTurnTimeoutSeconds(match, ctx.config.TURN_TIMEOUT_SECONDS),
           await getOptionalImage(ctx.store, match.guildId, 'vs_cover'),
         );
   if (prompt) {

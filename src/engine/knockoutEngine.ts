@@ -1,18 +1,12 @@
 import { TOTAL_EXTRA_TIME_TURNS, TOTAL_TURNS, oppositeTeam } from './constants.js';
 import { FIVE_V_FIVE_TOTAL_ET_TURNS, FIVE_V_FIVE_TOTAL_TURNS } from './fiveVfiveTables.js';
+import { formatShootoutKickHeadline, resolveShootoutAfkTimeout, resolveShootoutOutcomeGifKey } from './afkTimeoutHelper.js';
 import { getSlot, getTeamCaptain, pushEvent, resolveSlotByNumberOrPos } from './matchUtils.js';
 import { isTournamentMatch } from './matchVisibility.js';
 import { resolveTwoLegFulltimeOrShootout } from './twoLegEngine.js';
 import type {
-  EngineResult,
-  GifEventKey,
-  MatchState,
-  Position,
-  ShootoutDirection,
-  ShootoutKickRecord,
-  ShootoutState,
-  SlotNumber,
-  TeamId,
+  EngineResult, GifEventKey, MatchState, PlayerSlot, Position,
+  ShootoutDirection, ShootoutKickRecord, ShootoutState, SlotNumber, TeamId,
 } from '../types/match.js';
 
 const ALL_ROLES: readonly Position[] = ['ATK', 'MID', 'DEF'];
@@ -188,25 +182,34 @@ function resolveWinner(so: ShootoutState): TeamId | null {
   return null;
 }
 
-export function submitShootoutSave(match: MatchState, actorId: string, diveDir: ShootoutDirection, now = Date.now()): EngineResult {
-  const so = match.shootout;
-  if (match.status !== 'PENALTY_SHOOTOUT' || !so || so.stage !== 'DEF_PICK' || !so.chosenDirection) {
-    return { ok: false, error: 'Defender dive is not active.', events: [] };
-  }
+function completeShootoutKick(
+  match: MatchState,
+  scored: boolean,
+  shotDir: ShootoutDirection,
+  diveDir: ShootoutDirection,
+  now: number,
+  opts?: {
+    afkOutcome?: ShootoutKickRecord['afkOutcome'];
+    shooterSlot?: PlayerSlot;
+    saverSlot?: PlayerSlot;
+    extraEvents?: string[];
+  },
+): EngineResult {
+  const so = match.shootout!;
   const defTeam = oppositeTeam(so.kickingTeam);
-  const saver = getSlot(match, defTeam, 'DEF');
-  if (actorId !== saver.userId) return { ok: false, error: `Only **${saver.displayName}** (DEF) can dive.`, events: [] };
+  const shooter = opts?.shooterSlot ?? resolveSlotByNumberOrPos(match, so.kickingTeam, so.shooterRole!, so.shooterSlot ?? undefined);
+  const saver = opts?.saverSlot ?? getSlot(match, defTeam, 'DEF');
 
-  const shooter = resolveSlotByNumberOrPos(match, so.kickingTeam, so.shooterRole!, so.shooterSlot ?? undefined);
-  const scored = diveDir !== so.chosenDirection;
   so.kicksTaken[so.kickingTeam] += 1;
   if (scored) {
     so.scores[so.kickingTeam] += 1;
     match.stats[shooter.userId]!.penaltyGoals += 1;
   } else {
     match.stats[shooter.userId]!.penaltiesLost += 1;
-    match.stats[saver.userId]!.penaltySaves += 1;
-    match.stats[saver.userId]!.saves += 1;
+    if (opts?.afkOutcome !== 'STRIKER_AFK') {
+      match.stats[saver.userId]!.penaltySaves += 1;
+      match.stats[saver.userId]!.saves += 1;
+    }
   }
 
   const used = so.usedRolesThisCycle[so.kickingTeam];
@@ -218,29 +221,21 @@ export function submitShootoutSave(match: MatchState, actorId: string, diveDir: 
 
   const rec: ShootoutKickRecord = {
     round: so.round, team: so.kickingTeam, shooterId: shooter.userId, shooterName: shooter.displayName,
-    saverId: saver.userId, scored, shotDir: so.chosenDirection, diveDir,
+    saverId: saver.userId, scored, shotDir, diveDir, ...(opts?.afkOutcome ? { afkOutcome: opts.afkOutcome } : {}),
   };
   so.history.push(rec);
 
   const isTourney = isTournamentMatch(match);
   const events: string[] = [];
-  const label = isTourney
-    ? scored
-      ? `⚽ **SCORED!** **${shooter.displayName}** converts the penalty!`
-      : `🧤 **SAVED!** **${saver.displayName}** saves the penalty!`
-    : scored
-      ? `⚽ **SCORED!** **${shooter.displayName}** placed **${so.chosenDirection}** (GK dived **${diveDir}**)!`
-      : `🧤 **SAVED!** **${saver.displayName}** saved **${so.chosenDirection}** (GK dived **${diveDir}**)!`;
+  const label = formatShootoutKickHeadline(scored, shooter.displayName, saver.displayName, shotDir, diveDir, isTourney, opts?.afkOutcome);
   pushEvent(match, events, `${label} • Pens: **${match.teams[1].name} ${so.scores[1]} - ${so.scores[2]} ${match.teams[2].name}**`);
+  if (opts?.extraEvents?.length) {
+    events.push(...opts.extraEvents);
+    match.eventLog.push(...opts.extraEvents);
+  }
 
   const winner = resolveWinner(so);
-  const dirGif = (
-    isTourney
-      ? scored
-        ? 'shootout_goal'
-        : 'shootout_save'
-      : `shootout_${so.chosenDirection.toLowerCase()}_${scored ? 'goal' : 'miss'}`
-  ) as GifEventKey;
+  const dirGif = resolveShootoutOutcomeGifKey(isTourney, scored, shotDir, opts?.afkOutcome);
   if (winner) {
     so.winnerTeam = winner;
     match.status = 'FINISHED';
@@ -272,6 +267,21 @@ export function submitShootoutSave(match: MatchState, actorId: string, diveDir: 
   };
 }
 
+export function submitShootoutSave(match: MatchState, actorId: string, diveDir: ShootoutDirection, now = Date.now()): EngineResult {
+  const so = match.shootout;
+  if (match.status !== 'PENALTY_SHOOTOUT' || !so || so.stage !== 'DEF_PICK' || !so.chosenDirection) {
+    return { ok: false, error: 'Defender dive is not active.', events: [] };
+  }
+  const defTeam = oppositeTeam(so.kickingTeam);
+  const saver = getSlot(match, defTeam, 'DEF');
+  if (actorId !== saver.userId) return { ok: false, error: `Only **${saver.displayName}** (DEF) can dive.`, events: [] };
+
+  const shooter = resolveSlotByNumberOrPos(match, so.kickingTeam, so.shooterRole!, so.shooterSlot ?? undefined);
+  return completeShootoutKick(match, diveDir !== so.chosenDirection, so.chosenDirection, diveDir, now, {
+    shooterSlot: shooter, saverSlot: saver,
+  });
+}
+
 export function forceResolveShootoutTimeout(match: MatchState, now = Date.now()): EngineResult {
   const so = match.shootout;
   if (match.status !== 'PENALTY_SHOOTOUT' || !so) return { ok: false, error: 'Shootout not active.', events: [] };
@@ -282,6 +292,5 @@ export function forceResolveShootoutTimeout(match: MatchState, now = Date.now())
     }
     return pickShootoutTaker(match, cap.userId, getEligibleShootoutRoles(match, so.kickingTeam)[0]!);
   }
-  if (so.stage === 'STRIKER_PICK') return submitShootoutShot(match, so.shooterUserId!, 'CENTRE');
-  return submitShootoutSave(match, getSlot(match, oppositeTeam(so.kickingTeam), 'DEF').userId, 'CENTRE', now);
+  return resolveShootoutAfkTimeout(match, now, completeShootoutKick);
 }

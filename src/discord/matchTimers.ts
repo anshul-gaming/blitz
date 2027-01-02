@@ -5,6 +5,8 @@ import {
   LOBBY_WARNING_MS,
   getBotTurnStepKey,
   getDuelOptionSet,
+  getMatchTurnTimeoutSeconds,
+  getMatchWarningTiming,
   getSlot,
   getTeamCaptain,
   resolveSlotByNumberOrPos,
@@ -94,15 +96,19 @@ export class MatchTimerManager {
     }
 
     if (match.status === 'IN_PROGRESS') {
-      const totalSec = this.config.TURN_TIMEOUT_SECONDS;
-      if (totalSec >= 30) {
-        const warnAfterSec = Math.min(40, Math.max(10, totalSec - 20));
-        const remSec = totalSec - warnAfterSec;
+      const totalSec = getMatchTurnTimeoutSeconds(match, this.config.TURN_TIMEOUT_SECONDS);
+      const warnTiming = getMatchWarningTiming(totalSec);
+      if (warnTiming) {
         const expTurn = match.turn;
         const expSub = match.subPhase;
         this.warningTimers.set(
           ch,
-          this.scheduleGuarded(ch, token, warnAfterSec * 1000, () => this.cb.onTurnWarning(ch, match.id, expTurn, expSub, remSec)),
+          this.scheduleGuarded(
+            ch,
+            token,
+            warnTiming.warnAfterSec * 1000,
+            () => this.cb.onTurnWarning(ch, match.id, expTurn, expSub, warnTiming.remainingSec),
+          ),
         );
       }
       this.timers.set(ch, this.scheduleGuarded(ch, token, totalSec * 1000, () => this.cb.onPhaseTimeout(ch, match.id)));

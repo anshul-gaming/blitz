@@ -7,19 +7,6 @@ import { tournamentCommandBuilder } from './tournamentCommands.js';
 import { twolegCommandBuilder } from './twoLegCommands.js';
 
 const GIF_CATEGORY_CHOICES = GIF_EVENT_GROUPS.map((g) => ({ name: `${g.label} (${g.keys.length})`, value: g.id }));
-
-const SLOT_CHOICES = [
-  { name: '1 - Team 1 Slot 1 (ATK / LW)', value: 1 },
-  { name: '2 - Team 1 Slot 2 (MID / RW)', value: 2 },
-  { name: '3 - Team 1 Slot 3 (DEF / CM|LM)', value: 3 },
-  { name: '4 - Team 2 Slot 1 / T1 Slot 4 (5v5)', value: 4 },
-  { name: '5 - Team 2 Slot 2 / T1 Slot 5 (5v5)', value: 5 },
-  { name: '6 - Team 2 Slot 3 / T2 Slot 1 (5v5)', value: 6 },
-  { name: '7 - Team 2 Slot 2 (5v5)', value: 7 },
-  { name: '8 - Team 2 Slot 3 (5v5)', value: 8 },
-  { name: '9 - Team 2 Slot 4 (5v5)', value: 9 },
-  { name: '10 - Team 2 Slot 5 (5v5)', value: 10 },
-];
 const POS_CHOICES = [{ name: 'Attack (ATK)', value: 'ATK' }, { name: 'Midfield (MID)', value: 'MID' }, { name: 'Defence (DEF)', value: 'DEF' }];
 const TEAM_CHOICES = [{ name: 'Team 1', value: 1 }, { name: 'Team 2', value: 2 }];
 const PRESET_KIND_CHOICES = [{ name: 'Avatar', value: 'avatar' }, { name: 'Banner', value: 'banner' }];
@@ -63,7 +50,7 @@ export const commandBuilders = [
     .setDescription('Kick a player or bot from pre-match lobby (Host / Admin)')
     .addUserOption((o) => o.setName('player').setDescription('Player to kick from the lobby').setRequired(false))
     .addIntegerOption((o) =>
-      o.setName('slot').setDescription('Slot number to kick (3v3: 1-6, 5v5: 1-10)').setRequired(false).addChoices(...SLOT_CHOICES),
+      o.setName('slot').setDescription('Slot to kick (auto-detects 3v3 or 5v5)').setRequired(false).setMinValue(1).setMaxValue(10).setAutocomplete(true),
     ),
   new SlashCommandBuilder().setName('lineup').setDescription('View the current match lineup (works in lobby and live)'),
   new SlashCommandBuilder().setName('livescore').setDescription('Show Live Match Score (unlocked when full)'),
@@ -71,8 +58,8 @@ export const commandBuilders = [
   new SlashCommandBuilder()
     .setName('swap')
     .setDescription('Swap slots (Pre-match or 2m Half-Time only; Captain: own team)')
-    .addIntegerOption((o) => o.setName('player1').setDescription('Slot (3v3: 1-6, 5v5: 1-10)').setRequired(true).addChoices(...SLOT_CHOICES))
-    .addIntegerOption((o) => o.setName('player2').setDescription('Slot (3v3: 1-6, 5v5: 1-10)').setRequired(true).addChoices(...SLOT_CHOICES)),
+    .addIntegerOption((o) => o.setName('player1').setDescription('First position/slot to swap (auto-detects 3v3 or 5v5)').setRequired(true).setMinValue(1).setMaxValue(10).setAutocomplete(true))
+    .addIntegerOption((o) => o.setName('player2').setDescription('Second position/slot to swap (auto-detects 3v3 or 5v5)').setRequired(true).setMinValue(1).setMaxValue(10).setAutocomplete(true)),
 
   new SlashCommandBuilder()
     .setName('cc')
@@ -96,7 +83,7 @@ export const commandBuilders = [
     .setDescription('Request a player substitution (Captain or Owner; incoming player must /subconfirm)')
     .addStringOption((o) => o.setName('pos').setDescription('Position').setRequired(true).addChoices(...POS_CHOICES))
     .addUserOption((o) => o.setName('player').setDescription('Incoming player').setRequired(true))
-    .addIntegerOption((o) => o.setName('slot').setDescription('Exact 5v5 slot 1-10 (optional)').setRequired(false).addChoices(...SLOT_CHOICES))
+    .addIntegerOption((o) => o.setName('slot').setDescription('Exact slot (optional; auto-detects 3v3 or 5v5)').setRequired(false).setMinValue(1).setMaxValue(10).setAutocomplete(true))
     .addIntegerOption((o) => o.setName('team').setDescription('Target team override (Bot Owner / optional)').setRequired(false).addChoices(...TEAM_CHOICES)),
 
   new SlashCommandBuilder().setName('subconfirm').setDescription('Confirm a pending substitution request to enter the match'),
