@@ -1,5 +1,5 @@
 import { MessageFlags } from 'discord.js';
-import { agreeHalftimeResume, chooseTossOption, getAggregateScores, getBotTurnStepKey, pickSetPiecePlayer, resumeSecondHalf, selectFreeKickMode, submitCornerInterceptChoice, submitCornerPass, submitDuelChoice, submitKickoff, submitSaveAttempt, submitShotChoice, yeetMatch, } from '../engine/stateMachine.js';
+import { agreeHalftimeResume, chooseTossOption, getAggregateScores, getBotTurnStepKey, getMatchTurnTimeoutSeconds, pickSetPiecePlayer, resumeSecondHalf, selectFreeKickMode, submitCornerInterceptChoice, submitCornerPass, submitDuelChoice, submitKickoff, submitSaveAttempt, submitShotChoice, yeetMatch, } from '../engine/stateMachine.js';
 import { buildActivePhasePromptAsync, buildFulltimeRawStatsPayload, buildFulltimeSummaryPayload, buildHalftimePayload, buildLivescorePayloadAsync, buildShootoutBeginNoticePayload, buildTurnOutcomePayload, handleShootoutAction, } from './embeds.js';
 import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
 import { buildForfeitNoticePayload, getCrestOverrideUrls, getOptionalImage, getScoreboardCoverUrl } from './imageHelper.js';
@@ -55,7 +55,7 @@ export async function dispatchPostTransitionEffects(ctx, channel, match, res, de
 }
 async function handleInPlaceOrFinalize(ctx, interaction, match, res, lockMsg) {
     if (!res.phaseChanged && !getBotTurnStepKey(match)) {
-        const timeoutUnix = Math.floor(Date.now() / 1000) + ctx.config.TURN_TIMEOUT_SECONDS;
+        const timeoutUnix = Math.floor(Date.now() / 1000) + getMatchTurnTimeoutSeconds(match, ctx.config.TURN_TIMEOUT_SECONDS);
         const updated = await buildActivePhasePromptAsync(match, timeoutUnix, await getOptionalImage(ctx.store, match.guildId, 'vs_cover'));
         if (updated)
             await interaction.editReply(updated).catch(() => { });

@@ -1,3 +1,4 @@
+import { handleCornerInterceptAfkTimeout, handleCornerPassAfkTimeout, handleSavingAfkTimeout, handleShootingAfkTimeout, } from './afkTimeoutHelper.js';
 import { CORNER_PASS_BY_ROLE, oppositeTeam } from './constants.js';
 import { forceResolveDuelTimeout } from './duelEngine.js';
 import { build5v5CornerInterceptorQueue, build5v5CornerPassSetup, get212DualDefSavers, getTeamSlots5v5, is5v5Match, } from './fiveVfiveEngine.js';
@@ -219,15 +220,11 @@ export function submitCornerInterceptChoice(match, actorId, guess, now = Date.no
     }
     return resolveSequentialCornerGuess(match, actorId, guess, now);
 }
-export function forceResolveCornerInterceptTimeout(match, now = Date.now()) {
+export function forceResolveCornerInterceptTimeout(match, _now = Date.now()) {
     if (match.status !== 'IN_PROGRESS' || match.subPhase !== 'CORNER_INTERCEPT' || !match.cornerIntercept) {
         return { ok: false, error: 'No corner interception active.', events: [] };
     }
-    const ci = match.cornerIntercept;
-    const defendingTeam = oppositeTeam(ci.attackingTeam);
-    const activeSlot = resolveSlotByNumberOrPos(match, defendingTeam, ci.currentRole, ci.currentSlot);
-    const fallback = ci.options.find((o) => !ci.triedOptions.includes(o)) ?? ci.options[0];
-    return resolveSequentialCornerGuess(match, activeSlot.userId, fallback, now);
+    return handleCornerInterceptAfkTimeout(match);
 }
 export function forceResolveActivePhaseTimeout(match, now = Date.now()) {
     if (match.status !== 'IN_PROGRESS')
@@ -246,16 +243,13 @@ export function forceResolveActivePhaseTimeout(match, now = Date.now()) {
             return pickSetPiecePlayer(match, capId, fallbackArg);
         }
         case 'SHOOTING':
-            return submitShotChoice(match, match.shooting.shooterUserId, match.shooting.options[0]);
-        case 'SAVING': {
-            const sv = match.saving;
-            const next = sv.options.find((o) => !sv.triedOptions.includes(o)) ?? sv.options[0];
-            return submitSaveAttempt(match, sv.saverUserId, next, now);
-        }
+            return handleShootingAfkTimeout(match, now);
+        case 'SAVING':
+            return handleSavingAfkTimeout(match, now);
         case 'CORNER_PASS':
-            return submitCornerPass(match, match.cornerPass.takerUserId, match.cornerPass.options[0]);
+            return handleCornerPassAfkTimeout(match, now);
         case 'CORNER_INTERCEPT':
-            return forceResolveCornerInterceptTimeout(match, now);
+            return handleCornerInterceptAfkTimeout(match);
         default:
             return { ok: false, error: 'No active phase.', events: [] };
     }

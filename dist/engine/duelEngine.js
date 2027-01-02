@@ -1,3 +1,4 @@
+import { recordPlayerAfk } from './afkTimeoutHelper.js';
 import { formatShortClockMinute } from './clock.js';
 import { oppositeTeam } from './constants.js';
 import { DUEL_CONFIG, SHOT_TRIGGER_MAP, formatFacingGuessNote, getPossessionOptionIds, getSuccessTransition, resolvePossessionForfeitTimeout, resolveTakeoverDuelKind, validateFacingChoices } from './duelTables.js';
@@ -81,10 +82,20 @@ export function forceResolveDuelTimeout(match, now = Date.now()) {
     const duel = match.duel;
     const optSet = getDuelOptionSet(match);
     if (!duel.possessionChoice) {
-        return resolvePossessionForfeitTimeout(match, optSet.zone, optSet.possessionSlot, optSet.effectiveFacingSlot, optSet.effectiveFacingRole, optSet.isEmergencyCover, now);
+        const carrierTeam = duel.possessingTeam;
+        const carrierId = optSet.possessionSlot.userId;
+        const res = resolvePossessionForfeitTimeout(match, optSet.zone, optSet.possessionSlot, optSet.effectiveFacingSlot, optSet.effectiveFacingRole, optSet.isEmergencyCover, now);
+        if (res.ok)
+            recordPlayerAfk(match, carrierTeam, carrierId, res.events);
+        return res;
     }
+    const defTeam = oppositeTeam(duel.possessingTeam);
+    const facUserId = optSet.effectiveFacingSlot.userId;
     const markerAfkForfeit = !duel.facingChoice && !(duel.facingChoices && duel.facingChoices.length > 0);
-    return resolveDuel(match, optSet, optSet.possessionSlot, optSet.effectiveFacingSlot, now, markerAfkForfeit);
+    const res = resolveDuel(match, optSet, optSet.possessionSlot, optSet.effectiveFacingSlot, now, markerAfkForfeit);
+    if (res.ok && markerAfkForfeit)
+        recordPlayerAfk(match, defTeam, facUserId, res.events);
+    return res;
 }
 function resolveDuel(match, optSet, posSlot, facSlot, now, markerAfkForfeit = false) {
     const duel = match.duel;

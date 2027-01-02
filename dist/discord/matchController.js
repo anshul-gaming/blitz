@@ -175,7 +175,7 @@ export class MatchController {
             return;
         const res = forceResolveShootoutTimeout(match);
         if (res.ok)
-            await this.finishTimerTransition(channelId, match, res, false);
+            await this.finishTimerTransition(channelId, match, res, Boolean(res.shootoutKickResult));
     }
     consumePreMatchSnapshots(matchId) {
         const snap = this.preFinishSnapshots.get(matchId);
@@ -309,6 +309,6 @@ export class MatchController {
         await handleImpactMessageReply(message, this.store);
     }
     handleAutocomplete(interaction) {
-        return routeAutocomplete(interaction, this.store, this.ownerIds);
+        return routeAutocomplete(interaction, this.store, this.ownerIds, this.matches.get(interaction.channelId) ?? null);
     }
 }

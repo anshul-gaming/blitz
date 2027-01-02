@@ -39,7 +39,10 @@ const COMPACT_TITLES = {
     long_shot: 'Long Shot',
     timed_shot: 'Timed Shot',
     shot: 'Shot Taken',
+    shot_missed: 'Shot Missed (AFK)',
     kicking: 'Shot Taken',
+    corner_wasted: 'Set Piece Wasted (AFK)',
+    corner_afk_skip: 'Defender Skipped (AFK)',
     free_kick_taken: 'Direct Free Kick',
     free_kick_cross: 'Indirect Free Kick',
     free_kick_cross_cleared: 'Free Kick Cleared',
@@ -142,13 +145,16 @@ export function buildTurnOutcomePayload(match, res, gifUrl) {
     if (res.triggeredGoal?.assistId && !finalDescLines.some((l) => l.toLowerCase().includes('assist'))) {
         finalDescLines.push(`${ASSIST_EMOJI} **Assist:** ${formatPlayerMention(match, res.triggeredGoal.assistId)}`);
     }
-    const title = (res.gifEvent ? COMPACT_TITLES[res.gifEvent] : undefined) ?? 'Match Action';
+    const title = (res.gifEvent ? COMPACT_TITLES[res.gifEvent] : undefined) ??
+        (res.embedFooterNote ? 'Goalkeeper AFK' : 'Match Action');
     const actor = findActorSlot(match, res.actorUserId);
     const color = res.triggeredGoal
         ? UI_THEME.embedLive
-        : res.gifEvent === 'foul_card' || res.gifEvent?.includes('forfeit')
+        : res.gifEvent === 'foul_card' || Boolean(res.embedFooterNote) || res.gifEvent?.includes('forfeit')
             ? UI_THEME.embedDanger
-            : UI_THEME.embedBrand;
+            : res.gifEvent === 'shot_missed' || res.gifEvent === 'corner_wasted' || res.gifEvent === 'corner_afk_skip'
+                ? UI_THEME.embedWarning
+                : UI_THEME.embedBrand;
     const bodyText = finalDescLines
         .map((l, idx) => (idx > 0 && l.startsWith('⚽ **Kick-Off') ? `\n${l}` : l))
         .join('\n');
@@ -162,6 +168,9 @@ export function buildTurnOutcomePayload(match, res, gifUrl) {
         bodyText,
         guesses.length ? `\n${guesses.join(' · ')}` : null,
     ].filter(Boolean).join('\n') || 'Action resolved.');
+    if (res.embedFooterNote) {
+        embed.setFooter({ text: res.embedFooterNote });
+    }
     if (shotChosen) {
         const triesText = gkTries.length ? `\`${gkTries.join(' · ')}\`` : '*None*';
         embed.addFields({ name: '🎯 Shot', value: `\`${shotChosen}\``, inline: true }, { name: '🧤 GK Tries', value: triesText, inline: true });

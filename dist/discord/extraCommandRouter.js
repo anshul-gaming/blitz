@@ -1,3 +1,4 @@
+import { handleSlotAutocomplete } from './slotAutocomplete.js';
 import { handleBadgeAutocomplete, handleBadgesCommand, handlePredictCommand } from './badgeAndPredictCommands.js';
 import { handleBalanceOrClaimCommand, handleQuestsCommand } from './economyCommands.js';
 import { handleEconAdminCommand, handleRemindersCommand } from './econAdminCommands.js';
@@ -81,9 +82,12 @@ export async function routeExtraSlashCommand(interaction, store, ownerIds) {
     }
     return false;
 }
-export async function routeAutocomplete(interaction, store, ownerIds) {
+export async function routeAutocomplete(interaction, store, ownerIds, activeMatch) {
     try {
-        if (interaction.commandName === 'gif')
+        if (interaction.commandName === 'swap' || interaction.commandName === 'kick' || interaction.commandName === 'sub') {
+            await handleSlotAutocomplete(interaction, ownerIds, activeMatch);
+        }
+        else if (interaction.commandName === 'gif')
             await handleGifAutocomplete(interaction);
         else if (interaction.commandName === 'image')
             await handleImageAutocomplete(interaction);

@@ -1,5 +1,5 @@
 import { SHOOTOUT_WINDOW_SECONDS } from '../engine/constants.js';
-import { changeCaptain, changeHost, changeTeamName, confirmSubstitution, kickPlayer, requestSubstitution, swapPlayers, } from '../engine/stateMachine.js';
+import { changeCaptain, changeHost, changeTeamName, confirmSubstitution, getMatchTurnTimeoutSeconds, kickPlayer, requestSubstitution, swapPlayers, } from '../engine/stateMachine.js';
 import { buildActivePhasePromptAsync, buildCaptainChangeNoticeText, buildHalftimePayload, buildHostChangeNoticeText, buildLivescorePayloadAsync, buildShootoutPromptPayload, buildSwapNoticeText, buildTeamRenameNoticeText, } from './embeds.js';
 import { attachGifToPayload, resolveGifFromStore } from './gifHelper.js';
 import { getCrestOverrideUrls, getOptionalImage, getScoreboardCoverUrl } from './imageHelper.js';
@@ -23,7 +23,7 @@ async function refreshPromptAfterRosterChange(ctx, match) {
     }
     const prompt = match.status === 'PENALTY_SHOOTOUT'
         ? buildShootoutPromptPayload(match, Math.floor(Date.now() / 1000) + SHOOTOUT_WINDOW_SECONDS)
-        : await buildActivePhasePromptAsync(match, Math.floor(Date.now() / 1000) + ctx.config.TURN_TIMEOUT_SECONDS, await getOptionalImage(ctx.store, match.guildId, 'vs_cover'));
+        : await buildActivePhasePromptAsync(match, Math.floor(Date.now() / 1000) + getMatchTurnTimeoutSeconds(match, ctx.config.TURN_TIMEOUT_SECONDS), await getOptionalImage(ctx.store, match.guildId, 'vs_cover'));
     if (prompt) {
         const sent = await ch.send(prompt).catch(() => null);
         if (sent && 'id' in sent) {

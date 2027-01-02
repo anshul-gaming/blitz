@@ -2,6 +2,7 @@ export const TOTAL_TURNS = 28;
 export const HALFTIME_TURN = 14;
 export const EXTRA_TIME_HALF_TURN = 32;
 export const TOTAL_EXTRA_TIME_TURNS = 36;
+export const CASUAL_TURN_TIMEOUT_SECONDS = 30;
 export const SHOOTOUT_WINDOW_SECONDS = 30;
 export const SLOT_MAPPING = {
     1: { team: 1, position: 'ATK' },
@@ -185,6 +186,11 @@ export const GIF_EVENT_CHOICES = [
     { name: 'Coin Toss', value: 'toss' },
     { name: 'Substitution', value: 'sub' },
     { name: 'Match Yeeted / Cancelled', value: 'yeet' },
+    { name: 'Shot Missed / Timed Out (AFK)', value: 'shot_missed' },
+    { name: 'Corner / FK Overhit (AFK)', value: 'corner_wasted' },
+    { name: 'Corner / FK Defender Skipped (AFK)', value: 'corner_afk_skip' },
+    { name: 'Shootout Miss (Kicker AFK)', value: 'shootout_afk_miss' },
+    { name: 'Shootout Goal (Keeper AFK)', value: 'shootout_afk_goal' },
 ];
 export const GIF_EVENT_GROUPS = [
     { id: 'kickoff', label: '⚽ Kick-Off & Dribbles', keys: ['kickoff', 'kickoff_mid', 'kickoff_def', 'dribble', 'keep', 'keep_hold', 'steam_through'] },
@@ -211,4 +217,9 @@ export const GIF_EVENT_GROUPS = [
     { id: 'shootout', label: '🎯 Shootout', keys: ['shootout_kick', 'shootout_goal', 'shootout_save', 'shootout_left_goal', 'shootout_left_miss', 'shootout_centre_goal', 'shootout_centre_miss', 'shootout_right_goal', 'shootout_right_miss'] },
     { id: 'shots_saves', label: '🧤 Shots & Saves', keys: ['kicking', 'save', 'longshot_save', 'corner_save', 'dribble_shot_corner'] },
     { id: 'goals_flow', label: '🏆 Goals & Match Flow', keys: ['goal', 'long_shot_goal', 'timed_shot_goal', 'halftime', 'fulltime', 'toss', 'sub', 'yeet'] },
+    {
+        id: 'afk_misses',
+        label: '⏰ Misses & AFK Timeouts',
+        keys: ['shot_missed', 'corner_wasted', 'corner_afk_skip', 'shootout_afk_miss', 'shootout_afk_goal'],
+    },
 ];

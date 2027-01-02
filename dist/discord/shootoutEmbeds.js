@@ -42,17 +42,25 @@ export function buildMatchShootoutOutcomePayload(match, rec, gifUrl) {
     const shooter = Object.values(match.slots).find((s) => s?.userId === rec.shooterId);
     const roundText = rec.round > 5 ? `Sudden Death • Round ${rec.round}` : `Round ${rec.round}/5`;
     const keeperName = saver?.displayName ?? 'Keeper';
-    const headline = rec.scored
-        ? `**${rec.shooterName}** scored against **${keeperName}**!`
-        : `**${keeperName}** saved **${rec.shooterName}**'s penalty!`;
+    const headline = rec.afkOutcome === 'STRIKER_AFK'
+        ? `⏰ **${rec.shooterName}** timed out (AFK) — missed the penalty!`
+        : rec.afkOutcome === 'DEF_AFK'
+            ? `⏰ **${keeperName}** was AFK — **${rec.shooterName}** converts automatically!`
+            : rec.scored
+                ? `**${rec.shooterName}** scored against **${keeperName}**!`
+                : `**${keeperName}** saved **${rec.shooterName}**'s penalty!`;
     const lines = [headline];
-    if (!isTournamentMatch(match)) {
+    if (!isTournamentMatch(match) && !rec.afkOutcome) {
         lines.push('', `👟 Shot: **${dirText(rec.shotDir)}**  •  🧤 Dive: **${dirText(rec.diveDir)}**`);
     }
     lines.push('', formatShootoutBoard(match, match.status === 'FINISHED' ? '⬜' : '⏳'));
     const embed = new EmbedBuilder()
         .setColor(rec.scored ? 0x22c55e : 0xef4444)
-        .setTitle(rec.scored ? `⚽ Penalty Scored! • ${roundText}` : `🧤 Penalty Saved! • ${roundText}`)
+        .setTitle(rec.afkOutcome === 'STRIKER_AFK'
+        ? `⏰ Penalty Missed! • ${roundText}`
+        : rec.scored
+            ? `⚽ Penalty Scored! • ${roundText}`
+            : `🧤 Penalty Saved! • ${roundText}`)
         .setDescription(lines.join('\n'))
         .setFooter({ text: 'Blitz Football • Match Penalty Shootout' });
     const thumb = rec.scored ? shooter?.avatarUrl : saver?.avatarUrl;
