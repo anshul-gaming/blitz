@@ -270,4 +270,20 @@ describe('Matchups, Keep Upgrades, Tackles & Interceptions', () => {
     expect(submitDuelChoice(match, 'u5', 'FACING', 'DRIBBLE').ok).toBe(true);
     expect(match.duel?.kind).toBe('ATK_VS_DEF');
   });
+
+  it('resets defReturningTurns on Free Kick / Penalty fouls so DEF saves with 3 tries instead of MID with 2', () => {
+    const m = startAtKickoff('PASS_TO_DEF');
+    m.teams[1].defReturningTurns = 2;
+    m.duel = { kind: 'MID_VS_MID', possessingTeam: 2, possessionRole: 'MID', facingRole: 'MID', keepUpgrade: null, possessionChoice: null, facingChoice: null };
+    submitDuelChoice(m, 'u5', 'POSSESSION', 'PASS_TO_ATK');
+    submitDuelChoice(m, 'u2', 'FACING', 'TACKLE');
+    expect(m.captainPick?.kind).toBe('FREE_KICK');
+    expect(m.teams[1].defReturningTurns).toBe(0);
+
+    pickSetPiecePlayer(m, 'u4', 'ATK');
+    submitShotChoice(m, 'u4', 'Curve');
+    expect(m.saving?.saverRole).toBe('DEF');
+    expect(m.saving?.saverUserId).toBe('u3');
+    expect(m.saving?.maxAttempts).toBe(3);
+  });
 });
