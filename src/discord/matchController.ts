@@ -12,7 +12,10 @@ import { handleHelpButton, handleHelpCommand } from './helpCommands.js';
 import { routeAutocomplete, routeExtraSlashCommand } from './extraCommandRouter.js';
 import { capturePreMatchSnapshots, type PreMatchPlayerSnapshot } from './hallOfFameService.js';
 import { handleImpactButton, handleImpactMessageReply, handleImpactSelectMenu } from './matchImpactService.js';
+import { ArcadeDuelController } from './arcadeDuelController.js';
 import { PenaltyDuelController } from './penaltyDuelController.js';
+import { MinigameCoordinator } from './minigameCommands.js';
+import { handleProfileTabSelect } from './minigameProfileEmbeds.js';
 import { handleLeaderboardCommand, handleLeaderboardSelect } from './leaderboardCommands.js';
 import { logAuditEvent, logMatchSummary } from './botLogBus.js';
 import type { BotLogService } from './botLogService.js';
@@ -39,11 +42,15 @@ export class MatchController implements ControllerContext {
   private readonly preFinishSnapshots = new Map<string, Map<string, PreMatchPlayerSnapshot>>();
   private readonly timerMgr: MatchTimerManager;
   readonly penaltyDuels: PenaltyDuelController;
+  readonly arcadeDuels: ArcadeDuelController;
+  readonly minigames: MinigameCoordinator;
   ownerIds = new Set<string>();
   logService: BotLogService | null = null;
 
   constructor(private readonly client: Client, readonly store: IMatchStore, readonly config: AppConfig, private readonly logger: Logger) {
     this.penaltyDuels = new PenaltyDuelController(this);
+    this.arcadeDuels = new ArcadeDuelController(this);
+    this.minigames = new MinigameCoordinator(this);
     this.timerMgr = new MatchTimerManager(config, {
       enqueue: (ch, work) => this.enqueue(ch, work),
       onBotTurn: (ch, id, key) => runBotAutoStep(this, ch, id, key),
@@ -59,6 +66,10 @@ export class MatchController implements ControllerContext {
   refreshOwnerIds(): void {
     this.ownerIds = resolveOwnerIds(this.config, this.client);
     this.logger.info({ owners: [...this.ownerIds] }, 'Resolved bot owner IDs');
+  }
+
+  getBotAvatarUrl(): string | undefined {
+    return this.client.user?.displayAvatarURL?.({ size: 256 });
   }
 
   async restoreMatches(): Promise<void> {
@@ -95,10 +106,7 @@ export class MatchController implements ControllerContext {
     this.timerMgr.schedule(match);
   }
 
-  clearAllTimers(): void {
-    this.timerMgr.clearAll();
-    this.penaltyDuels.clearAllTimers();
-  }
+  clearAllTimers(): void { this.timerMgr.clearAll(); this.penaltyDuels.clearAllTimers(); this.arcadeDuels.clearAllTimers(); this.minigames.clearAllTimers(); }
 
   private async handleTurnWarning(channelId: string, matchId: string, expectedTurn: number, expectedSub: string | null, remainingSec: number): Promise<void> {
     const match = this.matches.get(channelId);
@@ -219,14 +227,14 @@ export class MatchController implements ControllerContext {
     }
     if (cmd === 'gif') return handleGifCommand(interaction, this.store, this.ownerIds);
     if (cmd === 'penalty') return this.penaltyDuels.handleSlashCommand(interaction);
+    if (cmd === 'minigame') return this.minigames.handleSlashCommand(interaction);
     if (cmd === 'lfm' || cmd === 'lfmadmin') return handleLfmCommand(this, interaction);
     if (cmd === 'twoleg') {
       if (interaction.options.getSubcommand(false) !== 'status') await safeDefer(interaction);
       return this.enqueue(interaction.channelId, () => handleTwoLegCommand(this, interaction));
     }
     if (cmd === 'botadmin') {
-      if (interaction.options.getSubcommand() === 'fillbots') return handleFillBotsCommand(this, interaction);
-      return handleBotAdminCommand(interaction, this.store, this.ownerIds);
+      return interaction.options.getSubcommand() === 'fillbots' ? handleFillBotsCommand(this, interaction) : handleBotAdminCommand(interaction, this.store, this.ownerIds);
     }
     if (cmd === 'logsetup') return handleLogSetupCommand(interaction, this.store, this.ownerIds, this.logService);
     if (await routeExtraSlashCommand(interaction, this.store, this.ownerIds)) return;
@@ -243,18 +251,13 @@ export class MatchController implements ControllerContext {
       ]);
       const params = {
         guildId: interaction.guildId, userId: target.id, username: resolveSafeDisplayName(target.displayName || target.globalName, target.username),
-        discordAvatarUrl: target.displayAvatarURL({ size: 512 }), botIconUrl: this.client.user?.displayAvatarURL({ size: 256 }), stats, profile, badgeIds,
+        discordAvatarUrl: target.displayAvatarURL({ size: 512 }), botIconUrl: this.getBotAvatarUrl(), stats, profile, badgeIds,
       };
       return void (await interaction.editReply(cmd === 'tprofile' ? buildTournamentProfilePayload(params) : await buildProfileDisplayPayload(params)));
     }
     if (cmd === 'leaderboard') return handleLeaderboardCommand(interaction, this.store);
     if (!interaction.deferred && !interaction.replied) {
-      try {
-        await interaction.deferReply();
-      } catch (err) {
-        this.logger.warn({ err, cmd, channelId: interaction.channelId }, 'Failed to acknowledge interaction before queueing');
-        return;
-      }
+      try { await interaction.deferReply(); } catch (err) { this.logger.warn({ err, cmd, channelId: interaction.channelId }, 'Failed to acknowledge interaction before queueing'); return; }
     }
     await this.enqueue(interaction.channelId, () => executeMatchCommand(this, interaction));
   }
@@ -265,6 +268,8 @@ export class MatchController implements ControllerContext {
     if (interaction.customId.startsWith('blitz_rank:')) return handleRankButton(interaction, this.store);
     if (interaction.customId.startsWith('blitz_impact:')) return handleImpactButton(interaction, this.store);
     if (interaction.customId.startsWith('pen1v1:')) return this.penaltyDuels.handleButton(interaction);
+    if (interaction.customId.startsWith('arc1v1:')) return this.arcadeDuels.handleButton(interaction);
+    if (interaction.customId.startsWith('mini1v1:')) return this.minigames.handleButton(interaction);
     return handleButtonInteraction(this, interaction);
   }
   handleModalSubmit(interaction: ModalSubmitInteraction): Promise<void> {
@@ -273,12 +278,15 @@ export class MatchController implements ControllerContext {
   handleSelectMenu(interaction: StringSelectMenuInteraction): Promise<void> {
     if (interaction.customId.startsWith('blitz_gif:')) return handleGifPickerSelect(interaction, this.store, this.ownerIds);
     if (interaction.customId === 'blitz_lb:metric') return handleLeaderboardSelect(interaction, this.store);
+    if (interaction.customId.startsWith('blitz_profile:tab:')) return handleProfileTabSelect(interaction, this.store, this.client);
     if (interaction.customId.startsWith('blitz_impact:')) return handleImpactSelectMenu(interaction, this.store);
     if (interaction.customId.startsWith('pen1v1:')) return this.penaltyDuels.handleSelectMenu(interaction);
+    if (interaction.customId.startsWith('arc1v1:')) return this.arcadeDuels.handleSelectMenu(interaction);
     return handleSelectMenuInteraction(this, interaction);
   }
   async handleMessage(message: Message): Promise<void> {
     if (await this.penaltyDuels.handleTextResponse(message)) return;
+    if (await this.arcadeDuels.handleTextResponse(message)) return;
     await handleImpactMessageReply(message, this.store);
   }
   handleAutocomplete(interaction: AutocompleteInteraction): Promise<void> {

@@ -1,15 +1,12 @@
-import type { BotImageKey, GifEventKey } from './gifKeys.js';
 import type { Formation5v5, MatchVenueInfo, MatchWeatherCycle, PendingSubstitution, Role5v5, TeamSize } from './fiveVfive.js';
-export type { PendingSubstitution } from './fiveVfive.js';
+import type { Solo1v1Meta } from './minigame.js';
 import type { TwoLegState } from './twoLeg.js';
-export type { BotImageKey, GifEventKey, TwoLegState };
-export type TeamId = 1 | 2;
-export type Position = 'ATK' | 'MID' | 'DEF';
+export type { BotImageKey, GifEventKey, PendingSubstitution, Solo1v1Meta, TwoLegState };
+import type { BotImageKey, GifEventKey } from './gifKeys.js';
+export type TeamId = 1 | 2; export type Position = 'ATK' | 'MID' | 'DEF';
 export type SlotNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
-export type GameMode = 'Classic' | 'Knockout' | 'Tournament';
-export type MatchType = 'Casual' | 'Tournament';
-export type DesignTheme = 'modern' | 'legacy';
-export type ViewMode = 'pc' | 'mobile';
+export type GameMode = 'Classic' | 'Knockout' | 'Tournament'; export type MatchType = 'Casual' | 'Tournament';
+export type DesignTheme = 'modern' | 'legacy'; export type ViewMode = 'pc' | 'mobile';
 export type ShootoutDirection = 'LEFT' | 'CENTRE' | 'RIGHT';
 export type ShootoutStage = 'CAPTAIN_PICK' | 'STRIKER_PICK' | 'DEF_PICK';
 
@@ -275,6 +272,7 @@ export interface MatchState {
   activePromptMessageId: string | null;
   extraTime?: boolean;
   shootout?: ShootoutState | null;
+  solo1v1?: Solo1v1Meta | null;
   createdAt: number;
   startedAt: number | null;
   finishedAt: number | null;

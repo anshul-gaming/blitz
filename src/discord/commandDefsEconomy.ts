@@ -64,21 +64,12 @@ export const extraCommandBuilders = [
 
   new SlashCommandBuilder()
     .setName('voteadmin')
-    .setDescription('Manage Top.gg voting lock & rewards (Owner / Bot Admin)')
+    .setDescription('Configure Top.gg reward, URL & test claim (Owner / Community Staff)')
     .addSubcommand((s) => s.setName('status').setDescription('Check Top.gg lock & configuration status'))
     .addSubcommand((s) =>
       s
-        .setName('unlock')
-        .setDescription('Unlock /vote once Blitz Football is verified on Top.gg')
-        .addIntegerOption((o) => o.setName('reward').setDescription('Base BFC reward per vote (default 2500)').setRequired(false).setMinValue(100))
-        .addBooleanOption((o) => o.setName('weekend_bonus').setDescription('Double rewards on Fri/Sat/Sun UTC (default true)').setRequired(false))
-        .addStringOption((o) => o.setName('url').setDescription('Custom Top.gg vote URL').setRequired(false)),
-    )
-    .addSubcommand((s) => s.setName('lock').setDescription('Lock /vote while waiting for Top.gg verification'))
-    .addSubcommand((s) =>
-      s
         .setName('config')
-        .setDescription('Configure Top.gg reward, weekend 2x bonus, or URL')
+        .setDescription('Configure Top.gg reward, weekend 2x bonus, or URL (use /lock feature vote to toggle)')
         .addIntegerOption((o) => o.setName('reward').setDescription('Base BFC reward per vote').setRequired(false).setMinValue(100))
         .addBooleanOption((o) => o.setName('weekend_bonus').setDescription('Double rewards on weekends').setRequired(false))
         .addStringOption((o) => o.setName('url').setDescription('Custom Top.gg vote URL').setRequired(false)),
@@ -188,7 +179,6 @@ export const extraCommandBuilders = [
   new SlashCommandBuilder()
     .setName('fantasy')
     .setDescription('Blitz Fantasy League commands')
-    .addSubcommand((s) => s.setName('toggle').setDescription('Enable/disable Fantasy tracking (Admin)').addBooleanOption((o) => o.setName('enabled').setDescription('On/Off').setRequired(true)))
     .addSubcommand((s) =>
       s
         .setName('create')
@@ -224,15 +214,6 @@ export const extraCommandBuilders = [
         .addStringOption((o) => o.setName('action').setDescription('Action').setRequired(true).addChoices({ name: 'Add', value: 'add' }, { name: 'Remove', value: 'remove' }, { name: 'List', value: 'list' }))
         .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(false))
         .addStringOption((o) => o.setName('reason').setDescription('Reason').setRequired(false).setMaxLength(120)),
-    )
-    .addSubcommand((s) =>
-      s.setName('limit').setDescription('Toggle /give transfer limit ON (max 30k + 10m cd) or OFF (unlimited + 10m cd)')
-        .addBooleanOption((o) => o.setName('enabled').setDescription('Enable 30k /give transfer limit?').setRequired(true))
-        .addIntegerOption((o) => o.setName('max_amount').setDescription('Max BFC per /give when limit is ON (default 30000)').setRequired(false).setMinValue(1000)),
-    )
-    .addSubcommand((s) =>
-      s.setName('fivevfive').setDescription('Enable or lock 5v5 mode in /create (preserves 5v5 code)')
-        .addBooleanOption((o) => o.setName('enabled').setDescription('Allow /create size:5v5?').setRequired(true)),
     )
     .addSubcommand((s) =>
       s.setName('admin').setDescription('Manage Economy & Shop managers (Bot Owner only)')

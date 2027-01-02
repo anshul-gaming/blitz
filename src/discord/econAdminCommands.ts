@@ -1,6 +1,6 @@
 import { EmbedBuilder, MessageFlags, type ChatInputCommandInteraction } from 'discord.js';
 import { BSC_EMOJI, TOKEN_EMOJI } from '../engine/shopCatalog.js';
-import { DEFAULT_GIVE_LIMIT_BSC, DAY_MS, MONTH_MS, VOTE_COOLDOWN_MS, WEEK_MS } from '../storage/economyLogic.js';
+import { DAY_MS, MONTH_MS, VOTE_COOLDOWN_MS, WEEK_MS } from '../storage/economyLogic.js';
 import type { IMatchStore } from '../storage/types.js';
 import { logAdminRoleChange, logAuditEvent, logBlacklistChange, logCurrencyUpdate } from './botLogBus.js';
 import {
@@ -32,7 +32,7 @@ export async function handleEconAdminCommand(
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   const isOwner = isBotOwner(interaction.user.id, ownerIds);
-  const canViewEcon = await hasAnyBotPermission(guildId, interaction.user.id, ['coins', 'shop', 'blacklist', 'moderation', 'limit'], store, ownerIds);
+  const canViewEcon = await hasAnyBotPermission(guildId, interaction.user.id, ['coins', 'shop', 'blacklist'], store, ownerIds);
 
   if (sub === 'admin') {
     const action = interaction.options.getString('action', true);
@@ -126,60 +126,29 @@ export async function handleEconAdminCommand(
     return;
   }
 
-  if (sub === 'blacklist') {
-    if (!(await hasBotPermission(guildId, interaction.user.id, 'blacklist', store, ownerIds))) {
-      return void interaction.editReply('❌ Only the **Bot Owner** or **Blacklist Managers** can manage the blacklist.');
-    }
-    const action = interaction.options.getString('action', true);
-    if (action === 'list') {
-      const list = await store.economy.listBlacklist(guildId);
-      const lines = list.length ? list.map((b) => `• <@${b.userId}> — ${b.reason ?? 'No reason'}`).join('\n') : '*No blacklisted users.*';
-      await interaction.editReply({ embeds: [new EmbedBuilder().setColor(0xef4444).setTitle('🚫 Blacklisted Users').setDescription(lines.slice(0, 4000))] });
-      return;
-    }
-    const target = interaction.options.getUser('player');
-    if (!target) return void interaction.editReply('❌ Specify a `player`.');
-    if (action === 'add') {
-      if (ownerIds.has(target.id)) return void interaction.editReply('❌ Cannot blacklist a Bot Owner.');
-      const reason = interaction.options.getString('reason')?.trim() ?? null;
-      await store.economy.addBlacklist(guildId, target.id, reason, interaction.user.id);
-      logBlacklistChange({ action: 'Add', moderatorName: interaction.user.username, moderatorId: interaction.user.id, targetId: target.id, reason });
-      await interaction.editReply(`🚫 Blacklisted <@${target.id}>${reason ? ` (${reason})` : ''}.`);
-    } else {
-      const ok = await store.economy.removeBlacklist(guildId, target.id);
-      if (ok) logBlacklistChange({ action: 'Remove', moderatorName: interaction.user.username, moderatorId: interaction.user.id, targetId: target.id });
-      await interaction.editReply(ok ? `✅ Removed <@${target.id}> from blacklist.` : `<@${target.id}> is not blacklisted.`);
-    }
+  if (!(await hasBotPermission(guildId, interaction.user.id, 'blacklist', store, ownerIds))) {
+    return void interaction.editReply('❌ Only the **Bot Owner** or **Blacklist Managers** can manage the blacklist.');
+  }
+  const action = interaction.options.getString('action', true);
+  if (action === 'list') {
+    const list = await store.economy.listBlacklist(guildId);
+    const lines = list.length ? list.map((b) => `• <@${b.userId}> — ${b.reason ?? 'No reason'}`).join('\n') : '*No blacklisted users.*';
+    await interaction.editReply({ embeds: [new EmbedBuilder().setColor(0xef4444).setTitle('🚫 Blacklisted Users').setDescription(lines.slice(0, 4000))] });
     return;
   }
-
-  if (sub === 'limit') {
-    if (!(await hasAnyBotPermission(guildId, interaction.user.id, ['limit', 'moderation'], store, ownerIds))) {
-      return void interaction.editReply('❌ Only the **Bot Owner**, **Limit Managers**, or **Moderators** can toggle `/econadmin limit`.');
-    }
-    const enabled = interaction.options.getBoolean('enabled', true);
-    const maxAmt = interaction.options.getInteger('max_amount') ?? undefined;
-    const gs = await store.economy.updateGuildSettings(guildId, {
-      giveLimitEnabled: enabled,
-      ...(maxAmt !== undefined ? { giveLimitAmount: maxAmt } : {}),
-    });
-    const cap = gs.giveLimitAmount ?? DEFAULT_GIVE_LIMIT_BSC;
-    await interaction.editReply(
-      gs.giveLimitEnabled !== false
-        ? `🟡 **Give Limit ON** • Players can \`/give\` up to **${cap.toLocaleString()}** ${BSC_EMOJI} per transfer (**10m** cooldown).`
-        : `🟢 **Give Limit OFF** • Players can \`/give\` **any amount** to another player (**10m** cooldown still active).`,
-    );
-    return;
+  const target = interaction.options.getUser('player');
+  if (!target) return void interaction.editReply('❌ Specify a `player`.');
+  if (action === 'add') {
+    if (ownerIds.has(target.id)) return void interaction.editReply('❌ Cannot blacklist a Bot Owner.');
+    const reason = interaction.options.getString('reason')?.trim() ?? null;
+    await store.economy.addBlacklist(guildId, target.id, reason, interaction.user.id);
+    logBlacklistChange({ action: 'Add', moderatorName: interaction.user.username, moderatorId: interaction.user.id, targetId: target.id, reason });
+    await interaction.editReply(`🚫 Blacklisted <@${target.id}>${reason ? ` (${reason})` : ''}.`);
+  } else {
+    const ok = await store.economy.removeBlacklist(guildId, target.id);
+    if (ok) logBlacklistChange({ action: 'Remove', moderatorName: interaction.user.username, moderatorId: interaction.user.id, targetId: target.id });
+    await interaction.editReply(ok ? `✅ Removed <@${target.id}> from blacklist.` : `<@${target.id}> is not blacklisted.`);
   }
-
-  if (!(await hasBotPermission(guildId, interaction.user.id, 'moderation', store, ownerIds))) {
-    return void interaction.editReply('❌ Only the **Bot Owner** or **Moderators** can toggle 5v5 mode.');
-  }
-
-  // fivevfive
-  const enabled = interaction.options.getBoolean('enabled', true);
-  const gs = await store.economy.updateGuildSettings(guildId, { fiveVFiveEnabled: enabled });
-  await interaction.editReply(gs.fiveVFiveEnabled ? '✅ **5v5 Match Mode UNLOCKED** in `/create`!' : '🔒 **5v5 Match Mode LOCKED** (3v3 focused).');
 }
 
 export async function handleRemindersCommand(

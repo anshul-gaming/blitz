@@ -8,6 +8,7 @@ import { computeUnlockedMilestoneBadgeIds } from '../engine/shopCatalog.js';
 import { UI_THEME } from '../renderers/broadcastTheme.js';
 import { renderModernProfileCard } from '../renderers/profileCardCanvas.js';
 import type { CareerStatsRow, PlayerProfileData, ProfilePreset } from '../storage/types.js';
+import { buildProfileTabRow } from './minigameProfileEmbeds.js';
 import { computeBadges, computeSeasonRankTier } from './profileRanks.js';
 
 const DEFAULT_BIO = 'I love playing Blitz Football!';
@@ -140,9 +141,11 @@ export function buildRichProfileEmbed(params: ProfileEmbedParams): EmbedBuilder 
 export async function buildProfileDisplayPayload(params: ProfileEmbedParams): Promise<{
   embeds: [EmbedBuilder];
   files: AttachmentBuilder[];
+  components: ReturnType<typeof buildProfileTabRow>[];
 }> {
   if (params.profile.profileDesign === 'legacy') {
-    return buildRichProfilePayload(params);
+    const legacy = buildRichProfilePayload(params);
+    return { ...legacy, components: [buildProfileTabRow(params.userId, 'main')] };
   }
 
   const s = params.stats ?? emptyStats(params.guildId, params.userId, params.username);
@@ -170,7 +173,7 @@ export async function buildProfileDisplayPayload(params: ProfileEmbedParams): Pr
     .setImage('attachment://profile_card.webp')
     .setFooter({ text: 'Blitz Football', iconURL: params.botIconUrl });
 
-  return { embeds: [embed], files };
+  return { embeds: [embed], files, components: [buildProfileTabRow(params.userId, 'main')] };
 }
 
 export function buildTournamentProfilePayload(params: ProfileEmbedParams): {

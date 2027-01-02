@@ -266,7 +266,7 @@ export async function claimRankRewardsPg(
 }
 
 export async function transferCashPg(
-  pool: Pool, guildId: string, fromId: string, toId: string, amount: number, now = Date.now(),
+  pool: Pool, guildId: string, fromId: string, toId: string, amount: number, now = Date.now(), ignoreLimit = false,
 ): Promise<TransferCashResult> {
   if (fromId === toId) return { ok: false, error: 'You cannot give BFC to yourself.' };
   const scope = toGlobalScope(guildId);
@@ -285,7 +285,7 @@ export async function transferCashPg(
     const recipCash = Number(rRow?.cash ?? 5000);
     const ev = evaluateGiveTransfer({
       senderCash, lastGiveAt: Number(sRow?.last_give_at ?? 0), amount,
-      giveLimitEnabled: gs.giveLimitEnabled !== false, giveLimitAmount: gs.giveLimitAmount ?? DEFAULT_GIVE_LIMIT_BSC, now,
+      giveLimitEnabled: !ignoreLimit && gs.giveLimitEnabled !== false, giveLimitAmount: gs.giveLimitAmount ?? DEFAULT_GIVE_LIMIT_BSC, now,
     });
     if (!ev.ok) return ev;
     await client.query('UPDATE user_economy SET cash = cash - $1::bigint, last_give_at = $2::bigint WHERE guild_id = $3 AND user_id = $4', [ev.cleanAmount, now, scope, fromId]);

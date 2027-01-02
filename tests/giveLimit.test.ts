@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getSlashCommandJson } from '../src/discord/commands.js';
-import { handleEconAdminCommand } from '../src/discord/econAdminCommands.js';
 import { handleBalanceOrClaimCommand } from '../src/discord/economyCommands.js';
+import { handleLockCommand } from '../src/discord/lockCommands.js';
 import { grantBotAccess, hasBotPermission } from '../src/discord/permissionHelper.js';
 import { GIVE_COOLDOWN_MS } from '../src/storage/economyLogic.js';
 import { SqliteMatchStore } from '../src/storage/matchStore.js';
@@ -69,9 +69,9 @@ describe('/give Transfer Limit (Default 30k ON), 10m Cooldown & /econadmin limit
     expect(tooSoon.ok).toBe(false);
     expect(tooSoon.error).toContain('10m');
 
-    // Non-authorized user cannot toggle /econadmin limit
-    const denied = fakeEconCmd({ cmd: 'econadmin', sub: 'limit', userId: 'u99', booleans: { enabled: false } });
-    await handleEconAdminCommand(denied as never, store, owners);
+    // Non-authorized user cannot toggle /lock feature give_limit
+    const denied = fakeEconCmd({ cmd: 'lock', sub: 'feature', userId: 'u99', strings: { feature: 'give_limit', state: 'unlock' } });
+    await handleLockCommand(denied as never, store, owners);
     expect(String(denied.getLastReply())).toContain('Limit Managers');
 
     // Granted user (e.g. Duos / Adib / Lawless) gets limit authority without getting coins or full moderation
@@ -79,9 +79,9 @@ describe('/give Transfer Limit (Default 30k ON), 10m Cooldown & /econadmin limit
     expect(await hasBotPermission('g_new', 'duos', 'limit', store, owners)).toBe(true);
     expect(await hasBotPermission('g_new', 'duos', 'coins', store, owners)).toBe(false);
 
-    const toggleOff = fakeEconCmd({ cmd: 'econadmin', sub: 'limit', userId: 'duos', booleans: { enabled: false } });
-    await handleEconAdminCommand(toggleOff as never, store, owners);
-    expect(String(toggleOff.getLastReply())).toContain('Give Limit OFF');
+    const toggleOff = fakeEconCmd({ cmd: 'lock', sub: 'feature', userId: 'duos', strings: { feature: 'give_limit', state: 'unlock' } });
+    await handleLockCommand(toggleOff as never, store, owners);
+    expect(String(toggleOff.getLastReply())).toContain('Unlocked');
     expect((await store.economy.getGuildSettings('g_new')).giveLimitEnabled).toBe(false);
 
     // When limit is OFF, any amount (45,000 > 30k) works after 10m cooldown — and cooldown STILL applies after!

@@ -11,6 +11,7 @@ import { MATCH_CASH_PAYOUTS_ENABLED, computeMatchRewards, getIstDateKey, getIstW
 import { computeMvpUserId, type IMatchStore } from '../storage/types.js';
 import type { EngineResult, MatchState } from '../types/match.js';
 import { logMatchEconomyBatch } from './botLogBus.js';
+import { checkLockAccess } from './lockCommands.js';
 import { buildTurnOutcomePayload } from './duelEmbeds.js';
 import { buildActivePhasePromptAsync, buildLivescorePayloadAsync, buildLobbyPayloadAsync, buildShootoutPromptPayload } from './embeds.js';
 import { resolveGifFromStore } from './gifHelper.js';
@@ -18,6 +19,7 @@ import { getCrestOverrideUrls, getOptionalImage, getScoreboardCoverUrl, resolveL
 import { buildKickoffGraphicPayload, buildVenueMatchPayload } from './matchPreGameEmbeds.js';
 import { hasAnyBotPermission, hasBotPermission } from './permissionHelper.js';
 import { publishHallOfFameEvents, type PreMatchPlayerSnapshot } from './hallOfFameService.js';
+import { settleSolo1v1MatchOutcome } from './minigameWagerHelper.js';
 import { stripPeriodBannerLines } from './turnCommentary.js';
 
 export async function sendTurnOutcomeToChannel(
@@ -181,6 +183,10 @@ export async function applyPostMatchEconomyAndRewards(
   match: MatchState,
   preSnapshots?: ReadonlyMap<string, PreMatchPlayerSnapshot>,
 ): Promise<void> {
+  if (match.solo1v1) {
+    await settleSolo1v1MatchOutcome(store, match, undefined, channel);
+    return;
+  }
   if (isCasualBotLobbyMatch(match)) {
     await channel
       .send({ content: '🤖 *Casual match with bots — career stats, rank points, and quests were not credited.*' })
@@ -197,9 +203,9 @@ export async function applyPostMatchEconomyAndRewards(
   const pointsMap: Record<string, number> = {};
   const questDoneLines: string[] = [];
 
-  const [guildSettings, fantasySettings] = await Promise.all([
+  const [guildSettings, fantasyAccess] = await Promise.all([
     MATCH_CASH_PAYOUTS_ENABLED ? store.economy.getGuildSettings(match.guildId).catch(() => null) : Promise.resolve(null),
-    store.economy.getFantasySettings(match.guildId).catch(() => null),
+    checkLockAccess(store, match.guildId, 'fantasy').catch(() => ({ allowed: false })),
   ]);
   const winnerTeam = match.shootout?.winnerTeam ?? (match.teams[1].score > match.teams[2].score ? 1 : match.teams[2].score > match.teams[1].score ? 2 : null);
   const stadiumName = match.matchVenue?.stadium;
@@ -249,7 +255,7 @@ export async function applyPostMatchEconomyAndRewards(
   }
   logMatchEconomyBatch(match, economyLogRows);
 
-  if (fantasySettings?.enabled) {
+  if (fantasyAccess.allowed) {
     await store.economy.applyFantasyMatchPoints(match.guildId, pointsMap).catch(() => {});
   }
 

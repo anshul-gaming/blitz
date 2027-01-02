@@ -33,7 +33,6 @@ export type GifEventKey =
   | 'shot_missed'
   | 'kicking'
   | 'corner_wasted'
-  | 'corner_afk_skip'
   | 'shootout_afk_miss'
   | 'shootout_afk_goal'
   | 'free_kick_taken'

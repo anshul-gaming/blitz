@@ -5,8 +5,8 @@ import { handleBotAdminCommand } from '../src/discord/botAdminCommands.js';
 import { getSlashCommandJson } from '../src/discord/commands.js';
 import { handleEconAdminCommand } from '../src/discord/econAdminCommands.js';
 import { handleQuestsCommand } from '../src/discord/economyCommands.js';
-import { handleFantasyCommand } from '../src/discord/fantasyCommands.js';
 import { handleImageCommand } from '../src/discord/imageCommands.js';
+import { handleLockCommand } from '../src/discord/lockCommands.js';
 import { hasMatchAdminPower } from '../src/discord/matchPostEffects.js';
 import { grantBotAccess, hasBotPermission, revokeBotAccess } from '../src/discord/permissionHelper.js';
 import { handleProfileAdminCommand } from '../src/discord/profileCommands.js';
@@ -126,8 +126,8 @@ describe('Hierarchy & Scoped Manual Permission System', () => {
     await handleEconAdminCommand(duosBlacklistDenied as never, store, owners);
     expect(asText(duosBlacklistDenied.getLastReply())).toContain('Blacklist Managers');
 
-    const duosLimit = fakeCmd({ cmd: 'econadmin', sub: 'limit', userId: 'duos', booleans: { enabled: true } });
-    await handleEconAdminCommand(duosLimit as never, store, owners);
+    const duosLimit = fakeCmd({ cmd: 'lock', sub: 'feature', userId: 'duos', strings: { feature: 'give_limit', state: 'unlock' } });
+    await handleLockCommand(duosLimit as never, store, owners);
     expect(asText(duosLimit.getLastReply())).toContain('Moderators');
 
     // Grant Blacklist Manager to Duos, Adib, Lawless, Harsh, Sanji & Windy
@@ -201,7 +201,7 @@ describe('Hierarchy & Scoped Manual Permission System', () => {
     await invokeAndExpectDenied((i) => handleQuestsCommand(i, store, owners), fakeCmd({ cmd: 'questadmin', userId: 'lawless' }), 'Community Admins');
     await invokeAndExpectDenied((i) => handlePredictCommand(i, store, owners), fakeCmd({ cmd: 'predictadmin', sub: 'create', userId: 'adib' }), 'Community Admins');
     await invokeAndExpectDenied((i) => handleVoteAdminCommand(i, store, owners), fakeCmd({ cmd: 'voteadmin', sub: 'status', userId: 'lawless' }), 'Community Admins');
-    await invokeAndExpectDenied((i) => handleFantasyCommand(i, store, owners), fakeCmd({ cmd: 'fantasy', sub: 'toggle', userId: 'adib', booleans: { enabled: true } }), 'Community Admins');
+    await invokeAndExpectDenied((i) => handleLockCommand(i, store, owners), fakeCmd({ cmd: 'lock', sub: 'feature', userId: 'adib', strings: { feature: 'fantasy', state: 'unlock' } }), 'Community Admins');
     await invokeAndExpectDenied((i) => handleProfileAdminCommand(i, store, owners), fakeCmd({ cmd: 'profileadmin', sub: 'add', userId: 'lawless', strings: { kind: 'avatar', name: 'x', url: 'https://cdn.example.com/x.png' } }), 'Community Admins');
 
     expect(await hasMatchAdminPower('g1', 'lawless', null, store, owners)).toBe(false);

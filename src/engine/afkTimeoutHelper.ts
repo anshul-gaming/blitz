@@ -72,6 +72,20 @@ export function handleCornerPassAfkTimeout(match: MatchState, now = Date.now()):
   return { ...finalizeTurnProgress(match, events, now, null, null, 'corner_wasted'), actorUserId: taker.userId };
 }
 
+function buildCornerSkipResult(
+  match: MatchState,
+  activeSlot: PlayerSlot,
+  activeTag: string,
+  remaining: string,
+  nextLabel: string,
+  events: string[],
+): EngineResult {
+  const msg = `⏰ **${activeSlot.displayName}** (${activeTag}) was AFK (skipped — **${remaining}** choices left) → **${nextLabel}** guesses next!`;
+  const combined = [msg, ...events];
+  match.eventLog = [...combined];
+  return { ok: true, events: combined, actorUserId: activeSlot.userId, phaseChanged: false };
+}
+
 export function handleCornerInterceptAfkTimeout(match: MatchState): EngineResult {
   const ci = match.cornerIntercept!;
   const defendingTeam = oppositeTeam(ci.attackingTeam);
@@ -89,20 +103,13 @@ export function handleCornerInterceptAfkTimeout(match: MatchState): EngineResult
     if (nextSlot) {
       ci.currentSlot = nextSlot.slot;
       ci.currentRole = nextSlot.position;
-      const nextTag = nextSlot.role5v5 ?? nextSlot.position;
-      const msg = `⏰ **${activeSlot.displayName}** (${activeTag}) was AFK (skipped — **${remaining}** choices left) → **${nextTag}** guesses next!`;
-      const combined = [msg, ...events];
-      match.eventLog = [...combined];
-      return { ok: true, events: combined, gifEvent: 'corner_afk_skip', actorUserId: activeSlot.userId, phaseChanged: false };
+      return buildCornerSkipResult(match, activeSlot, activeTag, remaining, nextSlot.role5v5 ?? nextSlot.position, events);
     }
   } else {
     const nextRole = NEXT_CORNER_ROLE[ci.currentRole];
     if (nextRole) {
       ci.currentRole = nextRole;
-      const msg = `⏰ **${activeSlot.displayName}** (${activeTag}) was AFK (skipped — **${remaining}** choices left) → **${nextRole}** guesses next!`;
-      const combined = [msg, ...events];
-      match.eventLog = [...combined];
-      return { ok: true, events: combined, gifEvent: 'corner_afk_skip', actorUserId: activeSlot.userId, phaseChanged: false };
+      return buildCornerSkipResult(match, activeSlot, activeTag, remaining, nextRole, events);
     }
   }
 
