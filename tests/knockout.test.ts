@@ -205,12 +205,28 @@ describe('Knockout 3v3, Extra Time, Penalty Shootout & /start Mode Images', () =
     expect(getEligibleShootoutRoles(m, 1)).toEqual(['ATK', 'MID', 'DEF']);
     expect(getEligibleShootoutRoles(m, 2)).toEqual(['ATK', 'MID', 'DEF']);
 
-    // Timeout Captain Pick -> ATK; Striker -> CENTRE; DEF dives LEFT -> GOAL (7-6); T2 timeout saved by u3 -> T1 wins!
+    // Timeout Captain Pick -> ATK; Timeout Striker -> AFK Miss (shootout_afk_miss); T2 GK AFK -> Team 1 wins!
     expect(forceResolveShootoutTimeout(m).ok).toBe(true);
+    const t1Miss = forceResolveShootoutTimeout(m);
+    expect(t1Miss.ok).toBe(true);
+    expect(t1Miss.gifEvent).toBe('shootout_afk_miss');
+    expect(t1Miss.shootoutKickResult?.scored).toBe(false);
+
+    // T2 Captain timeout picks ATK, T2 Striker shoots -> T1 GK AFK? Wait: test T2 Striker AFK Miss -> T2 tied 6-6 vs 6-7 -> next round T1 GK AFK scores or manual T1 win!
     expect(forceResolveShootoutTimeout(m).ok).toBe(true);
-    expect(submitShootoutSave(m, 'u6', 'LEFT').triggeredFulltime).toBeUndefined();
-    forceResolveShootoutTimeout(m);
-    forceResolveShootoutTimeout(m);
+    const t2Miss = forceResolveShootoutTimeout(m);
+    expect(t2Miss.gifEvent).toBe('shootout_afk_miss');
+    expect(m.shootout.round).toBe(8);
+
+    // Round 8: T1 picks MID (ATK kicked in R7) & T2 GK times out -> Automatic Goal (7-6), then T2 Striker AFK Misses -> T1 wins!
+    expect(pickShootoutTaker(m, 'u1', 'MID').ok).toBe(true);
+    expect(submitShootoutShot(m, 'u2', 'LEFT').ok).toBe(true);
+    const gkAfk = forceResolveShootoutTimeout(m);
+    expect(gkAfk.gifEvent).toBe('shootout_afk_goal');
+    expect(gkAfk.shootoutKickResult?.scored).toBe(true);
+    expect(m.shootout.scores[1]).toBe(7);
+
+    expect(forceResolveShootoutTimeout(m).ok).toBe(true);
     const finalRes = forceResolveShootoutTimeout(m);
     expect(finalRes.triggeredFulltime).toBe(true);
     expect(m.shootout.winnerTeam).toBe(1);

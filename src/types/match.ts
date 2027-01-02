@@ -22,6 +22,7 @@ export interface ShootoutKickRecord {
   scored: boolean;
   shotDir: ShootoutDirection;
   diveDir: ShootoutDirection;
+  afkOutcome?: 'STRIKER_AFK' | 'DEF_AFK';
 }
 
 export interface ShootoutState {
@@ -187,6 +188,7 @@ export interface SavingState {
   saverRole: Position;
   saverSlot?: SlotNumber;
   saverUserId: string;
+  afkTimeouts?: number;
 }
 
 export interface CornerPassState {
@@ -262,6 +264,7 @@ export interface MatchState {
   matchVenue?: MatchVenueInfo;
   weatherCycle?: MatchWeatherCycle;
   halftimeScore?: [number, number];
+  afkCounts?: Record<string, number>;
   lobbyWarnedAt?: number;
   subbedOutUserIds: string[];
   pendingSubs?: Partial<Record<TeamId, PendingSubstitution>>;
@@ -292,4 +295,5 @@ export interface EngineResult {
   triggeredLivescore?: boolean;
   phaseChanged?: boolean;
   refreshActivePrompt?: boolean;
+  embedFooterNote?: string;
 }

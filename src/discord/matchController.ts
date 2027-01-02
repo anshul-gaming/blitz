@@ -170,7 +170,7 @@ export class MatchController implements ControllerContext {
     const match = this.matches.get(channelId);
     if (!match || match.id !== matchId || match.status !== 'PENALTY_SHOOTOUT') return;
     const res = forceResolveShootoutTimeout(match);
-    if (res.ok) await this.finishTimerTransition(channelId, match, res, false);
+    if (res.ok) await this.finishTimerTransition(channelId, match, res, Boolean(res.shootoutKickResult));
   }
 
   consumePreMatchSnapshots(matchId: string): Map<string, PreMatchPlayerSnapshot> | undefined {
@@ -282,6 +282,6 @@ export class MatchController implements ControllerContext {
     await handleImpactMessageReply(message, this.store);
   }
   handleAutocomplete(interaction: AutocompleteInteraction): Promise<void> {
-    return routeAutocomplete(interaction, this.store, this.ownerIds);
+    return routeAutocomplete(interaction, this.store, this.ownerIds, this.matches.get(interaction.channelId) ?? null);
   }
 }

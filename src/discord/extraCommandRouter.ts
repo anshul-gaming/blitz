@@ -1,5 +1,7 @@
 import type { AutocompleteInteraction, ChatInputCommandInteraction } from 'discord.js';
 import type { IMatchStore } from '../storage/types.js';
+import type { MatchState } from '../types/match.js';
+import { handleSlotAutocomplete } from './slotAutocomplete.js';
 import { handleBadgeAutocomplete, handleBadgesCommand, handlePredictCommand } from './badgeAndPredictCommands.js';
 import { handleBalanceOrClaimCommand, handleQuestsCommand } from './economyCommands.js';
 import { handleEconAdminCommand, handleRemindersCommand } from './econAdminCommands.js';
@@ -93,9 +95,12 @@ export async function routeAutocomplete(
   interaction: AutocompleteInteraction,
   store: IMatchStore,
   ownerIds?: Set<string>,
+  activeMatch?: MatchState | null,
 ): Promise<void> {
   try {
-    if (interaction.commandName === 'gif') await handleGifAutocomplete(interaction);
+    if (interaction.commandName === 'swap' || interaction.commandName === 'kick' || interaction.commandName === 'sub') {
+      await handleSlotAutocomplete(interaction, ownerIds, activeMatch);
+    } else if (interaction.commandName === 'gif') await handleGifAutocomplete(interaction);
     else if (interaction.commandName === 'image') await handleImageAutocomplete(interaction);
     else if (interaction.commandName === 'shopadmin') await handleShopAdminAutocomplete(interaction, store);
     else if (interaction.commandName === 'buy') await handleShopAutocomplete(interaction, store);

@@ -1,7 +1,9 @@
 import { PermissionsBitField } from 'discord.js';
 import { describe, expect, it } from 'vitest';
+import { getSlashCommandJson } from '../src/discord/commands.js';
 import { handleLfmCommand } from '../src/discord/lfmCommands.js';
-import { confirmSubstitution, requestSubstitution } from '../src/engine/stateMachine.js';
+import { buildMatchSlotChoices } from '../src/discord/slotAutocomplete.js';
+import { confirmSubstitution, createMatch, joinMatch, requestSubstitution } from '../src/engine/stateMachine.js';
 import { LFM_COOLDOWN_MS } from '../src/storage/economyLogic.js';
 import { SqliteMatchStore } from '../src/storage/matchStore.js';
 import { createFullMatch, makeUser } from './helpers.js';
@@ -123,5 +125,43 @@ describe('Substitution Confirmation & /lfm Cooldown', () => {
     } finally {
       await store.close();
     }
+  });
+
+  it('auto-detects 3v3 vs 5v5 match in channel for /swap, /kick, and /sub autocomplete', () => {
+    const swapDef = getSlashCommandJson().find((c) => c.name === 'swap');
+    const swapOpts = swapDef?.options as Array<{ name: string; autocomplete?: boolean; choices?: unknown[] }> | undefined;
+    expect(swapOpts?.every((o) => o.autocomplete === true && !o.choices)).toBe(true);
+
+    const m3 = createFullMatch('u1');
+    m3.status = 'READY';
+    const c3 = buildMatchSlotChoices(m3, 'swap', 'u1', false, 'player1', '');
+    expect(c3).toHaveLength(6);
+    expect(c3.map((c) => c.name.split(' — ')[0])).toEqual([
+      'ATK Team 1', 'MID Team 1', 'DEF Team 1', 'ATK Team 2', 'MID Team 2', 'DEF Team 2',
+    ]);
+
+    // Selecting player1=1 hides slot 1 from player2; at Halftime restricts to same team
+    m3.status = 'HALFTIME';
+    const c3p2 = buildMatchSlotChoices(m3, 'swap', 'u1', false, 'player2', '', 1);
+    expect(c3p2.map((c) => c.value)).toEqual([2, 3]);
+
+    // Team 2 Captain (u4) only sees Team 2 slots (4, 5, 6) and excludes chosen player1
+    const capOnly = buildMatchSlotChoices(m3, 'swap', 'u4', false, 'player1', '');
+    expect(capOnly.map((c) => c.value)).toEqual([4, 5, 6]);
+    const capP2 = buildMatchSlotChoices(m3, 'swap', 'u4', false, 'player2', '', 4);
+    expect(capP2.map((c) => c.value)).toEqual([5, 6]);
+
+    // 5v5 lobby shows all 10 formation-specific roles
+    const m5 = createMatch({ id: 'm5', guildId: 'g1', channelId: 'ch5', hostId: 'p1', mode: 'Classic', teamSize: '5v5' });
+    joinMatch(m5, makeUser('p1'));
+    joinMatch(m5, makeUser('p2'));
+    const c5 = buildMatchSlotChoices(m5, 'swap', 'p1', false, 'player1', '');
+    expect(c5).toHaveLength(10);
+    expect(c5[0]?.name).toContain('LW (ATK) Team 1 —');
+    expect(c5[5]?.name).toContain('LW (ATK) Team 2 (Open)');
+
+    // /kick only lists occupied slots
+    const kickChoices = buildMatchSlotChoices(m5, 'kick', 'p1', false, 'slot', '');
+    expect(kickChoices.map((c) => c.value)).toEqual([1, 2]);
   });
 });
